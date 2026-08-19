@@ -41,12 +41,12 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// PLC Source address enumerations.
+// PlcSourceAddress enumerates PLC source addresses.
 type PlcSourceAddress int
 
 const (
 	PlcSourceAddressInitiator PlcSourceAddress = 0xC00
-	PlcSourceAddressNew PlcSourceAddress = 0xFFE
+	PlcSourceAddressNew       PlcSourceAddress = 0xFFE
 )
 
 // PlcSourceAddressParse converts the given string into a PlcSourceAddress value.
@@ -83,7 +83,7 @@ func (g PlcSourceAddress) String() string {
 // AllPlcSourceAddress returns a slice containing all defined PlcSourceAddress values.
 func AllPlcSourceAddress() []PlcSourceAddress {
 	return []PlcSourceAddress{
-	PlcSourceAddressInitiator,
-	PlcSourceAddressNew,
+		PlcSourceAddressInitiator,
+		PlcSourceAddressNew,
 	}
 }

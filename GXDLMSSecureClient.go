@@ -37,6 +37,7 @@
 import (
 	"errors"
 
+	"github.com/Gurux/gxdlms-go/compression"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
 	"github.com/Gurux/gxdlms-go/settings"
@@ -70,6 +71,11 @@ func (g *GXDLMSSecureClient) SetSecuritySuite(value enums.SecuritySuite) error {
 // Ciphering settings.
 func (g *GXDLMSSecureClient) Ciphering() settings.GXICipher {
 	return g.GXDLMSClient.settings.Cipher
+}
+
+// CompressionOptions defines used compression options.
+func (g *GXDLMSSecureClient) CompressionOptions() *compression.GXCompressionOptions {
+	return &g.GXDLMSClient.settings.CompressionOptions
 }
 
 // ServerSystemTitle returns the server system title.

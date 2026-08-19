@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Credit Type.
+// CreditType enumerates all credit types.
 type CreditType int
 
 const (

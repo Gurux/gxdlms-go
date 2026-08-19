@@ -48,7 +48,9 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/Gurux/gxcommon-go"
 	"github.com/Gurux/gxdlms-go/enums"
+	"github.com/Gurux/gxdlms-go/internal/log"
 	"github.com/Gurux/gxdlms-go/types"
 )
 
@@ -84,11 +86,11 @@ func ecbCrypt(data []byte, secret []byte, encrypt bool) ([]byte, error) {
 	return out, nil
 }
 
-func Secure(settings *GXDLMSSettings, cipher GXICipher, ic uint32, data []byte, secret []byte) ([]byte, error) {
-	if settings == nil {
+func Secure(conf *GXDLMSSettings, cipher GXICipher, ic uint32, data []byte, secret []byte) ([]byte, error) {
+	if conf == nil {
 		return nil, errors.New("settings is nil")
 	}
-	switch settings.Authentication {
+	switch conf.Authentication {
 	case enums.AuthenticationHigh:
 		return AesEncrypt(data, secret)
 	case enums.AuthenticationHighMD5:
@@ -104,7 +106,7 @@ func Secure(settings *GXDLMSSettings, cipher GXICipher, ic uint32, data []byte, 
 		if cipher == nil {
 			return nil, errors.New("cipher is nil")
 		}
-		p := NewAesGcmParameter(0, settings, enums.SecurityAuthentication, cipher.SecuritySuite(), uint64(ic), secret, cipher.BlockCipherKey(), cipher.AuthenticationKey())
+		p := NewAesGcmParameter(0, conf, enums.SecurityAuthentication, cipher.SecuritySuite(), uint64(ic), secret, cipher.BlockCipherKey(), cipher.AuthenticationKey())
 		p.Type = CountTypeTag
 		tag, err := EncryptAesGcm(p, data)
 		if err != nil {
@@ -208,7 +210,7 @@ func GenerateKDFWithInfo(securitySuite enums.SecuritySuite, z []byte, algorithmI
 
 func securityControl(param *AesGcmParameter) byte {
 	sc := byte(param.Security()) | byte(param.SecuritySuite)
-	if param.Broacast {
+	if param.Broadcast {
 		sc |= 0x40
 	}
 	if param.Compression {
@@ -301,6 +303,29 @@ func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("invalid security: %v", param.Security())
 	}
+	if param.Type == CountTypePacket {
+		tmp2 := types.NewGXByteBufferWithCapacity(10 + out.Size())
+		tmp2.SetUint8(param.tag)
+		if param.tag == uint8(enums.CommandGeneralGloCiphering) ||
+			param.tag == uint8(enums.CommandGeneralDedCiphering) ||
+			param.tag == uint8(enums.CommandDataNotification) {
+			if !param.IgnoreSystemTitle {
+				types.SetObjectCount(len(param.SystemTitle()), tmp2)
+				tmp2.Set(param.SystemTitle())
+			} else {
+				tmp2.SetUint8(0)
+			}
+		}
+		err = types.SetObjectCount(out.Size(), tmp2)
+		if err != nil {
+			return nil, err
+		}
+		err = tmp2.Set(out.Array())
+		if err != nil {
+			return nil, err
+		}
+		return tmp2.Array(), nil
+	}
 	return out.Array(), nil
 }
 
@@ -316,35 +341,652 @@ func compareTag(a []byte, b []byte) bool {
 }
 
 func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error) {
+	if data == nil || data.Size() < 2 {
+		return nil, errors.New("data is nil or empty")
+	}
 	if p == nil {
 		return nil, errors.New("param is nil")
 	}
-	if data.Available() == 0 {
-		return nil, errors.New("no data")
-	}
-	buf := make([]byte, data.Available())
-	if err := data.Get(buf); err != nil {
+	ch, err := data.Uint8()
+	if err != nil {
 		return nil, err
 	}
-
-	offset := 0
-	sc := securityControl(p)
-	if p.Type == CountTypePacket {
-		if len(buf) < 5 {
-			return nil, errors.New("invalid packet")
+	cmd := enums.Command(ch)
+	switch cmd {
+	case enums.CommandGeneralGloCiphering,
+		enums.CommandGeneralDedCiphering:
+		count, err := types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
 		}
-		sc = buf[0]
-		offset = 5 // security byte + invocation counter
+		if count != 0 {
+			if count > data.Available() {
+				return nil, errors.New("not enough data")
+			}
+			systemTitle := make([]byte, count)
+			if err = data.Get(systemTitle); err != nil {
+				return nil, err
+			}
+			if err = p.SetSystemTitle(systemTitle); err != nil {
+				return nil, err
+			}
+		}
+	case
+		enums.CommandGeneralCiphering,
+		enums.CommandGloInitiateRequest,
+		enums.CommandGloInitiateResponse,
+		enums.CommandGloReadRequest,
+		enums.CommandGloReadResponse,
+		enums.CommandGloWriteRequest,
+		enums.CommandGloWriteResponse,
+		enums.CommandGloGetRequest,
+		enums.CommandGloGetResponse,
+		enums.CommandGloSetRequest,
+		enums.CommandGloSetResponse,
+		enums.CommandGloMethodRequest,
+		enums.CommandGloMethodResponse,
+		enums.CommandGloEventNotification,
+		enums.CommandDedInitiateRequest,
+		enums.CommandDedInitiateResponse,
+		enums.CommandDedReadRequest,
+		enums.CommandDedReadResponse,
+		enums.CommandDedWriteRequest,
+		enums.CommandDedWriteResponse,
+		enums.CommandDedGetRequest,
+		enums.CommandDedGetResponse,
+		enums.CommandDedSetRequest,
+		enums.CommandDedSetResponse,
+		enums.CommandDedMethodRequest,
+		enums.CommandDedMethodResponse,
+		enums.CommandDedEventNotification,
+		enums.CommandGloConfirmedServiceError,
+		enums.CommandDedConfirmedServiceError,
+		enums.CommandGeneralSigning:
+		break
+	default:
+		return nil, fmt.Errorf("invalid ciphered command: %v", cmd)
 	}
+	var tmp []byte
+	value := 0
+	var kp *types.GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey]
+	var key *ecdsa.PrivateKey
+	var pub *ecdsa.PublicKey
+	var transactionId *types.GXByteBuffer
+	if cmd == enums.CommandGeneralCiphering || cmd == enums.CommandGeneralSigning {
+		transactionId = types.NewGXByteBuffer()
+		len_, err := types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
+		}
+		if len_ != 0 {
+			err = types.SetObjectCount(len_, transactionId)
+			if err != nil {
+				return nil, err
+			}
+			transactionId.SetByteBufferByCount(data, len_)
+			p.TransactionId, err = transactionId.Uint64At(1)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			p.TransactionId = 0
+		}
+		len_, err = types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
+		}
+		if len_ != 0 {
+			tmp = make([]byte, len_)
+			if err = data.Get(tmp); err != nil {
+				return nil, err
+			}
+			p.SetSystemTitle(tmp)
+		}
+		if len(p.SystemTitle()) != 8 {
+			if p.Xml == nil {
+				return nil, gxcommon.ErrInvalidArgumentError("Invalid sender system title.")
+			} else {
+				p.Xml.AppendComment("Invalid sender system title.")
+			}
+		}
+		len_, err = types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
+		}
+		tmp = make([]byte, len_)
+		if err = data.Get(tmp); err != nil {
+			return nil, err
+		}
+		p.SetRecipientSystemTitle(tmp)
+		// Get date time.
+		len_, err = types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
+		}
+		if len_ != 0 {
+			tmp = make([]byte, len_)
+			if err = data.Get(tmp); err != nil {
+				return nil, err
+			}
+			p.DateTime = tmp
+		}
+		// other-information
+		len_, err = types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
+		}
+		if len_ != 0 {
+			tmp = make([]byte, len_)
+			data.Get(tmp)
+			p.OtherInformation = tmp
+		}
+		if cmd == enums.CommandGeneralCiphering {
+			// KeyInfo OPTIONAL
+			data.Uint8()
+			// AgreedKey CHOICE tag.
+			data.Uint8()
+			// key-parameters
+			data.Uint8()
+			value, err = types.GetObjectCount(data)
+			if err != nil {
+				return nil, err
+			}
+			p.KeyParameters = value
+			if value == int(enums.KeyAgreementSchemeOnePassDiffieHellman) {
+				//Update security because server needs it and client when push message is received.
+				p.Settings.Cipher.SetSigning(enums.SigningOnePassDiffieHellman)
+				// key-ciphered-data
+				len_, err = types.GetObjectCount(data)
+				if err != nil {
+					return nil, err
+				}
+				bb := types.NewGXByteBuffer()
+				bb.SetByteBufferByCount(data, len_)
+				if p.Xml != nil {
+					p.KeyCipheredData = bb.Array()
+				}
+				kp = p.Settings.Cipher.KeyAgreementKeyPair()
+				if kp.Key == nil {
+					v := p.Settings.GetKey(
+						enums.CertificateTypeKeyAgreement,
+						p.SystemTitle(),
+						false,
+					)
+					if v != nil {
+						var ok bool
+						pub, ok = v.(*ecdsa.PublicKey)
+						if !ok {
+							return nil, errors.New("invalid public key type")
+						}
+					}
+					if pub != nil {
+						pk := p.Settings.Cipher.KeyAgreementKeyPair().Value
+						p.Settings.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, pk))
+					}
+				}
+				if kp.Value == nil {
+					v := p.Settings.GetKey(
+						enums.CertificateTypeKeyAgreement,
+						p.RecipientSystemTitle(),
+						true,
+					)
+					if v != nil {
+						var ok bool
+						key, ok = v.(*ecdsa.PrivateKey)
+						if !ok {
+							return nil, errors.New("invalid private key type")
+						}
+					} else {
+						key = nil
+					}
+					if key != nil {
+						p.Settings.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(p.Settings.Cipher.KeyAgreementKeyPair().Key, key))
+					}
+				}
+				if kp.Key != nil {
+					//Get Ephemeral public key.
+					keySize := len_ / 2
+					v, err := bb.SubArray(0, keySize)
+					if err != nil {
+						return nil, err
+					}
+					pub, err = types.PublicKeyFromRawBytes(v)
+					if err != nil {
+						return nil, err
+					}
+					kp = types.NewGXKeyValuePair(pub, kp.Value)
+				}
+			} else if value == int(enums.KeyAgreementSchemeStaticUnifiedModel) {
+				//Update security because server needs it and client when push message is received.
+				p.Settings.Cipher.SetSigning(enums.SigningStaticUnifiedModel)
+				len_, err = types.GetObjectCount(data)
+				if err != nil {
+					return nil, err
+				}
+				if len_ != 0 {
+					return nil, gxcommon.ErrInvalidArgumentError("Invalid key parameters")
+				}
+				kp = p.Settings.Cipher.KeyAgreementKeyPair()
+				if kp.Key == nil {
+					v := p.Settings.GetKey(
+						enums.CertificateTypeKeyAgreement,
+						p.SystemTitle(),
+						false,
+					)
+					if v != nil {
+						var ok bool
+						pub, ok = v.(*ecdsa.PublicKey)
+						if !ok {
+							return nil, errors.New("invalid public key type")
+						}
+					}
+				} else {
+					pub = p.Settings.Cipher.KeyAgreementKeyPair().Key
+				}
+				if kp.Value == nil {
+					v := p.Settings.GetKey(
+						enums.CertificateTypeKeyAgreement,
+						p.RecipientSystemTitle(),
+						true,
+					)
+					if v != nil {
+						var ok bool
+						key, ok = v.(*ecdsa.PrivateKey)
+						if !ok {
+							return nil, errors.New("invalid private key type")
+						}
+					} else {
+						key = nil
+					}
 
-	payload := buf[offset:]
-	if p.Security() == enums.SecurityNone {
-		return payload, nil
+				} else {
+					key = p.Settings.Cipher.KeyAgreementKeyPair().Value
+				}
+				if kp.Key == nil || kp.Value == nil {
+					kp = types.NewGXKeyValuePair(pub, key)
+					p.Settings.Cipher.SetKeyAgreementKeyPair(kp)
+				}
+			}
+		} else {
+			kp = p.Settings.Cipher.SigningKeyPair()
+			if kp.Key == nil || kp.Value == nil {
+				if kp.Key == nil {
+					key := p.Settings.Cipher.SigningKeyPair().Value
+					v := p.Settings.GetKey(
+						enums.CertificateTypeDigitalSignature,
+						p.SystemTitle(),
+						false,
+					)
+					if v != nil {
+						var ok bool
+						pub, ok = v.(*ecdsa.PublicKey)
+						if !ok {
+							return nil, errors.New("invalid public key type")
+						}
+					} else {
+						pub = nil
+					}
+					kp = types.NewGXKeyValuePair(pub, key)
+					p.Settings.Cipher.SetSigningKeyPair(kp)
+				}
+				if kp.Value == nil {
+					pub := p.Settings.Cipher.SigningKeyPair().Key
+					v := p.Settings.GetKey(
+						enums.CertificateTypeDigitalSignature,
+						p.RecipientSystemTitle(),
+						true,
+					)
+					if v != nil {
+						var ok bool
+						key, ok = v.(*ecdsa.PrivateKey)
+						if !ok {
+							return nil, errors.New("invalid private key type")
+						}
+					} else {
+						key = nil
+					}
+					kp = types.NewGXKeyValuePair(pub, key)
+					p.Settings.Cipher.SetSigningKeyPair(kp)
+				}
+			}
+		}
 	}
-	if len(payload) < 12 {
-		return nil, errors.New("invalid encrypted payload")
+	//contentStart := data.Position()
+	//Content length is not add for the signed data.
+	len_, err := types.GetObjectCount(data)
+	if err != nil {
+		return nil, err
 	}
+	if len_ > data.Available() {
+		return nil, errors.New("Not enought data.")
+	}
+	p.CipheredContent, err = data.SubArray(data.Position(), len_)
+	if err != nil {
+		return nil, err
+	}
+	if cmd == enums.CommandGeneralSigning && p.Xml != nil {
+		/*TODO:
+		p.Xml.AppendLine(internal.TranslatorTagsTransactionId, nil, p.Xml.IntegerToHex(p.TransactionId, 16, true))
+		p.Xml.AppendLine(internal.TranslatorTagsOriginatorSystemTitle, nil, types.ToHex(p.SystemTitle, false))
+		p.Xml.AppendLine(internal.TranslatorTagsRecipientSystemTitle, nil, types.ToHex(p.RecipientSystemTitle, false))
+		p.Xml.AppendLine(internal.TranslatorTagsDateTime, nil, types.ToHex(p.DateTime, false))
+		p.Xml.AppendLine(internal.TranslatorTagsOtherInformation, nil, types.ToHex(p.OtherInformation, false))
+		*/
+	}
+	if cmd == enums.CommandGeneralSigning {
+		ch, err = data.Uint8()
+		if err != nil {
+			return nil, err
+		}
+		/*TODO:
+		if !dlms.IsCiphered(ch) {
+			data.SetPosition(data.Position() - 1)
+			if p.Settings.isServer {
+				if (p.Settings.Cipher.SecurityPolicy & (SecurityPolicy.EncryptedRequest | SecurityPolicy.AuthenticatedRequest)) != 0 {
+					return nil, NewGXDLMSExceptionResponse(ExceptionStateError.ServiceNotAllowed,
+						ExceptionServiceError.DecipheringError, 0)
+				}
+			}
+			return data.Remaining()
+		}
+		*/
+		len_, err = types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
+		}
+		if len_ > data.Available() {
+			return nil, errors.New("Not enought data.")
+		}
+	}
+	sc, err := data.Uint8()
+	if err != nil {
+		return nil, err
+	}
+	p.SecuritySuite = enums.SecuritySuite(sc & 0x3)
+	if p.Xml == nil && p.SecuritySuite != p.Settings.Cipher.SecuritySuite() {
+		//If client try to connect with wrong security suite version.
+		return nil, errors.New("Service not allowed: wrong security suite version")
 
+	}
+	p.SetSecurity(enums.Security(sc & 0x30))
+	if (sc & 0x80) != 0 {
+		log.DebugPrintln("Compression is used.")
+		p.Compression = true
+	}
+	if (sc & 0x40) != 0 {
+		log.DebugPrintln("Broacast is used.")
+		if p.Xml == nil && p.Settings.Cipher.BroadcastBlockCipherKey == nil {
+			/*TODO:
+			return nil, NewGXDLMSExceptionResponse(enums.ExceptionStateErrorServiceNotAllowed,
+				enums.ExceptionServiceErrorDecipheringError, 0)
+			*/
+		}
+		p.Broadcast = true
+		p.SetBlockCipherKey(p.Settings.Cipher.BroadcastBlockCipherKey())
+	}
+	if (sc & 0x20) != 0 {
+		log.DebugPrintln("Encryption is applied.")
+	}
+	if (sc & 0x10) != 0 {
+		log.DebugPrintln("Authentication is applied.")
+	}
+	if value != 0 && p.Xml != nil && kp.Key == nil {
+		return p.CipheredContent, nil
+	}
+	if cmd == enums.CommandGeneralSigning && p.Security() != enums.SecurityNone {
+		if !(p.Xml != nil && (kp.Value == nil || kp.Key == nil)) {
+			if kp.Value != nil {
+				log.DebugPrintln("Private signing key: " + types.PrivateKeyToHex(kp.Value))
+			}
+			if kp.Key != nil {
+				log.DebugPrintln("Public signing key: " + types.PublicKeyToHex(kp.Key))
+			}
+		}
+	} else if value == int(enums.KeyAgreementSchemeOnePassDiffieHellman) {
+		c, err := types.NewGXEcdsaFromPrivateKey(kp.Value)
+		if err != nil {
+			return nil, err
+		}
+		//Get Ephemeral signing key and verify it.
+		z, err := c.GenerateSecret(kp.Key)
+		if err != nil {
+			return nil, err
+		}
+		log.DebugPrintln("Private agreement key: " + types.PrivateKeyToHex(kp.Value))
+		log.DebugPrintln("Public ephemeral key: " + types.PublicKeyToHex(kp.Key))
+		log.DebugPrintln("Shared secret:" + types.ToHex(z, true))
+		kdf := types.NewGXByteBuffer()
+		algorithmId := enums.AlgorithmIDAesGcm128
+		if p.SecuritySuite == enums.SecuritySuite2 {
+			algorithmId = enums.AlgorithmIDAesGcm256
+		}
+		v, err := GenerateKDFWithInfo(p.SecuritySuite, z,
+			algorithmId,
+			p.SystemTitle(),
+			p.RecipientSystemTitle(),
+			nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		kdf.Set(v)
+		log.DebugPrintln("KDF:" + kdf.String())
+		v, err = kdf.SubArray(0, 16)
+		p.SetBlockCipherKey(v)
+		if err != nil {
+			return nil, err
+		}
+	} else if value == int(enums.KeyAgreementSchemeStaticUnifiedModel) {
+		c, err := types.NewGXEcdsaFromPrivateKey(kp.Value)
+		if err != nil {
+			return nil, err
+		}
+		z, err := c.GenerateSecret(kp.Key)
+		if err != nil {
+			return nil, err
+		}
+		log.DebugPrintln("Private agreement key: " + types.PrivateKeyToHex(kp.Value))
+		log.DebugPrintln("Public agreement key: " + types.PublicKeyToHex(kp.Key))
+		log.DebugPrintln("Shared secret:" + types.ToHex(z, true))
+		kdf := types.NewGXByteBuffer()
+		algorithmId := enums.AlgorithmIDAesGcm128
+		if p.SecuritySuite == enums.SecuritySuite2 {
+			algorithmId = enums.AlgorithmIDAesGcm256
+		}
+		v, err := GenerateKDFWithInfo(p.SecuritySuite, z,
+			algorithmId,
+			p.SystemTitle(),
+			transactionId.Array(),
+			p.RecipientSystemTitle(),
+			nil)
+		if err != nil {
+			return nil, err
+		}
+		kdf.Set(v)
+		log.DebugPrintln("KDF: " + kdf.String())
+		log.DebugPrintln("Authentication key: " + types.ToHex(p.AuthenticationKey(), true))
+		v, err = kdf.SubArray(0, 16)
+		if err != nil {
+			return nil, err
+		}
+		p.SetBlockCipherKey(v)
+	}
+	if p.Xml == nil && value != 0 && kp.Key == nil {
+		return nil, gxcommon.ErrArgumentOutOfRangeError("Invalid Key-id value.")
+	}
+	var invocationCounter uint32
+	if p.Security() != enums.SecurityNone {
+		invocationCounter, err = data.Uint32()
+		if err != nil {
+			return nil, err
+		}
+	}
+	if p.Settings != nil && p.Settings.InvocationCounter != nil {
+		/*TODO:
+		if invocationCounter < uint32(p.Settings.InvocationCounter.Value) {
+			  throw new GXDLMSExceptionResponse(ExceptionStateError.ServiceNotAllowed,
+			          ExceptionServiceError.InvocationCounterError, p.Settings.InvocationCounter.Value);
+		}
+		// Update IC value.
+		p.Settings.InvocationCounter.Value = invocationCounter
+		*/
+	}
+	p.InvocationCounter = uint64(invocationCounter)
+
+	if p.AuthenticationKey == nil || p.BlockCipherKey == nil {
+		/*TODO:
+		if p.Settings.CryptoNotifier() == nil || p.Settings.CryptoNotifier.keys == nil {
+			return nil, Newerrors.New("Failed to get the block cipher key.")
+		}
+		*/
+		args := &GXCryptoKeyParameter{InvocationCounter: invocationCounter, SystemTitle: p.SystemTitle(), SecuritySuite: p.SecuritySuite}
+		if p.BlockCipherKey() == nil {
+			args.KeyType |= enums.CryptoKeyTypeBlockCipher
+		}
+		if p.AuthenticationKey() == nil {
+			args.KeyType |= enums.CryptoKeyTypeAuthentication
+		}
+		//TODO: p.Settings.KeysHandler(p.Settings.CryptoNotifier, args)
+		if p.BlockCipherKey() == nil {
+			if args.BlockCipherKey == nil || (len(args.BlockCipherKey) != 16 && len(args.BlockCipherKey) != 32) {
+				return nil, gxcommon.ErrInvalidArgumentError("Invalid Block cipher key.")
+			}
+			p.SetBlockCipherKey(args.BlockCipherKey)
+		}
+		if p.AuthenticationKey() == nil {
+			if args.AuthenticationKey == nil || (len(args.AuthenticationKey) != 16 && len(args.AuthenticationKey) != 32) {
+				return nil, gxcommon.ErrInvalidArgumentError("Invalid authentication key.")
+			}
+			p.SetAuthenticationKey(args.AuthenticationKey)
+		}
+	}
+	log.DebugPrintln("Decrypt settings: " + p.String())
+	log.DebugPrintln("Encrypted: " + data.RemainingHexString(true))
+	tag := make([]byte, 12)
+	var encryptedData []byte
+	var length int
+	if p.Security() == enums.SecurityAuthentication {
+		length = len_ - 12 - 5
+		encryptedData = make([]byte, length)
+		data.Get(encryptedData)
+		data.Get(tag)
+		// Check tag.
+		EncryptAesGcm(p, encryptedData)
+		/*TODO:
+		if !TagsEquals(tag, p.CountTag) {
+			if p.Xml == nil {
+				return nil, gxcommon.ErrInvalidArgumentError("Decrypt failed. Invalid authentication tag.")
+			} else {
+				p.Xml.AppendComment("Decrypt failed. Invalid authentication tag.")
+			}
+		}
+		*/
+		return encryptedData, nil
+	}
+	var decrypted []byte
+	//Data might be without ciphering in GeneralSigning.
+	if p.Security() != enums.SecurityNone {
+		/*TODO:
+		gmac := NewGXGMac(p.AuthenticationKey(),
+			p.BlockCipherKey(),
+			p.SystemTitle(),
+			invocationCounter)
+		tmp2 := make([]byte, len_-5)
+		data.Get(tmp2)
+		tag2 := byte(p.Security()) | byte(p.SecuritySuite)
+		if p.Broadcast {
+			tag2 |= 0x40
+		}
+		if p.Compression {
+			tag2 |= 0x80
+		}
+		decrypted = Decrypt(tmp2, tag2, p.Xml)
+		log.DebugPrintln("Decrypted: " + types.ToHex(decrypted, true))
+		*/
+	} else {
+		length = len_
+		decrypted := make([]byte, length)
+		data.Get(decrypted)
+	}
+	if cmd == enums.CommandGeneralSigning {
+		//Content length is not add for the signed data.
+		signedData := types.NewGXByteBuffer()
+		//TODO: signedData.SetByteBufferByCount(data.Data, 1, contentStart-1)
+		signedData.Set(p.CipheredContent)
+		len_, err := types.GetObjectCount(data)
+		if err != nil {
+			return nil, err
+		}
+		if len_ != 64 && len_ != 96 {
+			return nil, gxcommon.ErrArgumentOutOfRangeError("Invalid signing.")
+		}
+		p.Signature = make([]byte, len_)
+		data.Get(p.Signature)
+		log.DebugPrintln("Verifying signature for sender:" + types.ToHex(p.SystemTitle(), true))
+		if p.Xml == nil {
+			if kp.Key == nil {
+				return nil, errors.New("Public key is not set.")
+			}
+			/*TODO:
+			if !bytes.Equal(kp.Key.SystemTitle(), p.SystemTitle()) {
+				return nil, errors.New(string.Format("Invalid certificate. Expected certificate is for {0} and actual is for {1}",
+					types.ToHex(p.SystemTitle(), false),
+					types.ToHex(kp.Key.SystemTitle(), false)))
+			}
+			*/
+			c, err := types.NewGXEcdsaFromPublicKey(kp.Key)
+			if err != nil {
+				return nil, err
+			}
+			log.DebugPrintln("Verifying signature: " + signedData.String())
+			ok, err := c.Verify(p.Signature, signedData.Array())
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, errors.New("invalid signature")
+			}
+		} else {
+			if kp.Key == nil && kp.Value == nil {
+				p.Xml.AppendComment("Failed to verify signed data. Public key is not set.")
+			} else {
+				var c *types.GXEcdsa
+				/*
+					if kp.Key != nil && bytes.Equal(kp.Key.SystemTitle(), p.SystemTitle()) {
+						c, err = types.NewGXEcdsaFromPublicKey(kp.Key)
+						if err != nil {
+							p.Xml.AppendComment("Failed to verify signed data. Error: " + err.Error())
+						}
+					} else {
+						c, err = types.NewGXEcdsaFromPrivateKey(kp.Value)
+						if err != nil {
+							p.Xml.AppendComment("Failed to verify signed data. Error: " + err.Error())
+						}
+					}
+				*/
+				log.DebugPrintln("Verifying signature:" + signedData.String())
+				ok, err := c.Verify(p.Signature, signedData.Array())
+				if err != nil {
+					p.Xml.AppendComment("Failed to verify signed data. Error: " + err.Error())
+				} else if !ok {
+					p.Xml.AppendComment("Failed to verify signed data. Invalid signature.")
+				}
+			}
+		}
+	}
+	return decrypted, nil
+}
+
+func validateAesGcmKeys(p *AesGcmParameter) error {
+	if l := len(p.BlockCipherKey()); l != 16 && l != 32 {
+		return errors.New("invalid block cipher key")
+	}
+	if l := len(p.AuthenticationKey()); l != 16 && l != 32 {
+		return errors.New("invalid authentication key")
+	}
+	return nil
+}
+
+func aesGcmTag(p *AesGcmParameter, aad []byte) ([]byte, error) {
 	block, err := aes.NewCipher(p.BlockCipherKey())
 	if err != nil {
 		return nil, err
@@ -357,27 +999,31 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
+	return gcm.Seal(nil, nonce, nil, aad), nil
+}
 
-	switch p.Security() {
-	case enums.SecurityAuthentication:
-		plain := payload[:len(payload)-12]
-		tag := payload[len(payload)-12:]
-		aad := buildAAD(sc, p.AuthenticationKey(), plain, enums.SecurityAuthentication)
-		expected := gcm.Seal(nil, nonce, nil, aad)
-		if !compareTag(tag, expected) {
-			return nil, errors.New("invalid authentication tag")
-		}
-		return plain, nil
-	case enums.SecurityEncryption, enums.SecurityAuthenticationEncryption:
-		aad := buildAAD(sc, p.AuthenticationKey(), nil, p.Security())
-		plain, err := gcm.Open(nil, nonce, payload, aad)
-		if err != nil {
-			return nil, err
-		}
-		return plain, nil
-	default:
-		return nil, fmt.Errorf("invalid security: %v", p.Security())
+func aesGcmOpen(p *AesGcmParameter, sc byte, data []byte) ([]byte, error) {
+	block, err := aes.NewCipher(p.BlockCipherKey())
+	if err != nil {
+		return nil, err
 	}
+	gcm, err := cipher.NewGCMWithTagSize(block, 12)
+	if err != nil {
+		return nil, err
+	}
+	nonce, err := nonceFrom(p)
+	if err != nil {
+		return nil, err
+	}
+	aad := buildAAD(sc, p.AuthenticationKey(), nil, p.Security())
+	plain, err := gcm.Open(nil, nonce, data, aad)
+	if err != nil {
+		return nil, errors.New("decrypt failed. invalid authentication tag")
+	}
+	if len(data) >= 12 {
+		p.CountTag = append([]byte(nil), data[len(data)-12:]...)
+	}
+	return plain, nil
 }
 
 func GetEphemeralPublicKeyData(keyID int, ephemeralKey *ecdsa.PublicKey) ([]byte, error) {

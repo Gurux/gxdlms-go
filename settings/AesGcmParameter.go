@@ -59,14 +59,12 @@ type AesGcmParameter struct {
 	// xml  This is used only on xml parser.
 	Xml *GXDLMSTranslatorStructure
 
-	Tag uint8
-
 	// Used transaction ID.
 	TransactionId uint64
 
 	Settings *GXDLMSSettings
 	// Is data send as a broadcast or unicast.
-	Broacast bool
+	Broadcast bool
 
 	// V.44 Compression is used.
 	Compression bool
@@ -106,7 +104,7 @@ func (g *AesGcmParameter) Security() enums.Security {
 }
 
 // SetSecurity sets the enumerated security level.
-func (g *AesGcmParameter) SetSetSecurity(value enums.Security) error {
+func (g *AesGcmParameter) SetSecurity(value enums.Security) error {
 	if value > enums.SecurityAuthenticationEncryption {
 		value = enums.SecurityAuthenticationEncryption
 	}

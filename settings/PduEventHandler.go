@@ -33,11 +33,14 @@
 // This code is licensed under the GNU General Public License v2.
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
+import (
+	"github.com/Gurux/gxdlms-go/compression"
+)
 
 // PduEventHandler is a function type called when PDU is decrypted.
 // sender: Sender.
 // data: Decrypted PDU.
-type PduEventHandler func(sender interface{}, data []byte) error
+type PduEventHandler func(conf *GXDLMSSettings, data []byte) error
 
 // ObjectCreateEventHandler is a function type called when meter uses custom object and it needs to be created.
 // type: Object type.
@@ -48,6 +51,10 @@ type ObjectCreateEventHandler func(objType int, version byte) (interface{}, erro
 // e: PDU arguments.
 type CustomPduEventHandler func(e *GXCustomPduArgs) error
 
+// CompressionEventHandler is a callback invoked when a compression event occurs.
+// The first argument is the source media and the second contains compression details.
+type CompressionEventHandler func(e *compression.GXCompressionArgs) error
+
 // GXCustomPduArgs represents custom PDU arguments.
 type GXCustomPduArgs struct {
 	// Data is the received PDU data.
@@ -56,3 +63,9 @@ type GXCustomPduArgs struct {
 	// Value is the parsed value.
 	Value []byte
 }
+
+// KeyEventHandler is a function type called to get public or private key.
+type KeyEventHandler func(sender interface{}, args *GXCryptoKeyParameter) error
+
+//CryptoEventHandler is called to encrypt or decrypt the data using external Hardware Security Module.
+type CryptoEventHandler func(sender interface{}, args *GXCryptoKeyParameter) error

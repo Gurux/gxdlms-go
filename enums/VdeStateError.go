@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// VdeState error describes  s.
+// VdeStateError enumerates VDE state errors.
 type VdeStateError int
 
 const (

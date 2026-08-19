@@ -41,93 +41,94 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-type IP4SetupIpOptionType int
+// IP4SetupIPOptionType enumerates IP4 setup IP option types.
+type IP4SetupIPOptionType int
 
 const (
-	// IP4SetupIpOptionTypeSecurity defines that the if this option is present, the device shall be allowed to send security,
+	// IP4SetupIPOptionTypeSecurity defines that the if this option is present, the device shall be allowed to send security,
 	//  compartmentation, handling restrictions and TCC (closed user group)
 	//  parameters within its IP Datagrams. The value of the IP-Option-
 	//  Length Field must be 11, and the IP-Option-Data shall contain the
 	//  value of the Security, Compartments, Handling Restrictions and
 	//  Transmission Control Code values, as specified in STD0005 / RFC791.
-	IP4SetupIpOptionTypeSecurity IP4SetupIpOptionType = 0x82
-	// IP4SetupIpOptionTypeLooseSourceAndRecordRoute defines that the if this option is present, the device shall supply routing information to be
+	IP4SetupIPOptionTypeSecurity IP4SetupIPOptionType = 0x82
+	// IP4SetupIPOptionTypeLooseSourceAndRecordRoute defines that the if this option is present, the device shall supply routing information to be
 	//  used by the gateways in forwarding the datagram to the destination, and to
 	//  record the route information.
 	//  The IP-Option-length and IP-Option-Data values are specified in STD0005 / RFC 791.
-	IP4SetupIpOptionTypeLooseSourceAndRecordRoute IP4SetupIpOptionType = 0x83
-	// IP4SetupIpOptionTypeStrictSourceAndRecordRoute defines that the if this option is present, the device shall supply routing information to be
+	IP4SetupIPOptionTypeLooseSourceAndRecordRoute IP4SetupIPOptionType = 0x83
+	// IP4SetupIPOptionTypeStrictSourceAndRecordRoute defines that the if this option is present, the device shall supply routing information to be
 	//  used by the gateways in forwarding the datagram to the destination, and to
 	//  record the route information.
 	//  The IP-Option-length and IP-Option-Data values are specified in STD0005 / RFC 791.
-	IP4SetupIpOptionTypeStrictSourceAndRecordRoute IP4SetupIpOptionType = 0x89
-	// IP4SetupIpOptionTypeRecordRoute defines that the if this option is present, the device shall as well:
+	IP4SetupIPOptionTypeStrictSourceAndRecordRoute IP4SetupIPOptionType = 0x89
+	// IP4SetupIPOptionTypeRecordRoute defines that the if this option is present, the device shall as well:
 	//  send originated IP Datagrams with that option, providing means
 	//  to record the route of these Datagrams
 	//  as a router, send routed IP Datagrams with the route option
 	//  adjusted according to this option.
 	//  The IP-Option-length and IP-Option-Data values are specified in
 	//  STD0005 / RFC 791.
-	IP4SetupIpOptionTypeRecordRoute IP4SetupIpOptionType = 0x07
-	// IP4SetupIpOptionTypeInternetTimestamp defines that the if this option is present, the device shall as well:
+	IP4SetupIPOptionTypeRecordRoute IP4SetupIPOptionType = 0x07
+	// IP4SetupIPOptionTypeInternetTimestamp defines that the if this option is present, the device shall as well:
 	//  send originated IP Datagrams with that option, providing means
 	//  to time-stamp the datagram in the route to its destination
 	//  as a router, send routed IP Datagrams with the time-stamp option
 	//  adjusted according to this option.
 	//  The IP-Option-length and IP-Option-Data values are specified in STD0005 / RFC 791.
-	IP4SetupIpOptionTypeInternetTimestamp IP4SetupIpOptionType = 0x44
+	IP4SetupIPOptionTypeInternetTimestamp IP4SetupIPOptionType = 0x44
 )
 
-// IP4SetupIpOptionTypeParse converts the given string into a IP4SetupIpOptionType value.
+// IP4SetupIPOptionTypeParse converts the given string into a IP4SetupIPOptionType value.
 //
-// It returns the corresponding IP4SetupIpOptionType constant if the string matches
+// It returns the corresponding IP4SetupIPOptionType constant if the string matches
 // a known level name, or an error if the input is invalid.
-func IP4SetupIpOptionTypeParse(value string) (IP4SetupIpOptionType, error) {
-	var ret IP4SetupIpOptionType
+func IP4SetupIPOptionTypeParse(value string) (IP4SetupIPOptionType, error) {
+	var ret IP4SetupIPOptionType
 	var err error
 	switch {
 	case strings.EqualFold(value, "Security"):
-		ret = IP4SetupIpOptionTypeSecurity
+		ret = IP4SetupIPOptionTypeSecurity
 	case strings.EqualFold(value, "LooseSourceAndRecordRoute"):
-		ret = IP4SetupIpOptionTypeLooseSourceAndRecordRoute
+		ret = IP4SetupIPOptionTypeLooseSourceAndRecordRoute
 	case strings.EqualFold(value, "StrictSourceAndRecordRoute"):
-		ret = IP4SetupIpOptionTypeStrictSourceAndRecordRoute
+		ret = IP4SetupIPOptionTypeStrictSourceAndRecordRoute
 	case strings.EqualFold(value, "RecordRoute"):
-		ret = IP4SetupIpOptionTypeRecordRoute
+		ret = IP4SetupIPOptionTypeRecordRoute
 	case strings.EqualFold(value, "InternetTimestamp"):
-		ret = IP4SetupIpOptionTypeInternetTimestamp
+		ret = IP4SetupIPOptionTypeInternetTimestamp
 	default:
 		err = fmt.Errorf("%w: %q", gxcommon.ErrUnknownEnum, value)
 	}
 	return ret, err
 }
 
-// String returns the canonical name of the IP4SetupIpOptionType.
+// String returns the canonical name of the IP4SetupIPOptionType.
 // It satisfies fmt.Stringer.
-func (g IP4SetupIpOptionType) String() string {
+func (g IP4SetupIPOptionType) String() string {
 	var ret string
 	switch g {
-	case IP4SetupIpOptionTypeSecurity:
+	case IP4SetupIPOptionTypeSecurity:
 		ret = "Security"
-	case IP4SetupIpOptionTypeLooseSourceAndRecordRoute:
+	case IP4SetupIPOptionTypeLooseSourceAndRecordRoute:
 		ret = "LooseSourceAndRecordRoute"
-	case IP4SetupIpOptionTypeStrictSourceAndRecordRoute:
+	case IP4SetupIPOptionTypeStrictSourceAndRecordRoute:
 		ret = "StrictSourceAndRecordRoute"
-	case IP4SetupIpOptionTypeRecordRoute:
+	case IP4SetupIPOptionTypeRecordRoute:
 		ret = "RecordRoute"
-	case IP4SetupIpOptionTypeInternetTimestamp:
+	case IP4SetupIPOptionTypeInternetTimestamp:
 		ret = "InternetTimestamp"
 	}
 	return ret
 }
 
-// AllIP4SetupIpOptionType returns a slice containing all defined IP4SetupIpOptionType values.
-func AllIP4SetupIpOptionType() []IP4SetupIpOptionType {
-	return []IP4SetupIpOptionType{
-		IP4SetupIpOptionTypeSecurity,
-		IP4SetupIpOptionTypeLooseSourceAndRecordRoute,
-		IP4SetupIpOptionTypeStrictSourceAndRecordRoute,
-		IP4SetupIpOptionTypeRecordRoute,
-		IP4SetupIpOptionTypeInternetTimestamp,
+// AllIP4SetupIPOptionType returns a slice containing all defined IP4SetupIPOptionType values.
+func AllIP4SetupIPOptionType() []IP4SetupIPOptionType {
+	return []IP4SetupIPOptionType{
+		IP4SetupIPOptionTypeSecurity,
+		IP4SetupIPOptionTypeLooseSourceAndRecordRoute,
+		IP4SetupIPOptionTypeStrictSourceAndRecordRoute,
+		IP4SetupIPOptionTypeRecordRoute,
+		IP4SetupIPOptionTypeInternetTimestamp,
 	}
 }

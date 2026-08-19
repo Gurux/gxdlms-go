@@ -267,7 +267,7 @@ func (g *GXCiphering) SetDedicatedKey(value []byte) error {
 }
 
 // Encrypt returns the encrypt data.
-func (g *GXCiphering) Encrypt(p *settings.AesGcmParameter, data []byte) ([]byte, error) {
+func Encrypt(p *settings.AesGcmParameter, data []byte) ([]byte, error) {
 	if p.Security() != enums.SecurityNone {
 		return settings.EncryptAesGcm(p, data)
 	}
@@ -275,7 +275,7 @@ func (g *GXCiphering) Encrypt(p *settings.AesGcmParameter, data []byte) ([]byte,
 }
 
 // Decrypt returns the decrypt data.
-func (g *GXCiphering) Decrypt(p *settings.AesGcmParameter, data *types.GXByteBuffer) ([]byte, error) {
+func Decrypt(p *settings.AesGcmParameter, data *types.GXByteBuffer) ([]byte, error) {
 	var tmp, err = settings.DecryptAesGcm(p, data)
 	if err != nil {
 		return nil, err
@@ -389,12 +389,12 @@ func (g *GXCiphering) SetTLSKeyPair(value *types.GXKeyValuePair[*ecdsa.PublicKey
 	return nil
 }
 
-// SetSecurity sets the used security level.
+// SecurityChangeCheck gets the security change check flag.
 func (g *GXCiphering) SecurityChangeCheck() bool {
 	return g.securityChangeCheck
 }
 
-// SetSecurity sets the used security level.
+// SetSecurityChangeCheck sets the security change check flag.
 func (g *GXCiphering) SetSecurityChangeCheck(value bool) error {
 	g.securityChangeCheck = value
 	return nil
@@ -406,22 +406,22 @@ func (g *GXCiphering) SetInvocationCounter(value uint32) error {
 	return nil
 }
 
-// Used signing and ciphering order.
+// SignCipherOrder is used to define the used signing and ciphering order.
 func (g *GXCiphering) SignCipherOrder() enums.SignCipherOrder {
 	return g.signCipherOrder
 }
 
-// Are InitiateRequest and Response signed.
+// SignInitiateRequestResponse defines are InitiateRequest and Response signed.
 func (g *GXCiphering) SignInitiateRequestResponse() bool {
 	return g.signInitiateRequestResponse
 }
 
-// Public/private key signing key pair.
+// SigningKeyPair is used to get Public/private key signing key pair.
 func (g *GXCiphering) SigningKeyPair() *types.GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey] {
 	return g.signingKeyPair
 }
 
-// Public/private key TLS key pair.
+// TLSKeyPair is used to get Public/private key TLS key pair.
 func (g *GXCiphering) TLSKeyPair() *types.GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey] {
 	return g.tlsKeyPair
 }

@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// PLC data link data commands.
+// PlcDataLinkData enumerates PLC data link data commands.
 type PlcDataLinkData int
 
 const (
@@ -78,6 +78,6 @@ func (g PlcDataLinkData) String() string {
 // AllPlcDataLinkData returns a slice containing all defined PlcDataLinkData values.
 func AllPlcDataLinkData() []PlcDataLinkData {
 	return []PlcDataLinkData{
-	PlcDataLinkDataRequest,
+		PlcDataLinkDataRequest,
 	}
 }

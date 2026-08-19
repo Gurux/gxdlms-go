@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// PLC HDLC Source address enumerations.
+// PlcHdlcSourceAddress enumerates PLC HDLC source addresses.
 type PlcHdlcSourceAddress int
 
 const (

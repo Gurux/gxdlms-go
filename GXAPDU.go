@@ -299,7 +299,7 @@ func getInitiateRequest(settings *settings.GXDLMSSettings, data *types.GXByteBuf
 		return err
 	}
 	// Usage field for dedicated-key component.
-	if settings.Cipher == nil || settings.Cipher.DedicatedKey() != nil || settings.Cipher.Security() == enums.SecurityNone {
+	if settings.Cipher == nil || settings.Cipher.DedicatedKey() == nil || settings.Cipher.Security() == enums.SecurityNone {
 		err = data.SetUint8(0x00)
 		if err != nil {
 			return err
@@ -1024,6 +1024,7 @@ func generateUserInformation(conf *settings.GXDLMSSettings, cipher settings.GXIC
 				conf, cipher.Security(), cipher.SecuritySuite(),
 				uint64(cipher.InvocationCounter()), cipher.SystemTitle(),
 				cipher.BlockCipherKey(), cipher.AuthenticationKey())
+			p.Type = settings.CountTypePacket
 			crypted, err := settings.EncryptAesGcm(p, value.Array())
 			if err != nil {
 				return err

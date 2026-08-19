@@ -41,24 +41,24 @@ import (
 )
 
 type GXDLMSIp4SetupIpOption struct {
-	type_ enums.IP4SetupIpOptionType
+	type_ enums.IP4SetupIPOptionType
 
 	Length uint8
 
 	Data []byte
 }
 
-func (g *GXDLMSIp4SetupIpOption) Type() enums.IP4SetupIpOptionType {
+func (g *GXDLMSIp4SetupIpOption) Type() enums.IP4SetupIPOptionType {
 	return g.type_
 }
 
-func (g *GXDLMSIp4SetupIpOption) SetType(value enums.IP4SetupIpOptionType) error {
+func (g *GXDLMSIp4SetupIpOption) SetType(value enums.IP4SetupIPOptionType) error {
 	switch value {
-	case enums.IP4SetupIpOptionTypeSecurity:
-	case enums.IP4SetupIpOptionTypeLooseSourceAndRecordRoute:
-	case enums.IP4SetupIpOptionTypeStrictSourceAndRecordRoute:
-	case enums.IP4SetupIpOptionTypeRecordRoute:
-	case enums.IP4SetupIpOptionTypeInternetTimestamp:
+	case enums.IP4SetupIPOptionTypeSecurity:
+	case enums.IP4SetupIPOptionTypeLooseSourceAndRecordRoute:
+	case enums.IP4SetupIPOptionTypeStrictSourceAndRecordRoute:
+	case enums.IP4SetupIPOptionTypeRecordRoute:
+	case enums.IP4SetupIPOptionTypeInternetTimestamp:
 	default:
 		return errors.New("Invalid Ip4 setup IP option type.")
 	}

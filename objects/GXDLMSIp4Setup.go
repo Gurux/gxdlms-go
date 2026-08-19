@@ -285,7 +285,7 @@ func (g *GXDLMSIp4Setup) SetValue(settings *settings.GXDLMSSettings, e *internal
 			if err != nil {
 				continue
 			}
-			if err := item.SetType(enums.IP4SetupIpOptionType(optionType)); err != nil {
+			if err := item.SetType(enums.IP4SetupIPOptionType(optionType)); err != nil {
 				continue
 			}
 			length, err := toUint8(parts[1])
@@ -400,7 +400,7 @@ func (g *GXDLMSIp4Setup) Load(reader *GXXmlReader) error {
 			if err != nil {
 				return err
 			}
-			_ = item.SetType(enums.IP4SetupIpOptionType(typeValue))
+			_ = item.SetType(enums.IP4SetupIPOptionType(typeValue))
 			length, err := reader.ReadElementContentAsInt("Length", 0)
 			if err != nil {
 				return err

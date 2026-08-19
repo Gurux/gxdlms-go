@@ -578,13 +578,13 @@ func (g *GXDLMSClient) SetGateway(value *settings.GXDLMSGateway) error {
 	return nil
 }
 
-// Broacast returns the is data send as a broadcast or unicast.
-func (g *GXDLMSClient) Broacast() bool {
+// Broadcast returns the is data send as a broadcast or unicast.
+func (g *GXDLMSClient) Broadcast() bool {
 	return g.settings.Broadcast
 }
 
-// SetBroacast sets the is data send as a broadcast or unicast.
-func (g *GXDLMSClient) SetBroacast(value bool) error {
+// SetBroadcast sets the is data send as a broadcast or unicast.
+func (g *GXDLMSClient) SetBroadcast(value bool) error {
 	g.settings.Broadcast = value
 	return nil
 }
@@ -3185,6 +3185,10 @@ func (g *GXDLMSClient) CustomFrameRequest(command enums.Command, data *types.GXB
 
 func (g *GXDLMSClient) SetCustomPduHandler(handler settings.CustomPduEventHandler) {
 	g.settings.CustomPdu = handler
+}
+
+func (g *GXDLMSClient) SetOnCompression(handler settings.CompressionEventHandler) {
+	g.settings.CompressionHandler = handler
 }
 
 // GetFrameSize returns the get size of the frame.

@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-//   enumerator values.
+// Repeater enumerates repeater types.
 type Repeater int
 
 const (
@@ -91,8 +91,8 @@ func (g Repeater) String() string {
 // AllRepeater returns a slice containing all defined Repeater values.
 func AllRepeater() []Repeater {
 	return []Repeater{
-	RepeaterNever,
-	RepeaterAlways,
-	RepeaterDynamic,
+		RepeaterNever,
+		RepeaterAlways,
+		RepeaterDynamic,
 	}
 }

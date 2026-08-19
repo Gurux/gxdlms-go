@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Enumerates Access Service types.
+// AccessServiceCommandType Enumerates Access Service types.
 type AccessServiceCommandType int
 
 const (
@@ -91,8 +91,8 @@ func (g AccessServiceCommandType) String() string {
 // AllAccessServiceCommandType returns a slice containing all defined AccessServiceCommandType values.
 func AllAccessServiceCommandType() []AccessServiceCommandType {
 	return []AccessServiceCommandType{
-	AccessServiceCommandTypeGet,
-	AccessServiceCommandTypeSet,
-	AccessServiceCommandTypeAction,
+		AccessServiceCommandTypeGet,
+		AccessServiceCommandTypeSet,
+		AccessServiceCommandTypeAction,
 	}
 }

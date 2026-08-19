@@ -39,6 +39,7 @@ import (
 	"errors"
 	"log"
 
+	"github.com/Gurux/gxdlms-go/compression"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal/constants"
 	"github.com/Gurux/gxdlms-go/types"
@@ -233,9 +234,6 @@ type GXDLMSSettings struct {
 	// Broadcast indicates if data is sent as a broadcast or unicast.
 	Broadcast bool
 
-	// Compression indicates if V.44 Compression is used.
-	Compression bool
-
 	// InterfaceType is the used interface.
 	InterfaceType enums.InterfaceType
 
@@ -261,14 +259,22 @@ type GXDLMSSettings struct {
 	// AutoIncreaseInvokeID indicates if Invoke ID is auto increased.
 	AutoIncreaseInvokeID bool
 
-	// CryptoNotifier for external HSM operations.
-	CryptoNotifier interface{} // TODO: Replace with GXCryptoNotifier when implemented
+	// CryptoHandler is called to encrypt or decrypt the data using external Hardware Security Module.
+	CryptoHandler CryptoEventHandler
 
-	// customObject is the event invoked when custom manufacturer object is created.
+	//CustomObject is the event invoked when custom manufacturer object is created.
 	CustomObject ObjectCreateEventHandler
 
-	// customPdu is the event invoked when custom PDU is handled.
+	//CustomPdu is the event invoked when custom PDU is handled.
 	CustomPdu CustomPduEventHandler
+
+	//CompressionHandler is the event invoked when compression is handled.
+	CompressionHandler CompressionEventHandler
+
+	//CompressionOptions defines the compression options used for data transmission.
+	CompressionOptions compression.GXCompressionOptions
+	//PduEventHandler is called when PDU is decrypted.
+	PduEventHandler PduEventHandler
 }
 
 // NewGXDLMSSettings creates a new DLMS settings instance with default values.
@@ -751,7 +757,7 @@ func (s *GXDLMSSettings) Crypt(certificateType enums.CertificateType, data []byt
 }
 
 // GetKey gets the encryption/signing key.
-func (s *GXDLMSSettings) GetKey(certificateType interface{}, systemTitle []byte, encrypt bool) any {
+func (s *GXDLMSSettings) GetKey(certificateType enums.CertificateType, systemTitle []byte, encrypt bool) interface{} {
 	// TODO: Implement when certificate types and security setup are available
 	// This method retrieves signing or key agreement keys from cipher or security setup
 	return nil

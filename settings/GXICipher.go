@@ -50,6 +50,8 @@ type GXICipher interface {
 
 	SetSecurityChangeCheck(value bool) error
 
+	SecurityChangeCheck() bool
+
 	// Used security policy.
 	SecurityPolicy() enums.SecurityPolicy
 

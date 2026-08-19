@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Enumerates all comformance bits.
+// Conformance enumerates all conformance bits.
 // More information:
 // https://www.gurux.fi/Gurux.DLMS.
 type Conformance int

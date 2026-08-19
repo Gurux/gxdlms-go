@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// MIB variable initiator electrical phase.
+// InitiatorElectricalPhase enumerates initiator electrical phases.
 type InitiatorElectricalPhase int
 
 const (
@@ -97,9 +97,9 @@ func (g InitiatorElectricalPhase) String() string {
 // AllInitiatorElectricalPhase returns a slice containing all defined InitiatorElectricalPhase values.
 func AllInitiatorElectricalPhase() []InitiatorElectricalPhase {
 	return []InitiatorElectricalPhase{
-	InitiatorElectricalPhaseNotDefined,
-	InitiatorElectricalPhasePhase1,
-	InitiatorElectricalPhasePhase2,
-	InitiatorElectricalPhasePhase3,
+		InitiatorElectricalPhaseNotDefined,
+		InitiatorElectricalPhasePhase1,
+		InitiatorElectricalPhasePhase2,
+		InitiatorElectricalPhasePhase3,
 	}
 }

@@ -41,16 +41,16 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Sequence number of MAC sub frame.
+// PlcMacSubframes enumerates the sequence number of MAC sub frames.
 type PlcMacSubframes int
 
 const (
-	PlcMacSubframesOne PlcMacSubframes = 0x6C6C
-	PlcMacSubframesTwo PlcMacSubframes = 0x3A3A
+	PlcMacSubframesOne   PlcMacSubframes = 0x6C6C
+	PlcMacSubframesTwo   PlcMacSubframes = 0x3A3A
 	PlcMacSubframesThree PlcMacSubframes = 0x5656
-	PlcMacSubframesFour PlcMacSubframes = 0x7171
-	PlcMacSubframesFive PlcMacSubframes = 0x1D1D
-	PlcMacSubframesSix PlcMacSubframes = 0x4B4B
+	PlcMacSubframesFour  PlcMacSubframes = 0x7171
+	PlcMacSubframesFive  PlcMacSubframes = 0x1D1D
+	PlcMacSubframesSix   PlcMacSubframes = 0x4B4B
 	PlcMacSubframesSeven PlcMacSubframes = 0x2727
 )
 
@@ -108,12 +108,12 @@ func (g PlcMacSubframes) String() string {
 // AllPlcMacSubframes returns a slice containing all defined PlcMacSubframes values.
 func AllPlcMacSubframes() []PlcMacSubframes {
 	return []PlcMacSubframes{
-	PlcMacSubframesOne,
-	PlcMacSubframesTwo,
-	PlcMacSubframesThree,
-	PlcMacSubframesFour,
-	PlcMacSubframesFive,
-	PlcMacSubframesSix,
-	PlcMacSubframesSeven,
+		PlcMacSubframesOne,
+		PlcMacSubframesTwo,
+		PlcMacSubframesThree,
+		PlcMacSubframesFour,
+		PlcMacSubframesFive,
+		PlcMacSubframesSix,
+		PlcMacSubframesSeven,
 	}
 }

@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// PLC Destination address enumerations.
+// PlcDestinationAddress enumerates PLC destination addresses.
 type PlcDestinationAddress int
 
 const (
@@ -78,6 +78,6 @@ func (g PlcDestinationAddress) String() string {
 // AllPlcDestinationAddress returns a slice containing all defined PlcDestinationAddress values.
 func AllPlcDestinationAddress() []PlcDestinationAddress {
 	return []PlcDestinationAddress{
-	PlcDestinationAddressAllPhysical,
+		PlcDestinationAddressAllPhysical,
 	}
 }

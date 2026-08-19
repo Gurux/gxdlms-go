@@ -40,9 +40,11 @@ import (
 	"log"
 	"math"
 	"reflect"
+	"slices"
 	"strconv"
 	"time"
 
+	"github.com/Gurux/gxdlms-go/compression"
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -50,6 +52,7 @@ import (
 	"github.com/Gurux/gxdlms-go/internal/constants"
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 	"github.com/Gurux/gxdlms-go/objects"
+	"github.com/Gurux/gxdlms-go/secure"
 	"github.com/Gurux/gxdlms-go/settings"
 	"github.com/Gurux/gxdlms-go/types"
 )
@@ -2121,53 +2124,101 @@ func handleGetResponseNormal(settings *settings.GXDLMSSettings, reply *GXReplyDa
 	return empty, nil
 }
 
-func handleGloDedRequest(settings *settings.GXDLMSSettings, data *GXReplyData) error {
+func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 	if data.xml != nil && !data.xml.Comments {
 		data.Data.SetPosition(data.Data.Position() - 1)
 	} else {
-		if settings.Cipher == nil {
+		if conf.Cipher == nil {
 			return errors.New("Secure connection is not supported.")
 		}
 		// If all frames are read.
 		if (data.moreData & enums.RequestTypesFrame) == 0 {
 			data.Data.SetPosition(data.Data.Position() - 1)
-			/*
-				TODO:
-					pos := data.Data.Position()
-					encrypted := data.Data.Array()
-					ret := settings.Crypt(enums.CertificateTypeDigitalSignature, encrypted, false, enums.CryptoKeyTypeEcdsa)
-					if ret != nil {
-						encrypted = data.Data.Array()
-						data.Data.SetSize(0)
-						data.Data.Set(ret)
-					} else {
-						p := AesGcmParameter{}
-						cipher = settings
-						if data.Command() == enums.CommandGeneralDedCiphering {
-							p = settings.AesGcmParameter(settings, settings.SourceSystemTitle(), cipher.dedicatedKey(), getAuthenticationKey(settings))
-						} else if data.Command() == enums.CommandGeneralGloCiphering {
-							p = settings.AesGcmParameter(settings, settings.SourceSystemTitle(), getBlockCipherKey(settings), getAuthenticationKey(settings))
-						} else if cipher.dedicatedKey() == nil || isGloMessage(data.Command()) {
-							p = settings.AesGcmParameter(settings, settings.SourceSystemTitle(), getBlockCipherKey(settings), getAuthenticationKey(settings))
-						} else {
-							p = settings.AesGcmParameter(settings, settings.SourceSystemTitle(), cipher.dedicatedKey(), getAuthenticationKey(settings))
-						}
-						tmp := secure.AesEncrypt(p, data.Data())
-						cipher.securitySuite = p.SecuritySuite
-						data.Data.Clear()
-						data.Data.Set(tmp)
-					}
-					data.cipheredCommand = data.command
-					ch, err := data.Data.Uint8()
+			pos := data.Data.Position()
+			//Return copy from data because ciphering is changing it.
+			encrypted := data.Data.Array()
+			ret := conf.Crypt(enums.CertificateTypeDigitalSignature, encrypted, false, enums.CryptoKeyTypeEcdsa)
+			if ret != nil {
+				//Note: HSM must handle the compression if it is used. Otherwise decryption will fail.
+				encrypted = data.Data.Array()
+				data.Data.SetSize(0)
+				if err := data.Data.Set(ret); err != nil {
+					return err
+				}
+			} else {
+				var p *settings.AesGcmParameter
+				cipher := conf.Cipher
+				ak, err := getAuthenticationKey(conf)
+				if err != nil {
+					return err
+				}
+				st := conf.SourceSystemTitle()
+				if data.Command() == enums.CommandGeneralDedCiphering {
+					p = settings.NewAesGcmParameter3(conf, st,
+						cipher.DedicatedKey(),
+						ak)
+				} else if data.Command() == enums.CommandGeneralGloCiphering {
+					bk, err := getBlockCipherKey(conf)
 					if err != nil {
 						return err
 					}
-					data.command = enums.Command(ch)
-					if data.command == enums.CommandDataNotification || data.command == enums.CommandInformationReport || data.command == enums.CommandGatewayRequest || data.command == enums.CommandGatewayResponse {
-						data.command = enums.CommandNone
-						data.Data.SetPosition(data.Data.Position() - 1)
-						GetPdu(settings, data)
-					}*/
+					p = settings.NewAesGcmParameter3(conf, st,
+						bk,
+						ak)
+				} else if cipher.DedicatedKey == nil || isGloMessage(data.Command()) {
+					bk, err := getBlockCipherKey(conf)
+					if err != nil {
+						return err
+					}
+					p = settings.NewAesGcmParameter3(conf, st,
+						bk,
+						ak)
+				} else {
+					p = settings.NewAesGcmParameter3(conf, st,
+						cipher.DedicatedKey(),
+						ak)
+				}
+				tmp, err := secure.Decrypt(p, data.Data)
+				if err != nil {
+					return err
+				}
+				cipher.SetSecuritySuite(p.SecuritySuite)
+				if p.Compression {
+					tmp, err = decompress(conf, tmp)
+					if err != nil {
+						return err
+					}
+				}
+				data.Data.SetSize(0)
+				data.Data.Set(tmp)
+				if conf.PduEventHandler != nil && data.IsComplete() && (data.moreData&enums.RequestTypesFrame) == 0 {
+					conf.PduEventHandler(conf, tmp)
+				}
+				data.Data.Clear()
+				data.Data.Set(tmp)
+			}
+			// Get command.
+			data.SetCipheredCommand(data.Command())
+			cmd, err := data.Data.Uint8()
+			if err != nil {
+				return err
+			}
+			data.SetCommand(enums.Command(cmd))
+			//Validate command. Command is not valid is block cipher key is wrong.
+			if !slices.Contains(enums.AllCommand(), data.Command()) {
+				data.Data.Clear()
+				data.Data.Set(encrypted)
+				data.Data.SetPosition(pos)
+				return errors.New("Failed to decrypt the data.")
+			}
+			if data.Command() == enums.CommandDataNotification ||
+				data.Command() == enums.CommandInformationReport ||
+				data.Command() == enums.CommandGatewayRequest ||
+				data.Command() == enums.CommandGatewayResponse {
+				data.SetCommand(enums.CommandNone)
+				data.Data.SetPosition(data.Data.Position() - 1)
+				GetPdu(conf, data)
+			}
 		} else {
 			data.Data.SetPosition(data.Data.Position() - 1)
 		}
@@ -2175,69 +2226,97 @@ func handleGloDedRequest(settings *settings.GXDLMSSettings, data *GXReplyData) e
 	return nil
 }
 
-func handleGloDedResponse(settings *settings.GXDLMSSettings, data *GXReplyData, index int) error {
-	/*
-		if data.xml != nil && !data.xml.Comments {
-			data.Data.Position()--
-		} else {
-			if settings.Cipher() == nil {
-				return errors.New("Secure connection is not supported.")
-			}
-			// If all frames are read.
-			if (data.moreData & enums.RequestTypesFrame) == 0 {
-				data.Data.Position()--
-				bb := types.GXByteBuffer{}
-				bb.Set(data.Data.data[data.Data.Position():data.Data.Size()])
-				data.Data.SetPosition(data.Data.Position() - index)
-				// If external Hardware Security Module is used.
-				ret := settings.Crypt(enums.CertificateTypeDigitalSignature, bb.Array(), false, enums.CryptoKeyTypeEcdsa)
-				if ret != nil {
-					data.Data.Set(ret)
+func handleGloDedResponse(conf *settings.GXDLMSSettings, data *GXReplyData, index int) error {
+	if data.xml != nil && !data.xml.Comments {
+		data.Data.SetPosition(data.Data.Position() - 1)
+	} else {
+		if conf.Cipher == nil {
+			return errors.New("Secure connection is not supported.")
+		}
+		// If all frames are read.
+		if (data.moreData & enums.RequestTypesFrame) == 0 {
+			data.Data.SetPosition(data.Data.Position() - 1)
+			bb := types.NewGXByteBufferFromByteBuffer(data.Data)
+			data.Data.SetPosition(index)
+			data.Data.SetSize(index)
+			//If external Hardware Security Module is used.
+			ret := conf.Crypt(enums.CertificateTypeDigitalSignature, bb.Array(), false, enums.CryptoKeyTypeEcdsa)
+			if ret != nil {
+				//Note: HSM must handle the compression if it is used. Otherwise decryption will fail.
+				data.Data.Clear()
+				data.Data.Set(ret)
+			} else {
+				var p *settings.AesGcmParameter
+				cipher := conf.Cipher
+				ak, err := getAuthenticationKey(conf)
+				if err != nil {
+					return err
+				}
+				if cipher.DedicatedKey() != nil && (conf.Connected&enums.ConnectionStateDlms) != 0 {
+					p = settings.NewAesGcmParameter3(conf,
+						conf.SourceSystemTitle(),
+						cipher.DedicatedKey(),
+						ak)
 				} else {
-					var p settings.AesGcmParameter
-					cipher = settings
-					if cipher.dedicatedKey() != nil && (settings.connected&enums.ConnectionStateDlms) != 0 {
-						p = settings.AesGcmParameter(settings, settings.SourceSystemTitle(), cipher.dedicatedKey(), getAuthenticationKey(settings))
+					bk, err := getBlockCipherKey(conf)
+					if err != nil {
+						return err
+					}
+					if conf.PreEstablishedSystemTitle != nil && (conf.Connected&enums.ConnectionStateDlms) == 0 {
+						p = settings.NewAesGcmParameter3(conf,
+							conf.PreEstablishedSystemTitle,
+							bk,
+							ak)
 					} else {
-						if settings.preEstablishedSystemTitle != nil && (settings.connected&enums.ConnectionStateDlms) == 0 {
-							p = settings.AesGcmParameter(settings, settings.preEstablishedSystemTitle, getBlockCipherKey(settings), getAuthenticationKey(settings))
-						} else {
-							if settings.SourceSystemTitle() == nil && (settings.connected&enums.ConnectionStateDlms) != 0 {
-								if settings.IsServer() {
-									return 0, errors.New("Ciphered failed. Client system title is unknown.")
-								} else {
-									return "", errors.New("Ciphered failed. Server system title is unknown.")
-								}
+						if conf.SourceSystemTitle == nil && (conf.Connected&enums.ConnectionStateDlms) != 0 {
+							if conf.IsServer() {
+								return errors.New("Ciphered failed. Client system title is unknown.")
+							} else {
+								return errors.New("Ciphered failed. Server system title is unknown.")
 							}
-							p = settings.AesGcmParameter(settings, settings.SourceSystemTitle(), getBlockCipherKey(settings), getAuthenticationKey(settings))
 						}
-					}
-					tmp := GXCiphering.Decrypt(p, bb)
-					data.SetSystemTitle(p.SystemTitle())
-					data.Data().Set(tmp)
-					// If target is sending data ciphered using different security policy.
-					if !settings.Cipher().SecurityChangeCheck() && (settings.connected&enums.ConnectionStateDlms) != 0 && settings.Cipher().Security() != enums.SecurityNone && settings.Cipher().Signing() != enums.SigningGeneralSigning && settings.Cipher().Security() != p.Security() {
-						return errors.New(string.Format("Data is ciphered using different security level. Actual: {0}. Expected: {1}", p.Security, settings.Cipher.Security))
-					}
-					if settings.ExpectedInvocationCounter() != 0 {
-						if p.InvocationCounter() < settings.ExpectedInvocationCounter() {
-							return errors.New(string.Format("Data is ciphered using invalid invocation counter value. Actual: {0}. Expected: {1}", p.InvocationCounter, settings.ExpectedInvocationCounter()))
-						}
-						settings.SetExpectedInvocationCounter(p.InvocationCounter())
+						p = settings.NewAesGcmParameter3(conf, conf.SourceSystemTitle(), bk, ak)
 					}
 				}
-				data.CipheredCommand(data.Command())
-				data.Command(enums.CommandNone)
-				GetPdu(settings, data)
-				data.SetCipherIndex(data.Data().Size())
+				tmp, err := secure.Decrypt(p, bb)
+				if err != nil {
+					return err
+				}
+				data.SetSystemTitle(p.SystemTitle())
+				if p.Compression {
+					tmp, err = decompress(conf, tmp)
+					if err != nil {
+						return err
+					}
+				}
+				data.Data.Set(tmp)
+				//If target is sending data ciphered using different security policy.
+				if !conf.Cipher.SecurityChangeCheck() && (conf.Connected&enums.ConnectionStateDlms) != 0 &&
+					conf.Cipher.Security() != enums.SecurityNone && conf.Cipher.Signing() != enums.SigningGeneralSigning &&
+					conf.Cipher.Security() != p.Security() {
+					return errors.New(fmt.Sprintf("Data is ciphered using different security level. Actual: %v. Expected: %v", p.Security, conf.Cipher.Security()))
+				}
+				if conf.ExpectedInvocationCounter() != 0 {
+					if p.InvocationCounter < conf.ExpectedInvocationCounter() {
+						// TODO: return NewGXDLMSCipherException(fmt.Sprintf("Data is ciphered using invalid invocation counter value. Actual: %v. Expected: %v", p.InvocationCounter, conf.ExpectedInvocationCounter()))
+					}
+					conf.SetExpectedInvocationCounter(p.InvocationCounter)
+				}
+				if conf.PduEventHandler != nil && data.IsComplete() && (data.moreData&enums.RequestTypesFrame) == 0 {
+					conf.PduEventHandler(conf, tmp)
+				}
 			}
+			data.SetCipheredCommand(data.Command())
+			data.SetCommand(enums.CommandNone)
+			GetPdu(conf, data)
+			data.CipherIndex = data.Data.Size()
 		}
-	*/
+	}
 	return nil
 }
 
 func handleAccessResponse(settings *settings.GXDLMSSettings, reply *GXReplyData) error {
-	invokeId, err := reply.Data.Uint32()
+	invokeID, err := reply.Data.Uint32()
 	if err != nil {
 		return err
 	}
@@ -2259,7 +2338,7 @@ func handleAccessResponse(settings *settings.GXDLMSSettings, reply *GXReplyData)
 	}
 	if reply.xml != nil {
 		reply.xml.AppendStartTag(int(enums.CommandAccessResponse), "", "", false)
-		reply.xml.AppendLineFromTag(int(internal.TranslatorTagsLongInvokeId), "Value", reply.xml.IntegerToHex(invokeId, 8, false))
+		reply.xml.AppendLineFromTag(int(internal.TranslatorTagsLongInvokeId), "Value", reply.xml.IntegerToHex(invokeID, 8, false))
 		if !reply.Time.IsZero() {
 			reply.xml.AppendComment(fmt.Sprint(reply.Time))
 		}
@@ -2758,10 +2837,61 @@ func getCipheringParameters(p *GXDLMSLNParameters) (*settings.AesGcmParameter, e
 	return s, nil
 }
 
+// / <summary>
+// / Decompress data if compression is used. Compression is used if ciphering is used and compression options are defined.
+// / </summary>
+// / <param name="settings"></param>
+// / <param name="tmp"></param>
+// / <returns></returns>
+// / <exception cref="Exception"></exception>
+func decompress(conf *settings.GXDLMSSettings, tmp []byte) ([]byte, error) {
+	if conf.CompressionHandler != nil {
+		args := compression.NewGXCompressionArgs(enums.CompressionOperationDecompress, &conf.CompressionOptions, tmp)
+		conf.CompressionHandler(args)
+		if args.Operation() != enums.CompressionOperationDecompress {
+			return nil, fmt.Errorf("Decompression was not successful.")
+		}
+		return args.OutputData(), nil
+	}
+	return nil, fmt.Errorf("Data is compressed but compression handler is not defined.")
+}
+
+// / <summary>
+// / Compress data if compression is used. Compression is used if ciphering is used and compression options are defined.
+// / Compression is done before ciphering.
+// / </summary>
+// / <param name="settings"></param>
+// / <param name="tmp"></param>
+// / <returns></returns>
+// / <exception cref="Exception"></exception>
+func compress(conf *settings.GXDLMSSettings, tmp []byte) ([]byte, error) {
+	if conf.CompressionHandler != nil {
+		args := compression.NewGXCompressionArgs(enums.CompressionOperationCompress, &conf.CompressionOptions, tmp)
+		conf.CompressionHandler(args)
+		if args.Operation() != enums.CompressionOperationCompress {
+			//Id data is not compressed.
+			return nil, nil
+		}
+		return args.OutputData(), nil
+	}
+	return nil, fmt.Errorf("Data compression failed. Compression handler is not defined.")
+}
+
 func Cipher0(p *GXDLMSLNParameters, data []byte) ([]byte, error) {
 	par, err := getCipheringParameters(p)
 	if err != nil {
 		return nil, err
+	}
+	if p.settings.CompressionOptions.EnableCompression() {
+		tmp4, err := compress(p.settings, data)
+		if err != nil {
+			return nil, err
+		}
+		if tmp4 != nil {
+			//If data is compressed, set compression bit to security control.
+			data = tmp4
+			par.Compression = true
+		}
 	}
 	ret, err := settings.EncryptAesGcm(par, data)
 	if err == nil {
