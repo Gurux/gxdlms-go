@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -43,20 +36,19 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSIecTwistedPairSetup
+// GXDLMSIecTwistedPairSetup represents the corresponding COSEM communication interface.
 type GXDLMSIecTwistedPairSetup struct {
 	GXDLMSObject
-	// Working mode.
+	// Mode working mode.
 	Mode enums.IecTwistedPairSetupMode
 
-	// Communication speed.
+	// Speed communication speed.
 	Speed enums.BaudRate
 
-	// List of Primary Station Addresses.
+	// PrimaryAddresses list of Primary Station Addresses.
 	PrimaryAddresses []byte
 
-	// List of the TAB(i) for which the real equipment has been programmed
+	// Tabis list of the TAB(i) for which the real equipment has been programmed
 	// in the case of forgotten station call.
 	Tabis []int8
 }
@@ -114,12 +106,12 @@ func (g *GXDLMSIecTwistedPairSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSIecTwistedPairSetup) GetNames() []string {
-	return []string{"Logical Name", "Mode", "Speed", "PrimaryAddresses", "Tabis"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemMode", "CosemSpeed", "CosemPrimaryAddresses", "CosemTabis")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSIecTwistedPairSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -246,7 +238,9 @@ func (g *GXDLMSIecTwistedPairSetup) SetValue(settings *settings.GXDLMSSettings, 
 		list := types.NewGXByteBuffer()
 		if e.Value != nil {
 			for _, it := range e.Value.(types.GXArray) {
-				list.Add(it.(byte))
+				if err := list.Add(it.(byte)); err != nil {
+					return err
+				}
 			}
 		}
 		g.PrimaryAddresses = list.Array()
@@ -381,5 +375,9 @@ func NewGXDLMSIecTwistedPairSetup(ln string, sn int16) (*GXDLMSIecTwistedPairSet
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		PrimaryAddresses: []byte{}, Tabis: []int8{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSIecTwistedPairSetup) GetMaxSupportedVersion() int { return 0 }

@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,8 +41,10 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// PppSetupLcpOptionType represents the ppp setup lcp option type.
 type PppSetupLcpOptionType int
 
+// Values for PppSetupLcpOptionType.
 const (
 	PppSetupLcpOptionTypeMaxRecUnit               PppSetupLcpOptionType = 1
 	PppSetupLcpOptionTypeAsyncControlCharMap      PppSetupLcpOptionType = 2

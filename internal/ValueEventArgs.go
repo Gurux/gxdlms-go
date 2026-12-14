@@ -39,6 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/settings"
 )
 
+// ValueEventArgs represents the value event args.
 type ValueEventArgs struct {
 	// Target COSEM object.
 	Target interface{}
@@ -92,6 +93,7 @@ type ValueEventArgs struct {
 	InvokeId uint32
 }
 
+// NewValueEventArgs creates a value event args.
 func NewValueEventArgs(settings *settings.GXDLMSSettings, target any, index uint8) *ValueEventArgs {
 	return &ValueEventArgs{
 		Settings: settings,
@@ -100,6 +102,7 @@ func NewValueEventArgs(settings *settings.GXDLMSSettings, target any, index uint
 	}
 }
 
+// NewValueEventArgs2 creates a value event args2.
 func NewValueEventArgs2(server any, target interface{}, index uint8) *ValueEventArgs {
 	return &ValueEventArgs{
 		Server: server.(IGXDLMSServer),
@@ -108,6 +111,7 @@ func NewValueEventArgs2(server any, target interface{}, index uint8) *ValueEvent
 	}
 }
 
+// NewValueEventArgs3 creates a value event args3.
 func NewValueEventArgs3(target interface{}, index uint8, selector uint8, parameters any) *ValueEventArgs {
 	return &ValueEventArgs{
 		Target:     target,

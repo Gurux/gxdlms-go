@@ -1,42 +1,33 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"fmt"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -45,10 +36,10 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSSapAssignment
+// GXDLMSSapAssignment represents the corresponding COSEM account or register interface.
 type GXDLMSSapAssignment struct {
 	GXDLMSObject
+	// SapAssignmentList stores the SapAssignmentList protocol attribute.
 	SapAssignmentList []types.GXKeyValuePair[uint16, string]
 }
 
@@ -57,14 +48,16 @@ func (g *GXDLMSSapAssignment) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
-//GetAttributeIndexToRead returns the collection of attributes to read.
+// GetAttributeIndexToRead returns the collection of attributes to read.
 // If attribute is static and already read or device is returned HW error it is not returned.
 //
 // Parameters:
-//   all: All items are returned even if they are read already.
+//
+//	all: All items are returned even if they are read already.
 //
 // Returns:
-//   Collection of attributes to read.
+//
+//	Collection of attributes to read.
 func (g *GXDLMSSapAssignment) GetAttributeIndexToRead(all bool) []int {
 	var attributes []int
 	// LN is static and read only once.
@@ -78,38 +71,41 @@ func (g *GXDLMSSapAssignment) GetAttributeIndexToRead(all bool) []int {
 	return attributes
 }
 
-//GetNames returns the names of attribute indexes.
+// GetNames returns the names of attribute indexes.
 func (g *GXDLMSSapAssignment) GetNames() []string {
-	return []string{"Logical Name", "Sap Assignment List"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterSapAssignmentList")
 }
 
-//GetMethodNames returns the names of method indexes.
+// GetMethodNames returns the names of method indexes.
 func (g *GXDLMSSapAssignment) GetMethodNames() []string {
-	return []string{"Connect logical device"}
+	return cosemNames(g.Base(), "CosemAccountRegisterConnectlogicaldevice")
 }
 
-//GetAttributeCount returns the amount of attributes.
+// GetAttributeCount returns the amount of attributes.
 //
 // Returns:
-//   Count of attributes.
+//
+//	Count of attributes.
 func (g *GXDLMSSapAssignment) GetAttributeCount() int {
 	return 2
 }
 
-//GetMethodCount returns the amount of methods.
+// GetMethodCount returns the amount of methods.
 func (g *GXDLMSSapAssignment) GetMethodCount() int {
 	return 1
 }
 
-//GetValue returns the value of given attribute.
+// GetValue returns the value of given attribute.
 // When raw parameter us not used example register multiplies value by scalar.
 //
 // Parameters:
-//   settings: DLMS settings.
-//   e: Get parameters.
+//
+//	settings: DLMS settings.
+//	e: Get parameters.
 //
 // Returns:
-//   Value of the attribute index.
+//
+//	Value of the attribute index.
 func (g *GXDLMSSapAssignment) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	if e.Index == 1 {
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -124,7 +120,9 @@ func (g *GXDLMSSapAssignment) GetValue(settings *settings.GXDLMSSettings, e *int
 		if err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(cnt, data)
+		if err := types.SetObjectCount(cnt, data); err != nil {
+			return nil, err
+		}
 		if cnt != 0 {
 			for _, it := range g.SapAssignmentList {
 				err = data.SetUint8(uint8(enums.DataTypeStructure))
@@ -151,78 +149,107 @@ func (g *GXDLMSSapAssignment) GetValue(settings *settings.GXDLMSSettings, e *int
 	return nil, nil
 }
 
-//SetValue returns the set value of given attribute.
+// SetValue returns the set value of given attribute.
 // When raw parameter us not used example register multiplies value by scalar.
 //
 // Parameters:
-//   settings: DLMS settings.
-//   e: Set parameters.
-func (g *GXDLMSSapAssignment) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
+//
+//	settings: DLMS settings.
+//	e: Set parameters.
+func (g *GXDLMSSapAssignment) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSSapAssignment) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
+		return cosemSetLogicalName(g.Base(), e)
+	case 2:
+		rows, err := cosemArray(e.Value)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
+			return err
 		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		g.SapAssignmentList = g.SapAssignmentList[:0]
-		if e.Value != nil {
-			for _, tmp := range e.Value.(types.GXArray) {
-				item := tmp.(types.GXStructure)
-				var str string
-				if _, ok := item[1].([]byte); ok {
-					v, err := internal.ChangeTypeFromByteArray(settings, item[1].([]byte), enums.DataTypeString)
-					if err != nil {
-						return nil
-					}
-					str = fmt.Sprint(v)
-				} else {
-					str = fmt.Sprint(item[1])
-				}
-				g.SapAssignmentList = append(g.SapAssignmentList, *types.NewGXKeyValuePair(item[0].(uint16), str))
+		items := make([]types.GXKeyValuePair[uint16, string], 0, len(rows))
+		for _, row := range rows {
+			f, err := cosemStructure(row, 2)
+			if err != nil {
+				return err
 			}
+			id, err := cosemUint(f[0], 16)
+			if err != nil {
+				return err
+			}
+			var text string
+			switch v := f[1].(type) {
+			case string:
+				text = v
+			case []byte:
+				text = string(v)
+			default:
+				return enums.ErrorCodeUnmatchedType
+			}
+			items = append(items, types.GXKeyValuePair[uint16, string]{Key: uint16(id), Value: text})
 		}
-	} else {
+		g.SapAssignmentList = items
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
 	return nil
 }
 
-//Invoke returns the invokes method.
+// Invoke returns the invokes method.
 //
 // Parameters:
-//   settings: DLMS settings.
-//   e: Invoke parameters.
-func (g *GXDLMSSapAssignment) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	if e.Index == 1 {
-		tmp := e.Parameters.(types.GXStructure)
-		id := tmp[0].(uint16)
-		var str string
-		if v, ok := tmp[1].([]byte); ok {
-			str = string(v)
-		} else {
-			str = fmt.Sprint(tmp[0])
-		}
-		if id == 0 {
-			for _, it := range g.SapAssignmentList {
-				if it.Value == str {
-					internal.Remove(g.SapAssignmentList, it)
-					break
-				}
+//
+//	settings: DLMS settings.
+//	e: Invoke parameters.
+func (g *GXDLMSSapAssignment) Invoke(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
+	if e.Index != 1 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, nil
+	}
+	f, err := cosemStructure(e.Parameters, 2)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, err
+	}
+	id, err := cosemUint(f[0], 16)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, err
+	}
+	var text string
+	switch v := f[1].(type) {
+	case string:
+		text = v
+	case []byte:
+		text = string(v)
+	default:
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, enums.ErrorCodeUnmatchedType
+	}
+	if id == 0 {
+		for i, it := range g.SapAssignmentList {
+			if it.Value == text {
+				g.SapAssignmentList = append(g.SapAssignmentList[:i], g.SapAssignmentList[i+1:]...)
+				break
 			}
-		} else {
-			g.SapAssignmentList = append(g.SapAssignmentList, *types.NewGXKeyValuePair(id, str))
 		}
 	} else {
-		e.Error = enums.ErrorCodeReadWriteDenied
+		g.SapAssignmentList = append(g.SapAssignmentList, types.GXKeyValuePair[uint16, string]{Key: uint16(id), Value: text})
 	}
 	return nil, nil
 }
 
-//Load returns the load object content from XML.
+// Load returns the load object content from XML.
 //
 // Parameters:
-//   reader: XML reader.
+//
+//	reader: XML reader.
 func (g *GXDLMSSapAssignment) Load(reader *GXXmlReader) error {
 	var sap uint16
 	var err error
@@ -247,21 +274,28 @@ func (g *GXDLMSSapAssignment) Load(reader *GXXmlReader) error {
 			}
 			g.SapAssignmentList = append(g.SapAssignmentList, *types.NewGXKeyValuePair(sap, ldn))
 		}
-		reader.ReadEndElement("SapAssignmentList")
+		if err := reader.ReadEndElement("SapAssignmentList"); err != nil {
+			return err
+		}
 	}
 	return err
 }
 
-//Save returns the save object content to XML.
+// Save returns the save object content to XML.
 //
 // Parameters:
-//   writer: XML writer.
+//
+//	writer: XML writer.
 func (g *GXDLMSSapAssignment) Save(writer *GXXmlWriter) error {
 	var err error
 	if g.SapAssignmentList != nil {
-		writer.WriteStartElement("SapAssignmentList")
+		if err := writer.WriteStartElement("SapAssignmentList"); err != nil {
+			return err
+		}
 		for k, v := range g.SapAssignmentList {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("SAP", k)
 			if err != nil {
 				return err
@@ -270,35 +304,42 @@ func (g *GXDLMSSapAssignment) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
 
-//PostLoad returns the handle actions after Load.
+// PostLoad returns the handle actions after Load.
 //
 // Parameters:
-//   reader: XML reader.
+//
+//	reader: XML reader.
 func (g *GXDLMSSapAssignment) PostLoad(reader *GXXmlReader) error {
 	return nil
 }
 
-//GetValues returns the an array containing the COSEM object's attribute values.
+// GetValues returns the an array containing the COSEM object's attribute values.
 func (g *GXDLMSSapAssignment) GetValues() []any {
 	return []any{g.LogicalName(), g.SapAssignmentList}
 }
 
-//AddSap returns the add new SAP item.
+// AddSap returns the add new SAP item.
 //
 // Parameters:
-//   client: DLMS client.
-//   id: SAP ID.
-//   name: Logical device name.
+//
+//	client: DLMS client.
+//	id: SAP ID.
+//	name: Logical device name.
 //
 // Returns:
-//   Generated bytes sent to the meter.
+//
+//	Generated bytes sent to the meter.
 func (g *GXDLMSSapAssignment) AddSap(client IGXDLMSClient, id uint16, name string) ([][]uint8, error) {
 	data := types.NewGXByteBuffer()
 	err := data.SetUint8(uint8(enums.DataTypeStructure))
@@ -320,14 +361,16 @@ func (g *GXDLMSSapAssignment) AddSap(client IGXDLMSClient, id uint16, name strin
 	return client.Method(g, 1, data.Array(), enums.DataTypeStructure)
 }
 
-//RemoveSap returns the remove SAP item.
+// RemoveSap returns the remove SAP item.
 //
 // Parameters:
-//   client: DLMS client.
-//   name: Logical device name.
+//
+//	client: DLMS client.
+//	name: Logical device name.
 //
 // Returns:
-//   Generated bytes sent to the meter.
+//
+//	Generated bytes sent to the meter.
 func (g *GXDLMSSapAssignment) RemoveSap(client IGXDLMSClient, name string) ([][]uint8, error) {
 	data := types.NewGXByteBuffer()
 	err := data.SetUint8(uint8(enums.DataTypeStructure))
@@ -349,13 +392,15 @@ func (g *GXDLMSSapAssignment) RemoveSap(client IGXDLMSClient, name string) ([][]
 	return client.Method(g, 1, data.Array(), enums.DataTypeStructure)
 }
 
-//GetDataType returns the device data type of selected attribute index.
+// GetDataType returns the device data type of selected attribute index.
 //
 // Parameters:
-//   index: Attribute index of the object.
+//
+//	index: Attribute index of the object.
 //
 // Returns:
-//   Device data type of the object.
+//
+//	Device data type of the object.
 func (g *GXDLMSSapAssignment) GetDataType(index int) (enums.DataType, error) {
 	if index == 1 {
 		return enums.DataTypeOctetString, nil
@@ -369,7 +414,7 @@ func (g *GXDLMSSapAssignment) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSSapAssignment creates a new Sap assignment object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSSapAssignment(ln string, sn int16) (*GXDLMSSapAssignment, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -381,5 +426,9 @@ func NewGXDLMSSapAssignment(ln string, sn int16) (*GXDLMSSapAssignment, error) {
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		SapAssignmentList: []types.GXKeyValuePair[uint16, string]{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSSapAssignment) GetMaxSupportedVersion() int { return 0 }

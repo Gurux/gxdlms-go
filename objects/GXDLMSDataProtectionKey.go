@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -38,7 +38,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
-// Data protection Key.
+// GXDLMSDataProtectionKey data protection Key.
 type GXDLMSDataProtectionKey struct {
 	// Data protection key type.
 	DataProtectionKeyType enums.DataProtectionKeyType

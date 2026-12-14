@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
@@ -46,60 +39,62 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSPushSetup
+// GXDLMSPushSetup models the COSEM scheduling or network interface.
 type GXDLMSPushSetup struct {
 	GXDLMSObject
+	// Service stores the service protocol value.
 	Service enums.ServiceType
 
+	// Destination stores the destination protocol value.
 	Destination string
 
+	// Message stores the message protocol value.
 	Message enums.MessageType
 
-	// Defines the list of attributes or objects to be pushed.
+	// PushObjectList defines the list of attributes or objects to be pushed.
 	// Upon a call of the push (data) method the selected attributes are sent to the destination
 	// defined in send_destination_and_method.
 	PushObjectList []types.GXKeyValuePair[IGXDLMSBase, GXDLMSCaptureObject]
 
-	// Contains the start and end date/time
+	// CommunicationWindow contains the start and end date/time
 	// stamp when the communication window(s) for the push become active
 	// (for the start instant), or inac-tive (for the end instant).
 	CommunicationWindow []types.GXKeyValuePair[types.GXDateTime, types.GXDateTime]
 
-	// To avoid simultaneous network connections of a lot of devices at ex-actly
+	// RandomisationStartInterval to avoid simultaneous network connections of a lot of devices at ex-actly
 	// the same point in time, a randomisation interval in seconds can be defined.
 	// This means that the push operation is not started imme-diately at the
 	// beginning of the first communication window but started randomly delayed.
 	RandomisationStartInterval uint16
 
-	// The maximum number of retrials in case of unsuccessful push at-tempts. After a successful push no further push attempts are made until the push setup is triggered again.
+	// NumberOfRetries the maximum number of retrials in case of unsuccessful push at-tempts. After a successful push no further push attempts are made until the push setup is triggered again.
 	// A value of 0 means no repetitions, i.e. only the initial connection at-tempt is made.
 	NumberOfRetries uint8
 
-	// Repetition delay.
+	// RepetitionDelay repetition delay.
 	// Version 2 is using RepetitionDelay2.
 	RepetitionDelay uint16
 
-	// Repetition delay for Version2.
+	// RepetitionDelay2 repetition delay for Version2.
 	// Version 0 and 1 use RepetitionDelay.
 	RepetitionDelay2 GXRepetitionDelay
 
-	// The logical name of a communication port setup object.
+	// PortReference the logical name of a communication port setup object.
 	PortReference IGXDLMSBase
 
-	// Push client SAP.
+	// PushClientSAP push client SAP.
 	PushClientSAP int8
 
-	// Push protection parameters.
+	// PushProtectionParameters push protection parameters.
 	PushProtectionParameters []GXPushProtectionParameters
 
-	// Push operation method.
+	// PushOperationMethod push operation method.
 	PushOperationMethod enums.PushOperationMethod
 
-	// Push confirmation parameter.
+	// ConfirmationParameters push confirmation parameter.
 	ConfirmationParameters GXPushConfirmationParameter
 
-	// Last confirmation date time.
+	// LastConfirmationDateTime last confirmation date time.
 	LastConfirmationDateTime types.GXDateTime
 }
 
@@ -200,15 +195,15 @@ func (g *GXDLMSPushSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSPushSetup) GetNames() []string {
-	return []string{"Logical Name", "Object List", "Send Destination And Method", "Communication Window", "Randomisation Start Interval", "Number Of Retries", "Repetition Delay", "Port reference", "Push client SAP", "Push protection parameters", "Push operation method", "Confirmation parameters", "Last confirmation date time"}
+	return cosemNames(&g.GXDLMSObject, "AuditPushSetupAttributeLogicalName", "AuditPushSetupAttributeObjectList", "AuditPushSetupAttributeSendDestinationAndMethod", "AuditPushSetupAttributeCommunicationWindow", "AuditPushSetupAttributeRandomisationStartInterval", "AuditPushSetupAttributeNumberOfRetries", "AuditPushSetupAttributeRepetitionDelay", "AuditPushSetupAttributePortreference", "AuditPushSetupAttributePushclientSAP", "AuditPushSetupAttributePushprotectionparameters", "AuditPushSetupAttributePushoperationmethod", "AuditPushSetupAttributeConfirmationparameters", "AuditPushSetupAttributeLastconfirmationdatetime")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSPushSetup) GetMethodNames() []string {
 	if g.Version < 2 {
-		return []string{"Push"}
+		return cosemNames(&g.GXDLMSObject, "AuditPushSetupMethodPush")
 	}
-	return []string{"Push", "Reset"}
+	return cosemNames(&g.GXDLMSObject, "AuditPushSetupMethodPush", "AuditPushSetupMethodReset")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -334,7 +329,7 @@ func (g *GXDLMSPushSetup) getPushObjectList(settings *settings.GXDLMSSettings) (
 					if err = buff.SetUint8(4); err != nil {
 						return nil, err
 					}
-					if err = internal.SetData(settings, buff, enums.DataTypeUint16, int(it2.Key.Base().ObjectType())); err != nil {
+					if err = internal.SetData(settings, buff, enums.DataTypeUint16, uint16(it2.Key.Base().ObjectType())); err != nil {
 						return nil, err
 					}
 					ln2, err := helpers.LogicalNameToBytes(it2.Key.Base().LogicalName())
@@ -397,7 +392,7 @@ func (g *GXDLMSPushSetup) GetValue(settings *settings.GXDLMSSettings, e *interna
 			} else if err := internal.SetData(settings, buff, enums.DataTypeOctetString, []byte(g.Destination)); err != nil {
 				return nil, err
 			}
-		} else if err := internal.SetData(settings, buff, enums.DataTypeOctetString, nil); err != nil {
+		} else if err := internal.SetData(settings, buff, enums.DataTypeOctetString, []byte{}); err != nil {
 			return nil, err
 		}
 		if err := internal.SetData(settings, buff, enums.DataTypeEnum, uint8(g.Message)); err != nil {
@@ -552,7 +547,7 @@ func (g *GXDLMSPushSetup) GetValue(settings *settings.GXDLMSSettings, e *interna
 		if err := types.SetObjectCount(2, buff); err != nil {
 			return nil, err
 		}
-		if err := internal.SetData(settings, buff, enums.DataTypeOctetString, g.ConfirmationParameters.StartDate); err != nil {
+		if err := internal.SetData(settings, buff, enums.DataTypeDateTime, g.ConfirmationParameters.StartDate); err != nil {
 			return nil, err
 		}
 		if err := internal.SetData(settings, buff, enums.DataTypeUint32, g.ConfirmationParameters.Interval); err != nil {
@@ -569,165 +564,113 @@ func (g *GXDLMSPushSetup) GetValue(settings *settings.GXDLMSSettings, e *interna
 
 // setPushObject deserializes attribute 2 and updates PushObjectList.
 func (g *GXDLMSPushSetup) setPushObject(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	g.PushObjectList = make([]types.GXKeyValuePair[IGXDLMSBase, GXDLMSCaptureObject], 0)
-	if e.Value == nil {
-		return nil
+	rows, err := cosemArray(e.Value)
+	if err != nil {
+		return err
 	}
-	list, ok := e.Value.(types.GXArray)
-	if !ok {
-		return fmt.Errorf("invalid push object list type: %T", e.Value)
-	}
-	objects := getObjectCollection(settings.Objects)
-	for _, item := range list {
-		it, ok := item.(types.GXStructure)
-		if !ok || len(it) < 4 {
-			return fmt.Errorf("invalid push object item type: %T", item)
-		}
-		ot := it[0].(uint16)
-		ln, err := helpers.ToLogicalName(it[1])
+	items := make([]types.GXKeyValuePair[IGXDLMSBase, GXDLMSCaptureObject], 0, len(rows))
+	for _, row := range rows {
+		a, err := cosemArray(row)
 		if err != nil {
 			return err
 		}
-		obj := objects.FindByLN(enums.ObjectType(ot), ln)
-		if obj == nil {
-			obj, err = CreateObject(enums.ObjectType(ot), ln, 0)
+		count := 4
+		if g.Version > 0 {
+			count = 5
+		}
+		if g.Version > 1 {
+			count = 6
+		}
+		if len(a) != count {
+			return errLPWANInvalidValue
+		}
+		pair, err := pushCaptureReference(settings, a[:4])
+		if err != nil {
+			return err
+		}
+		if count > 4 {
+			r, err := cosemStructure(a[4], 2)
 			if err != nil {
 				return err
 			}
-		}
-		ai := it[2].(int8)
-		di := it[3].(uint16)
-		co := GXDLMSCaptureObject{
-			AttributeIndex: int(ai),
-			DataIndex:      di,
-		}
-		if g.Version > 1 && len(it) > 4 {
-			restriction, ok := it[4].(types.GXStructure)
-			if ok && len(restriction) > 0 {
-				rt := restriction[0].(types.GXEnum).Value
+			kind, err := cosemUint(r[0], 8)
+			if err != nil {
+				return err
+			}
+			pair.Value.Restriction.Type = enums.RestrictionType(kind)
+			switch pair.Value.Restriction.Type {
+			case enums.RestrictionTypeNone:
+				if r[1] != nil {
+					return errLPWANInvalidValue
+				}
+			case enums.RestrictionTypeDate:
+				rangeFields, err := cosemStructure(r[1], 2)
 				if err != nil {
 					return err
 				}
-				co.Restriction.Type = enums.RestrictionType(rt)
-				switch co.Restriction.Type {
-				case enums.RestrictionTypeNone:
-				case enums.RestrictionTypeDate, enums.RestrictionTypeEntry:
-					if len(restriction) > 1 {
-						co.Restriction.From = restriction[1]
-					}
-					if len(restriction) > 2 {
-						co.Restriction.To = restriction[2]
-					}
-				default:
-					return fmt.Errorf("invalid restriction type: %v", co.Restriction.Type)
+				from, err := calendarDateTime(settings, rangeFields[0])
+				if err != nil {
+					return err
 				}
-			}
-			if len(it) > 5 {
-				columns, ok := it[5].(types.GXArray)
-				if ok {
-					for _, c := range columns {
-						column, ok := c.(types.GXStructure)
-						if !ok || len(column) < 4 {
-							return fmt.Errorf("invalid push column type: %T", c)
-						}
-						columnObjectType := column[0].(uint16)
-						columnLN, err := helpers.ToLogicalName(column[1])
-						if err != nil {
-							return err
-						}
-						columnObj := objects.FindByLN(enums.ObjectType(columnObjectType), columnLN)
-						if columnObj == nil {
-							columnObj, err = CreateObject(enums.ObjectType(columnObjectType), columnLN, 0)
-							if err != nil {
-								return err
-							}
-						}
-						columnAI := column[2].(int)
-						columnDI := column[3].(uint16)
-						co.Columns = append(co.Columns, types.GXKeyValuePair[IGXDLMSBase, GXDLMSCaptureObject]{
-							Key: columnObj,
-							Value: GXDLMSCaptureObject{
-								AttributeIndex: columnAI,
-								DataIndex:      columnDI,
-							},
-						})
-					}
+				to, err := calendarDateTime(settings, rangeFields[1])
+				if err != nil {
+					return err
 				}
+				pair.Value.Restriction.From = from
+				pair.Value.Restriction.To = to
+			case enums.RestrictionTypeEntry:
+				rangeFields, err := cosemStructure(r[1], 2)
+				if err != nil {
+					return err
+				}
+				from, err := cosemUint(rangeFields[0], 16)
+				if err != nil {
+					return err
+				}
+				to, err := cosemUint(rangeFields[1], 16)
+				if err != nil {
+					return err
+				}
+				pair.Value.Restriction.From = uint16(from)
+				pair.Value.Restriction.To = uint16(to)
+			default:
+				return errLPWANInvalidValue
 			}
 		}
-		g.PushObjectList = append(g.PushObjectList, types.GXKeyValuePair[IGXDLMSBase, GXDLMSCaptureObject]{
-			Key:   obj,
-			Value: co,
-		})
+		if count > 5 {
+			columns, err := cosemArray(a[5])
+			if err != nil {
+				return err
+			}
+			for _, column := range columns {
+				f, err := cosemStructure(column, 4)
+				if err != nil {
+					return err
+				}
+				entry, err := pushCaptureReference(settings, f)
+				if err != nil {
+					return err
+				}
+				pair.Value.Columns = append(pair.Value.Columns, entry)
+			}
+		}
+		items = append(items, pair)
 	}
+	g.PushObjectList = items
 	return nil
 }
 
 // getPushProtectionParameters deserializes push protection settings from attribute data.
 func (g *GXDLMSPushSetup) getPushProtectionParameters(e *internal.ValueEventArgs) error {
-	list := make([]GXPushProtectionParameters, 0)
-	if e.Value == nil {
-		g.PushProtectionParameters = list
-		return nil
+	parameters, err := decodeProtection(e.Value)
+	if err != nil {
+		return err
 	}
-	items, ok := e.Value.(types.GXArray)
-	if !ok {
-		return fmt.Errorf("invalid push protection parameter type: %T", e.Value)
+	items := make([]GXPushProtectionParameters, len(parameters))
+	for i, p := range parameters {
+		items[i] = GXPushProtectionParameters{ProtectionType: p.ProtectionType, TransactionId: p.TransactionID, OriginatorSystemTitle: p.OriginatorSystemTitle, RecipientSystemTitle: p.RecipientSystemTitle, OtherInformation: p.OtherInformation, KeyInfo: p.KeyInfo}
 	}
-	for _, item := range items {
-		it, ok := item.(types.GXStructure)
-		if !ok || len(it) < 2 {
-			return fmt.Errorf("invalid push protection item type: %T", item)
-		}
-		protectionType := it[0].(types.GXEnum).Value
-		options := it[1].(types.GXStructure)
-		if !ok || len(options) < 5 {
-			return fmt.Errorf("invalid push protection options type: %T", it[1])
-		}
-		p := GXPushProtectionParameters{
-			ProtectionType: enums.ProtectionType(protectionType),
-		}
-		p.TransactionId = options[0].([]byte)
-		p.OriginatorSystemTitle = options[1].([]byte)
-		p.RecipientSystemTitle = options[2].([]byte)
-		p.OtherInformation = options[3].([]byte)
-		keyInfo := options[4].(types.GXStructure)
-		if len(keyInfo) < 2 {
-			return fmt.Errorf("invalid data protection key info type: %T", options[4])
-		}
-		keyType := keyInfo[0].(types.GXEnum).Value
-		p.KeyInfo.DataProtectionKeyType = enums.DataProtectionKeyType(keyType)
-		data, ok := keyInfo[1].(types.GXStructure)
-		if !ok {
-			return fmt.Errorf("invalid data protection key data type: %T", keyInfo[1])
-		}
-		switch p.KeyInfo.DataProtectionKeyType {
-		case enums.DataProtectionKeyTypeIdentified:
-			if len(data) > 0 {
-				keyValue := data[0].(int)
-				p.KeyInfo.IdentifiedKey.KeyType = enums.DataProtectionIdentifiedKeyType(keyValue)
-			}
-		case enums.DataProtectionKeyTypeWrapped:
-			if len(data) > 0 {
-				keyValue := data[0].(int)
-				p.KeyInfo.WrappedKey.KeyType = enums.DataProtectionWrappedKeyType(keyValue)
-			}
-			if len(data) > 1 {
-				p.KeyInfo.WrappedKey.Key = data[1].([]byte)
-			}
-		case enums.DataProtectionKeyTypeAgreed:
-			if len(data) > 0 {
-				p.KeyInfo.AgreedKey.Parameters = data[0].([]byte)
-			}
-			if len(data) > 1 {
-				p.KeyInfo.AgreedKey.Data = data[1].([]byte)
-			}
-		default:
-			return fmt.Errorf("invalid data protection key type: %v", p.KeyInfo.DataProtectionKeyType)
-		}
-		list = append(list, p)
-	}
-	g.PushProtectionParameters = list
+	g.PushProtectionParameters = items
 	return nil
 }
 
@@ -738,7 +681,12 @@ func (g *GXDLMSPushSetup) getPushProtectionParameters(e *internal.ValueEventArgs
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSPushSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSPushSetup) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
 	var err error
 	switch e.Index {
 	case 1:
@@ -874,6 +822,7 @@ func (g *GXDLMSPushSetup) SetValue(settings *settings.GXDLMSSettings, e *interna
 		}
 		if g.Version > 1 && e.Index == 11 {
 			g.PushOperationMethod = enums.PushOperationMethod(e.Value.(types.GXEnum).Value)
+			return nil
 		}
 		if g.Version > 1 && e.Index == 12 {
 			s, ok := e.Value.(types.GXStructure)
@@ -887,6 +836,7 @@ func (g *GXDLMSPushSetup) SetValue(settings *settings.GXDLMSSettings, e *interna
 				return err
 			}
 			g.ConfirmationParameters.Interval = interval
+			return nil
 		}
 		if g.Version > 1 && e.Index == 13 {
 			if dt, ok := e.Value.(types.GXDateTime); ok {
@@ -936,7 +886,9 @@ func (g *GXDLMSPushSetup) Load(reader *GXXmlReader) error {
 			if err != nil {
 				return err
 			}
-			reader.ReadEndElement("Item")
+			if err := reader.ReadEndElement("Item"); err != nil {
+				return err
+			}
 			co := *NewGXDLMSCaptureObject(ai, di)
 			obj := reader.Objects.FindByLN(ot, ln)
 			if obj == nil {
@@ -947,7 +899,9 @@ func (g *GXDLMSPushSetup) Load(reader *GXXmlReader) error {
 			}
 			g.PushObjectList = append(g.PushObjectList, *types.NewGXKeyValuePair(obj, co))
 		}
-		reader.ReadEndElement("ObjectList")
+		if err := reader.ReadEndElement("ObjectList"); err != nil {
+			return err
+		}
 	}
 	ret, err := reader.ReadElementContentAsInt("Service", 0)
 	if err != nil {
@@ -983,7 +937,9 @@ func (g *GXDLMSPushSetup) Load(reader *GXXmlReader) error {
 			}
 			g.CommunicationWindow = append(g.CommunicationWindow, *types.NewGXKeyValuePair(start, end))
 		}
-		reader.ReadEndElement("CommunicationWindow")
+		if err := reader.ReadEndElement("CommunicationWindow"); err != nil {
+			return err
+		}
 	}
 	g.RandomisationStartInterval, err = reader.ReadElementContentAsUInt16("RandomisationStartInterval", 0)
 	if err != nil {
@@ -1013,7 +969,9 @@ func (g *GXDLMSPushSetup) Load(reader *GXXmlReader) error {
 				return err
 			}
 		}
-		reader.ReadEndElement("RepetitionDelay")
+		if err := reader.ReadEndElement("RepetitionDelay"); err != nil {
+			return err
+		}
 	}
 	if g.Version > 0 {
 		g.PortReference = nil
@@ -1100,7 +1058,9 @@ func (g *GXDLMSPushSetup) Load(reader *GXXmlReader) error {
 				it.KeyInfo.AgreedKey.Data = types.HexToBytes(ret2)
 				list = append(list, it)
 			}
-			reader.ReadEndElement("PushProtectionParameters")
+			if err := reader.ReadEndElement("PushProtectionParameters"); err != nil {
+				return err
+			}
 			g.PushProtectionParameters = list
 		}
 		if g.Version > 1 {
@@ -1134,16 +1094,32 @@ func (g *GXDLMSPushSetup) Load(reader *GXXmlReader) error {
 func (g *GXDLMSPushSetup) Save(writer *GXXmlWriter) error {
 	var err error
 	if g.PushObjectList != nil {
-		writer.WriteStartElement("ObjectList")
-		for _, it := range g.PushObjectList {
-			writer.WriteStartElement("Item")
-			writer.WriteElementString("ObjectType", int(it.Key.Base().ObjectType()))
-			writer.WriteElementString("LN", it.Key.Base().LogicalName())
-			writer.WriteElementString("AI", it.Value.AttributeIndex)
-			writer.WriteElementString("DI", it.Value.DataIndex)
-			writer.WriteEndElement()
+		if err := writer.WriteStartElement("ObjectList"); err != nil {
+			return err
 		}
-		writer.WriteEndElement()
+		for _, it := range g.PushObjectList {
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("ObjectType", int(it.Key.Base().ObjectType())); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("LN", it.Key.Base().LogicalName()); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("AI", it.Value.AttributeIndex); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("DI", it.Value.DataIndex); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	err = writer.WriteElementString("Service", int(g.Service))
 	if err != nil {
@@ -1158,9 +1134,13 @@ func (g *GXDLMSPushSetup) Save(writer *GXXmlWriter) error {
 		return err
 	}
 	if g.CommunicationWindow != nil {
-		writer.WriteStartElement("CommunicationWindow")
+		if err := writer.WriteStartElement("CommunicationWindow"); err != nil {
+			return err
+		}
 		for k, v := range g.CommunicationWindow {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Start", k)
 			if err != nil {
 				return err
@@ -1169,9 +1149,13 @@ func (g *GXDLMSPushSetup) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	err = writer.WriteElementString("RandomisationStartInterval", g.RandomisationStartInterval)
 	if err != nil {
@@ -1187,7 +1171,9 @@ func (g *GXDLMSPushSetup) Save(writer *GXXmlWriter) error {
 			return err
 		}
 	} else {
-		writer.WriteStartElement("RepetitionDelay")
+		if err := writer.WriteStartElement("RepetitionDelay"); err != nil {
+			return err
+		}
 		err = writer.WriteElementString("Min", g.RepetitionDelay2.Min)
 		if err != nil {
 			return err
@@ -1200,7 +1186,9 @@ func (g *GXDLMSPushSetup) Save(writer *GXXmlWriter) error {
 		if err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	if g.Version > 0 {
 		if g.PortReference != nil {
@@ -1214,9 +1202,13 @@ func (g *GXDLMSPushSetup) Save(writer *GXXmlWriter) error {
 			return err
 		}
 		if g.PushProtectionParameters != nil {
-			writer.WriteStartElement("PushProtectionParameters")
+			if err := writer.WriteStartElement("PushProtectionParameters"); err != nil {
+				return err
+			}
 			for _, it := range g.PushProtectionParameters {
-				writer.WriteStartElement("Item")
+				if err := writer.WriteStartElement("Item"); err != nil {
+					return err
+				}
 				err = writer.WriteElementString("ProtectionType", uint8(it.ProtectionType))
 				if err != nil {
 					return err
@@ -1241,14 +1233,28 @@ func (g *GXDLMSPushSetup) Save(writer *GXXmlWriter) error {
 				if err != nil {
 					return err
 				}
-				writer.WriteElementString("IdentifiedKey", int(it.KeyInfo.IdentifiedKey.KeyType))
-				writer.WriteElementString("WrappedKeyType", int(it.KeyInfo.WrappedKey.KeyType))
-				writer.WriteElementString("WrappedKey", types.ToHex(it.KeyInfo.WrappedKey.Key, false))
-				writer.WriteElementString("WrappedKeyParameters", types.ToHex(it.KeyInfo.AgreedKey.Parameters, false))
-				writer.WriteElementString("AgreedKeyData", types.ToHex(it.KeyInfo.AgreedKey.Data, false))
-				writer.WriteEndElement()
+				if err := writer.WriteElementString("IdentifiedKey", int(it.KeyInfo.IdentifiedKey.KeyType)); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("WrappedKeyType", int(it.KeyInfo.WrappedKey.KeyType)); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("WrappedKey", types.ToHex(it.KeyInfo.WrappedKey.Key, false)); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("WrappedKeyParameters", types.ToHex(it.KeyInfo.AgreedKey.Parameters, false)); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("AgreedKeyData", types.ToHex(it.KeyInfo.AgreedKey.Data, false)); err != nil {
+					return err
+				}
+				if err := writer.WriteEndElement(); err != nil {
+					return err
+				}
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 		if g.Version > 1 {
 			err = writer.WriteElementString("PushOperationMethod", int(g.PushOperationMethod))
@@ -1285,7 +1291,7 @@ func (g *GXDLMSPushSetup) PostLoad(reader *GXXmlReader) error {
 			g.PortReference = target
 		}
 		// Upload object list after load.
-		if g.PushObjectList != nil && len(g.PushObjectList) != 0 {
+		if len(g.PushObjectList) != 0 {
 			g.PushObjectList = g.PushObjectList[:0]
 			for _, it := range g.PushObjectList {
 				var obj = it.Key
@@ -1452,10 +1458,7 @@ func (g *GXDLMSPushSetup) GetDataType(index int) (enums.DataType, error) {
 	return 0, dlmserrors.ErrInvalidAttributeIndex
 }
 
-// NewGXDLMPushSetup creates a new Push Setup object instance.
-//
-// The function validates `ln` before creating the object.
-// `ln` is the Logical Name and `sn` is the Short Name of the object.
+// NewGXDLMSPushSetup constructs push settings with a validated logical name and the default version zero.
 func NewGXDLMSPushSetup(ln string, sn int16) (*GXDLMSPushSetup, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -1468,4 +1471,197 @@ func NewGXDLMSPushSetup(ln string, sn int16) (*GXDLMSPushSetup, error) {
 			ShortName:   sn,
 		},
 	}, nil
+}
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSPushSetup) GetMaxSupportedVersion() int { return 2 }
+
+// SetValue validates versioned push parameters and commits attribute updates atomically.
+func (g *GXDLMSPushSetup) SetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index < 2 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	copy := *e
+	switch e.Index {
+	case 3:
+		a, err := cosemStructure(e.Value, 3)
+		if err != nil {
+			return err
+		}
+		service, err := cosemUint(a[0], 8)
+		if err != nil {
+			return err
+		}
+		message, err := cosemUint(a[2], 8)
+		if err != nil {
+			return err
+		}
+		switch a[1].(type) {
+		case string, []byte:
+		default:
+			return errLPWANInvalidValue
+		}
+		copy.Value = types.GXStructure{types.GXEnum{Value: uint8(service)}, a[1], types.GXEnum{Value: uint8(message)}}
+	case 4:
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		windows := make(types.GXArray, len(rows))
+		for i, row := range rows {
+			a, err := cosemStructure(row, 2)
+			if err != nil {
+				return err
+			}
+			start, err := calendarDateTime(s, a[0])
+			if err != nil {
+				return err
+			}
+			end, err := calendarDateTime(s, a[1])
+			if err != nil {
+				return err
+			}
+			windows[i] = types.GXStructure{start, end}
+		}
+		copy.Value = windows
+	case 5, 6:
+		bits := 16
+		if e.Index == 6 {
+			bits = 8
+		}
+		n, err := cosemUint(e.Value, bits)
+		if err != nil {
+			return err
+		}
+		if e.Index == 5 {
+			copy.Value = uint16(n)
+		} else {
+			copy.Value = uint8(n)
+		}
+	case 7:
+		if g.Version < 2 {
+			n, err := cosemUint(e.Value, 16)
+			if err != nil {
+				return err
+			}
+			copy.Value = uint16(n)
+		} else {
+			a, err := cosemStructure(e.Value, 3)
+			if err != nil {
+				return err
+			}
+			v := make(types.GXStructure, 3)
+			for i, item := range a {
+				n, err := cosemUint(item, 16)
+				if err != nil {
+					return err
+				}
+				v[i] = uint16(n)
+			}
+			copy.Value = v
+		}
+	case 8:
+		ln, err := helpers.ToLogicalName(e.Value)
+		if err != nil {
+			return err
+		}
+		var target IGXDLMSBase
+		if s != nil {
+			target = getObjectCollection(s.Objects).FindByLN(enums.ObjectTypeNone, ln)
+		}
+		g.PortReference = target
+		return nil
+	case 9:
+		n, err := cosemInt(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		copy.Value = int8(n)
+	case 11:
+		n, err := cosemUint(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		copy.Value = types.GXEnum{Value: uint8(n)}
+	case 12:
+		a, err := cosemStructure(e.Value, 2)
+		if err != nil {
+			return err
+		}
+		dt, err := calendarDateTime(s, a[0])
+		if err != nil {
+			return err
+		}
+		n, err := cosemUint(a[1], 32)
+		if err != nil {
+			return err
+		}
+		copy.Value = types.GXStructure{dt, uint32(n)}
+	case 13:
+		dt, err := calendarDateTime(s, e.Value)
+		if err != nil {
+			return err
+		}
+		g.LastConfirmationDateTime = dt
+		return nil
+	}
+	next.PushObjectList = append(next.PushObjectList[:0:0], g.PushObjectList...)
+	next.CommunicationWindow = append(next.CommunicationWindow[:0:0], g.CommunicationWindow...)
+	next.PushProtectionParameters = append(next.PushProtectionParameters[:0:0], g.PushProtectionParameters...)
+	err := next.setValue(s, &copy)
+	if err != nil {
+		e.Error = copy.Error
+		return err
+	}
+	if copy.Error != 0 {
+		e.Error = copy.Error
+		return errLPWANInvalidValue
+	}
+	*g = next
+	return nil
+}
+
+// pushCaptureReference validates a four-field captured attribute and resolves existing object identity.
+func pushCaptureReference(s *settings.GXDLMSSettings, f []any) (types.GXKeyValuePair[IGXDLMSBase, GXDLMSCaptureObject], error) {
+	var result types.GXKeyValuePair[IGXDLMSBase, GXDLMSCaptureObject]
+	if len(f) != 4 {
+		return result, errLPWANInvalidValue
+	}
+	class, err := cosemUint(f[0], 16)
+	if err != nil {
+		return result, err
+	}
+	ln, err := helpers.ToLogicalName(f[1])
+	if err != nil {
+		return result, err
+	}
+	attr, err := cosemInt(f[2], 8)
+	if err != nil {
+		return result, err
+	}
+	index, err := cosemUint(f[3], 16)
+	if err != nil {
+		return result, err
+	}
+	if s != nil {
+		result.Key = getObjectCollection(s.Objects).FindByLN(enums.ObjectType(class), ln)
+	}
+	if result.Key == nil {
+		result.Key, err = CreateObject(enums.ObjectType(class), ln, 0)
+		if err != nil {
+			return result, err
+		}
+	}
+	result.Value = GXDLMSCaptureObject{AttributeIndex: int(attr), DataIndex: uint16(index)}
+	return result, nil
 }

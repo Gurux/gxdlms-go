@@ -1,38 +1,31 @@
-package types
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package types
 
 import (
 	"errors"
@@ -54,21 +47,36 @@ type GXBitString struct {
 
 // NewGXBitStringFromString creates a bit string value from a string of '0' and '1' characters.
 //
-// NOTE: The input is not validated and must only contain '0' and '1' characters.
+// Invalid characters return an error. Bits are packed most-significant first.
 func NewGXBitStringFromString(value string) (*GXBitString, error) {
-	// TODO: Validate that string contains only '0' and '1' characters.
-	return &GXBitString{value: []byte(value), padBits: 0}, nil
+	data := make([]byte, (len(value)+7)/8)
+	for i, c := range []byte(value) {
+		switch c {
+		case '0':
+		case '1':
+			data[i/8] |= 1 << uint(7-i%8)
+		default:
+			return nil, fmt.Errorf("invalid bit character at offset %d", i)
+		}
+	}
+	return &GXBitString{value: data, padBits: (8 - len(value)%8) % 8}, nil
 }
 
 // NewGXBitString creates a GXBitString from raw bytes and a pad bit count.
 func NewGXBitString(value []byte, padBits int) (*GXBitString, error) {
-	return &GXBitString{value: value, padBits: padBits}, nil
+	if padBits < 0 || padBits > 7 || (len(value) == 0 && padBits != 0) {
+		return nil, errors.New("invalid bit-string padding")
+	}
+	return &GXBitString{value: append([]byte(nil), value...), padBits: padBits}, nil
 }
 
 // NewGXBitStringFromByteArray creates a GXBitString from an ASN.1 BIT STRING encoded value.
 //
 // The first byte is treated as the pad bit count, and the remaining bytes are the bit string.
 func NewGXBitStringFromByteArray(value []byte) (*GXBitString, error) {
+	if len(value) == 0 {
+		return nil, errors.New("missing bit-string padding")
+	}
 	padBits := int(value[0])
 	return NewGXBitString(value[1:], padBits)
 }
@@ -78,8 +86,11 @@ func NewGXBitStringFromByteArray(value []byte) (*GXBitString, error) {
 // The integer bits are converted into a bit string. padCount specifies the total
 // number of bits to include, and any unused bits at the end are represented using padBits.
 func NewGXBitStringFromInteger(value int, padCount int) (*GXBitString, error) {
-	padBits := padCount % 8
-	arr := make([]byte, padCount/8+padBits)
+	if padCount < 0 {
+		return nil, errors.New("negative bit-string length")
+	}
+	padBits := (8 - padCount%8) % 8
+	arr := make([]byte, (padCount+7)/8)
 	for pos := 0; pos != len(arr); pos++ {
 		arr[pos] = SwapBits(byte(value))
 		value >>= 8
@@ -94,7 +105,7 @@ func (g *GXBitString) PadBits() int {
 
 // SetPadBits sets the number of unused bits at the end of the bit string.
 func (g *GXBitString) SetPadBits(value int) error {
-	if value < 0 {
+	if value < 0 || value > 7 || (len(g.value) == 0 && value != 0) {
 		return errors.New("PadBits")
 	}
 	g.padBits = value
@@ -121,6 +132,7 @@ func (g *GXBitString) AppendZeros(sb *strings.Builder, count int) {
 	}
 }
 
+// String returns the meaningful bits as a string of zero and one characters.
 func (g *GXBitString) String() string {
 	if len(g.value) == 0 {
 		return ""

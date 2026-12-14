@@ -1,38 +1,31 @@
-﻿package dlms
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package dlms
 
 import (
 	"errors"
@@ -56,45 +49,46 @@ func appendAttributeDescriptor(xml *settings.GXDLMSTranslatorStructure, ci int, 
 	if xml.Comments {
 		xml.AppendComment(enums.ObjectType(ci).String())
 	}
-	xml.AppendLine(internal.TranslatorTagsClassId.String(), "Value", xml.IntegerToHex(int(ci), 4, false))
+	xml.AppendLineFromTag(int(internal.TranslatorTagsClassId), "Value", xml.IntegerToHex(int(ci), 4, false))
 	ret, err := helpers.ToLogicalName(ln)
 	if err != nil {
-		return fmt.Errorf("Invalid logical name. %s", err.Error())
+		return fmt.Errorf("invalid logical name. %s", err.Error())
 	}
 	xml.AppendComment(ret)
-	xml.AppendLine(internal.TranslatorTagsInstanceId.String(), "Value", types.ToHex(ln, false))
+	xml.AppendLineFromTag(int(internal.TranslatorTagsInstanceId), "Value", types.ToHex(ln, false))
 	obj, err := objects.CreateObject(enums.ObjectType(ci), ret, 0)
 	if err != nil {
 		return err
 	}
-	if obj != nil {
+	if obj != nil && attributeIndex > 0 && int(attributeIndex) <= len(obj.GetNames()) {
 		xml.AppendComment(obj.GetNames()[attributeIndex-1])
 	}
-	xml.AppendLine(internal.TranslatorTagsAttributeId.String(), "Value", xml.IntegerToHex(attributeIndex, 2, false))
+	xml.AppendLineFromTag(int(internal.TranslatorTagsAttributeId), "Value", xml.IntegerToHex(attributeIndex, 2, false))
 	xml.AppendEndTag(int(internal.TranslatorTagsAttributeDescriptor), true)
 	return nil
 }
 
+// AppendMethodDescriptor appends method descriptor.
 func AppendMethodDescriptor(xml *settings.GXDLMSTranslatorStructure, ci int, ln []byte, attributeIndex uint8) error {
 	xml.AppendStartTag(int(internal.TranslatorTagsMethodDescriptor), "", "", true)
 	if xml.Comments {
 		xml.AppendComment(enums.ObjectType(ci).String())
 	}
-	xml.AppendLine(internal.TranslatorTagsClassId.String(), "Value", xml.IntegerToHex(int(ci), 4, false))
+	xml.AppendLineFromTag(int(internal.TranslatorTagsClassId), "Value", xml.IntegerToHex(int(ci), 4, false))
 	ret, err := helpers.ToLogicalName(ln)
 	if err != nil {
-		return fmt.Errorf("Invalid logical name. %s", err.Error())
+		return fmt.Errorf("invalid logical name. %s", err.Error())
 	}
 	xml.AppendComment(ret)
-	xml.AppendLine(internal.TranslatorTagsInstanceId.String(), "Value", types.ToHex(ln, false))
+	xml.AppendLineFromTag(int(internal.TranslatorTagsInstanceId), "Value", types.ToHex(ln, false))
 	obj, err := objects.CreateObject(enums.ObjectType(ci), ret, 0)
 	if err != nil {
 		return err
 	}
-	if obj != nil {
+	if obj != nil && attributeIndex > 0 && int(attributeIndex) <= len(obj.GetMethodNames()) {
 		xml.AppendComment(obj.GetMethodNames()[attributeIndex-1])
 	}
-	xml.AppendLine(internal.TranslatorTagsMethodId.String(), "Value", xml.IntegerToHex(attributeIndex, 2, false))
+	xml.AppendLineFromTag(int(internal.TranslatorTagsMethodId), "Value", xml.IntegerToHex(attributeIndex, 2, false))
 	xml.AppendEndTag(int(internal.TranslatorTagsMethodDescriptor), true)
 	return nil
 }
@@ -131,10 +125,12 @@ func getRequestNormal(settings *settings.GXDLMSSettings,
 			xml.AppendComment("Access Selection is missing.")
 			return nil
 		}
-		return errors.New("Get request is not complete.")
+		return errors.New("get request is not complete")
 	}
 	ln := make([]byte, 6)
-	data.Get(ln)
+	if err := data.Get(ln); err != nil {
+		return err
+	}
 	// Attribute Id
 	attributeIndex, err := data.Uint8()
 	if err != nil {
@@ -155,13 +151,17 @@ func getRequestNormal(settings *settings.GXDLMSSettings,
 		}
 	}
 	if xml != nil {
-		appendAttributeDescriptor(xml, int(ci), ln, attributeIndex)
+		if err := appendAttributeDescriptor(xml, int(ci), ln, attributeIndex); err != nil {
+			return err
+		}
 		if selection != 0 {
 			info.Xml = xml
 			xml.AppendStartTag(int(internal.TranslatorTagsAccessSelection), "", "", true)
-			xml.AppendLine(internal.TranslatorTagsAccessSelector.String(), "Value", xml.IntegerToHex(selector, 2, false))
+			xml.AppendLineFromTag(int(internal.TranslatorTagsAccessSelector), "Value", xml.IntegerToHex(selector, 2, false))
 			xml.AppendStartTag(int(internal.TranslatorTagsAccessParameters), "", "", true)
-			internal.GetData(settings, data, &info)
+			if _, err := internal.GetData(settings, data, &info); err != nil {
+				return err
+			}
 			xml.AppendEndTag(int(internal.TranslatorTagsAccessParameters), false)
 			xml.AppendEndTag(int(internal.TranslatorTagsAccessSelection), false)
 		}
@@ -177,15 +177,15 @@ func getRequestNormal(settings *settings.GXDLMSSettings,
 	if err != nil {
 		return err
 	}
-	var obj *objects.GXDLMSAssociationLogicalName
+	var obj objects.IGXDLMSBase
 	if ci == enums.ObjectTypeAssociationLogicalName && ln2 == "0.0.40.0.0.255" {
 		obj = settings.AssignedAssociation().(*objects.GXDLMSAssociationLogicalName)
 	}
 	if obj == nil {
-		obj = getObjectCollection(settings.Objects).FindByLN(ci, ln2).(*objects.GXDLMSAssociationLogicalName)
+		obj = getObjectCollection(settings.Objects).FindByLN(ci, ln2)
 	}
 	if obj == nil {
-		obj = server.NotifyFindObject(ci, 0, ln2).(*objects.GXDLMSAssociationLogicalName)
+		obj, _ = server.NotifyFindObject(ci, 0, ln2).(objects.IGXDLMSBase)
 	}
 	e := internal.NewValueEventArgs2(server, obj, attributeIndex)
 	e.Selector = selector
@@ -202,7 +202,10 @@ func getRequestNormal(settings *settings.GXDLMSSettings,
 				mode = int(settings.AssignedAssociation().(*objects.GXDLMSAssociationLogicalName).GetObjectAccess3(obj, int(attributeIndex)))
 			}
 			if (obj.Base().ObjectType() == enums.ObjectTypeAssociationLogicalName || obj.Base().ObjectType() == enums.ObjectTypeAssociationShortName) && attributeIndex == 1 {
-				val := []byte{0, 0, 40, 0, 0, 255}
+				val, err := helpers.LogicalNameToBytes(obj.Base().LogicalName())
+				if err != nil {
+					return err
+				}
 				err = appendData(settings, obj, attributeIndex, bb, val)
 				if err != nil {
 					return err
@@ -268,7 +271,9 @@ func GetRequestWithList(settings *settings.GXDLMSSettings,
 	if err != nil {
 		return err
 	}
-	types.SetObjectCount(cnt, bb)
+	if err := types.SetObjectCount(cnt, bb); err != nil {
+		return err
+	}
 	list := []*internal.ValueEventArgs{}
 	if xml != nil {
 		xml.AppendStartTag(int(internal.TranslatorTagsAttributeDescriptorList), "Qty", xml.IntegerToHex(cnt, 2, false), true)
@@ -280,7 +285,9 @@ func GetRequestWithList(settings *settings.GXDLMSSettings,
 		}
 		ci := enums.ObjectType(ret)
 		ln := make([]byte, 6)
-		data.Get(ln)
+		if err := data.Get(ln); err != nil {
+			return err
+		}
 		attributeIndex, err := data.Uint8()
 		if err != nil {
 			return err
@@ -418,16 +425,20 @@ func handleSetRequestNormal(settings *settings.GXDLMSSettings,
 			xml.AppendComment("Access Selection is missin")
 			return nil
 		}
-		return errors.New("Set request is not complete.")
+		return errors.New("set request is not complete")
 	}
 	ln := make([]byte, 6)
-	data.Get(ln)
+	if err := data.Get(ln); err != nil {
+		return err
+	}
 	// Attribute index.
 	index, err := data.Uint8()
 	if err != nil {
 		return err
 	}
-	data.Uint8()
+	if _, err := data.Uint8(); err != nil {
+		return err
+	}
 	if type_ == 2 {
 		lastBlock, err := data.Uint8()
 		if err != nil {
@@ -455,16 +466,21 @@ func handleSetRequestNormal(settings *settings.GXDLMSSettings,
 			return nil
 		}
 		if xml != nil {
-			appendAttributeDescriptor(xml, int(ci), ln, index)
+			if err := appendAttributeDescriptor(xml, int(ci), ln, index); err != nil {
+				return err
+			}
 			xml.AppendStartTag(int(internal.TranslatorTagsDataBlock), "", "", true)
 			xml.AppendLineFromTag(int(internal.TranslatorTagsLastBlock), "Value", xml.IntegerToHex(lastBlock, 2, false))
 			xml.AppendLineFromTag(int(internal.TranslatorTagsBlockNumber), "Value", xml.IntegerToHex(blockNumber, 8, false))
 			xml.AppendLineFromTag(int(internal.TranslatorTagsRawData), "Value", data.RemainingHexString(false))
 			xml.AppendEndTag(int(internal.TranslatorTagsDataBlock), true)
+			return nil
 		}
 	}
 	if xml != nil {
-		appendAttributeDescriptor(xml, int(ci), ln, index)
+		if err := appendAttributeDescriptor(xml, int(ci), ln, index); err != nil {
+			return err
+		}
 		xml.AppendStartTag(int(internal.TranslatorTagsValue), "", "", true)
 		di := internal.GXDataInfo{}
 		di.Xml = xml
@@ -542,7 +558,9 @@ func handleSetRequestNormal(settings *settings.GXDLMSSettings,
 			if e.Error != 0 {
 				p.status = uint8(e.Error)
 			} else if !e.Handled && !p.multipleBlocks {
-				obj.SetValue(settings, e)
+				if err := obj.SetValue(settings, e); err != nil {
+					return err
+				}
 				server.NotifyPostWrite(list)
 				if e.Error != 0 {
 					p.status = uint8(e.Error)
@@ -617,8 +635,11 @@ func hanleSetRequestWithDataBlock(settings *settings.GXDLMSSettings,
 			server.transaction.Targets[0].Value = value
 			server.NotifyWrite(server.transaction.Targets)
 			if !server.transaction.Targets[0].Handled && !p.multipleBlocks {
-				server.transaction.Targets[0].Target.(objects.IGXDLMSBase).SetValue(settings,
-					server.transaction.Targets[0])
+				if err := server.transaction.Targets[0].Target.(objects.IGXDLMSBase).SetValue(settings,
+					server.transaction.Targets[0]); err != nil {
+					return err
+				}
+
 				server.NotifyPostWrite(server.transaction.Targets)
 				ret = byte(server.transaction.Targets[0].Error)
 			}
@@ -668,6 +689,9 @@ func hanleSetRequestWithList(settings *settings.GXDLMSSettings,
 		selection, err := data.Uint8()
 		if err != nil {
 			return err
+		}
+		if selection > 1 {
+			return fmt.Errorf("invalid access selection presence")
 		}
 		selector := uint8(0)
 		var parameters any
@@ -720,9 +744,13 @@ func hanleSetRequestWithList(settings *settings.GXDLMSSettings,
 			}
 		}
 	}
+	descriptorCount := cnt
 	cnt, err = types.GetObjectCount(data)
 	if err != nil {
 		return err
+	}
+	if cnt != descriptorCount {
+		return fmt.Errorf("SET descriptor and value counts differ")
 	}
 	if xml != nil {
 		xml.AppendEndTag(int(internal.TranslatorTagsAttributeDescriptorList), false)
@@ -735,15 +763,11 @@ func hanleSetRequestWithList(settings *settings.GXDLMSSettings,
 			if xml != nil && xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
 				xml.AppendStartTag(int(enums.CommandWriteRequest<<8|constants.SingleReadResponseData), "", "", true)
 			}
-			value, err := internal.GetData(settings, data, &di)
+			_, err = internal.GetData(settings, data, &di)
 			if err != nil {
 				return err
 			}
-			if !di.Complete {
-				value = types.ToHexWithRange(data.Array(), false, data.Position(), data.Size()-data.Position())
-			} else if _, ok := value.([]byte); ok {
-				value = types.ToHex(value.([]byte), false)
-			}
+
 			if xml != nil && xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
 				xml.AppendEndTag(int(enums.CommandWriteRequest<<8|constants.SingleReadResponseData), false)
 			}
@@ -759,7 +783,9 @@ func hanleSetRequestWithList(settings *settings.GXDLMSSettings,
 		return err
 	}
 	for _, it := range status {
-		p.attributeDescriptor.SetUint8(it)
+		if err := p.attributeDescriptor.SetUint8(it); err != nil {
+			return err
+		}
 	}
 	p.requestType = uint8(constants.SetResponseTypeWithList)
 	return nil
@@ -859,7 +885,9 @@ func methodRequestNextDataBlock(settings *settings.GXDLMSSettings,
 				moreData = settings.Index != settings.Count
 			}
 		}
-		getLNPdu(p, replyData)
+		if err := getLNPdu(p, replyData); err != nil {
+			return err
+		}
 		if moreData || bb.Size() != bb.Position() {
 			server.transaction.Data = bb
 		} else {
@@ -896,7 +924,9 @@ func GetRequestNextDataBlock(settings *settings.GXDLMSSettings,
 		}
 		if index != settings.BlockIndex {
 			log.Println("handleGetRequest failed. Invalid block number. " + strconv.Itoa(int(settings.BlockIndex)) + "/" + strconv.Itoa(int(index)))
-			getLNPdu(NewGXDLMSLNParameters(settings, 0, enums.CommandGetResponse, 2, nil, bb, byte(enums.ErrorCodeDataBlockNumberInvalid), cipheredCommand), replyData)
+			if err := getLNPdu(NewGXDLMSLNParameters(settings, 0, enums.CommandGetResponse, 2, nil, bb, byte(enums.ErrorCodeDataBlockNumberInvalid), cipheredCommand), replyData); err != nil {
+				return err
+			}
 			return nil
 		}
 	}
@@ -945,7 +975,9 @@ func GetRequestNextDataBlock(settings *settings.GXDLMSSettings,
 			}
 		}
 		p.multipleBlocks = true
-		getLNPdu(p, replyData)
+		if err := getLNPdu(p, replyData); err != nil {
+			return err
+		}
 		if moreData || bb.Size()-bb.Position() != 0 {
 			server.transaction.Data = bb
 		} else {
@@ -959,21 +991,33 @@ func GetRequestNextDataBlock(settings *settings.GXDLMSSettings,
 // HandleEventNotification returns the handle Event Notification.
 func handleEventNotification(settings *settings.GXDLMSSettings,
 	reply *GXReplyData,
-	list []*types.GXKeyValuePair[objects.IGXDLMSBase, int]) error {
+	_ []*types.GXKeyValuePair[objects.IGXDLMSBase, int]) error {
 	reply.Time = time.Time{}
-	// Check is there date-time.
-	len, err := reply.Data.Uint8()
+	// Java events start with the optional time. Older clients also
+	// include the invoke ID before that field.
+	marker, err := reply.Data.Uint8()
 	if err != nil {
 		return err
 	}
-	// If date time is given.
-	var tmp []byte
-	if len != 0 {
-		len, err = reply.Data.Uint8()
+	var invoke byte
+	if marker != 0 && marker != 1 && marker != byte(enums.DataTypeOctetString) {
+		invoke = marker
+		marker, err = reply.Data.Uint8()
 		if err != nil {
 			return err
 		}
-		tmp = make([]byte, len)
+	}
+	// If date time is given.
+	var tmp []byte
+	if marker != 0 {
+		length, err := reply.Data.Uint8()
+		if err != nil {
+			return err
+		}
+		if length != 12 {
+			return enums.ErrorCodeUnmatchedType
+		}
+		tmp = make([]byte, length)
 		err = reply.Data.Get(tmp)
 		if err != nil {
 			return err
@@ -982,27 +1026,38 @@ func handleEventNotification(settings *settings.GXDLMSSettings,
 		if err != nil {
 			return err
 		}
-		reply.Time = ret.(types.GXDateTime).Value
+		if value, ok := ret.(types.GXDateTime); ok {
+			reply.Time = value.Value
+		} else if value, ok := ret.(*types.GXDateTime); ok && value != nil {
+			reply.Time = value.Value
+		}
 	}
 	if reply.xml != nil {
 		reply.xml.AppendStartTag(int(enums.CommandEventNotification), "", "", true)
+		if invoke != 0 {
+			reply.xml.AppendLineFromTag(int(internal.TranslatorTagsInvokeId), "", reply.xml.IntegerToHex(invoke, 2, false))
+		}
 		if !reply.Time.IsZero() {
 			reply.xml.AppendComment(fmt.Sprint(reply.Time))
-			reply.xml.AppendLineFromTag(int(internal.TranslatorTagsTime), "", types.ToHex(tmp, false))
 		}
+		reply.xml.AppendLineFromTag(int(internal.TranslatorTagsTime), "", types.ToHex(tmp, false))
 	}
 	ci, err := reply.Data.Uint16()
 	if err != nil {
 		return err
 	}
 	ln := make([]byte, 6)
-	reply.Data.Get(ln)
+	if err = reply.Data.Get(ln); err != nil {
+		return err
+	}
 	index, err := reply.Data.Uint8()
 	if err != nil {
 		return err
 	}
 	if reply.xml != nil {
-		appendAttributeDescriptor(reply.xml, int(ci), ln, index)
+		if err := appendAttributeDescriptor(reply.xml, int(ci), ln, index); err != nil {
+			return err
+		}
 		reply.xml.AppendStartTag(int(internal.TranslatorTagsAttributeValue), "", "", true)
 	}
 	di := internal.GXDataInfo{}
@@ -1021,16 +1076,24 @@ func handleEventNotification(settings *settings.GXDLMSSettings,
 			return err
 		}
 		if enums.ObjectType(ci) == enums.ObjectTypeAssociationLogicalName && ln2 == "0.0.40.0.0.255" {
-			obj = settings.AssignedAssociation().(objects.IGXDLMSBase)
+			obj, _ = settings.AssignedAssociation().(objects.IGXDLMSBase)
 		}
 		if obj == nil {
 			obj = getObjectCollection(settings.Objects).FindByLN(enums.ObjectType(ci), ln2)
 		}
 		if obj != nil {
+			if !di.Complete || index == 0 || int(index) > obj.GetAttributeCount() {
+				return enums.ErrorCodeUnmatchedType
+			}
 			v := internal.NewValueEventArgs3(obj, index, 0, nil)
 			v.Value = value
-			obj.SetValue(settings, v)
-			list = append(list, types.NewGXKeyValuePair[objects.IGXDLMSBase, int](obj, int(index)))
+			if err := obj.SetValue(settings, v); err != nil {
+				return err
+			}
+			if v.Error != 0 {
+				return v.Error
+			}
+
 		}
 	}
 	return err
@@ -1044,7 +1107,7 @@ func handleGetRequest(settings *settings.GXDLMSSettings,
 	cipheredCommand enums.Command) error {
 	var err error
 	// Return error if connection is not established.
-	if xml == nil && (settings.Connected&enums.ConnectionStateDlms) == 0 && cipheredCommand == enums.CommandNone {
+	if xml == nil && (settings.Connected&enums.ConnectionStateDlms) == 0 {
 		return replyData.Set(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported)))
 	}
 	invokeID := 0
@@ -1107,7 +1170,7 @@ func handleSetRequest(settings *settings.GXDLMSSettings,
 	xml *settings.GXDLMSTranslatorStructure,
 	cipheredCommand enums.Command) error {
 	// Return error if connection is not established.
-	if xml == nil && (settings.Connected&enums.ConnectionStateDlms) == 0 && cipheredCommand == enums.CommandNone {
+	if xml == nil && (settings.Connected&enums.ConnectionStateDlms) == 0 {
 		return replyData.Set(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported)))
 	}
 	// Get type.
@@ -1133,8 +1196,7 @@ func handleSetRequest(settings *settings.GXDLMSSettings,
 		}
 	}
 	switch type_ {
-	case uint8(constants.SetRequestTypeNormal):
-	case uint8(constants.SetRequestTypeFirstDataBlock):
+	case uint8(constants.SetRequestTypeNormal), uint8(constants.SetRequestTypeFirstDataBlock):
 		if type_ == uint8(constants.SetRequestTypeNormal) {
 			p.status = 0
 		}
@@ -1192,14 +1254,17 @@ func methodRequest(settings *settings.GXDLMSSettings,
 	var parameters any
 	p := NewGXDLMSLNParameters(settings, uint32(invokeId), enums.CommandMethodResponse,
 		byte(constants.ActionResponseTypeNormal), nil, bb, 0, cipheredCommand)
-	if type_ == constants.ActionRequestTypeNormal {
+	switch type_ {
+	case constants.ActionRequestTypeNormal:
 		// Get parameters.
 		selection, err := data.Uint8()
 		if err != nil {
 			return err
 		}
 		if xml != nil {
-			AppendMethodDescriptor(xml, int(ci), ln, id)
+			if err := AppendMethodDescriptor(xml, int(ci), ln, id); err != nil {
+				return err
+			}
 			if selection != 0 {
 				xml.AppendStartTag(int(internal.TranslatorTagsMethodInvocationParameters), "", "", true)
 				di := internal.GXDataInfo{}
@@ -1216,7 +1281,7 @@ func methodRequest(settings *settings.GXDLMSSettings,
 				return err
 			}
 		}
-	} else if type_ == constants.ActionRequestTypeWithFirstBlock {
+	case constants.ActionRequestTypeWithFirstBlock:
 		p.requestType = uint8(constants.ActionResponseTypeNextBlock)
 		p.status = 0xFF
 		lastBlock, err := data.Uint8()
@@ -1248,7 +1313,9 @@ func methodRequest(settings *settings.GXDLMSSettings,
 			xml.AppendComment("Invalid block size.")
 		}
 		if xml != nil {
-			AppendMethodDescriptor(xml, int(ci), ln, id)
+			if err := AppendMethodDescriptor(xml, int(ci), ln, id); err != nil {
+				return err
+			}
 			xml.AppendStartTag(int(internal.TranslatorTagsDataBlock), "", "", true)
 			xml.AppendLineFromTag(int(internal.TranslatorTagsLastBlock), "Value", xml.IntegerToHex(lastBlock, 2, false))
 			xml.AppendLineFromTag(int(internal.TranslatorTagsBlockNumber), "Value", xml.IntegerToHex(blockNumber, 8, false))
@@ -1268,7 +1335,7 @@ func methodRequest(settings *settings.GXDLMSSettings,
 	if obj == nil {
 		obj = getObjectCollection(settings.Objects).FindByLN(ci, ln2)
 	}
-	if (settings.Connected&enums.ConnectionStateDlms) == 0 && cipheredCommand == enums.CommandNone && (ci != enums.ObjectTypeAssociationLogicalName || id != 1) {
+	if (settings.Connected&enums.ConnectionStateDlms) == 0 && (ci != enums.ObjectTypeAssociationLogicalName || id != 1) {
 		return replyData.Set(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported)))
 	}
 	if obj == nil {
@@ -1278,7 +1345,7 @@ func methodRequest(settings *settings.GXDLMSSettings,
 	if obj == nil {
 		error_ = enums.ErrorCodeUndefinedObject
 	} else {
-		if settings.AssignedAssociation != nil {
+		if settings.AssignedAssociation() != nil {
 			p.AccessMode = int(settings.AssignedAssociation().(*objects.GXDLMSAssociationLogicalName).GetObjectMethodAccess3(obj, int(id)))
 		}
 		e = internal.NewValueEventArgs2(server, obj, id)
@@ -1337,7 +1404,7 @@ func methodRequest(settings *settings.GXDLMSSettings,
 				}
 			}
 		}
-		invokeId = uint8(e.InvokeId)
+		p.invokeId = uint32(e.InvokeId)
 	}
 	if error_ != 0 {
 		p.status = uint8(error_)
@@ -1362,8 +1429,10 @@ func methodRequest(settings *settings.GXDLMSSettings,
 	}
 	// Start to use new keys.
 	if error_ == 0 {
-		if a, ok := obj.(*objects.GXDLMSSecuritySetup); ok {
-			a.ApplyKeys(settings, e)
+		if a, ok := obj.(*objects.GXDLMSSecuritySetup); ok && id == 2 {
+			if err := a.ApplyKeys(settings, e); err != nil {
+				return err
+			}
 		}
 	}
 	return err
@@ -1470,7 +1539,9 @@ func methodRequestNextBlock(settings *settings.GXDLMSSettings,
 					}
 					// Start to use new keys.
 					if s, ok := arg.Target.(*objects.GXDLMSSecuritySetup); ok {
-						s.ApplyKeys(settings, e)
+						if err := s.ApplyKeys(settings, e); err != nil {
+							return err
+						}
 					}
 					err = bb.SetUint8(1)
 					if err != nil {
@@ -1543,8 +1614,7 @@ func handleMethodRequest(settings *settings.GXDLMSSettings,
 		}
 	}
 	switch type_ {
-	case constants.ActionRequestTypeNormal:
-	case constants.ActionRequestTypeWithFirstBlock:
+	case constants.ActionRequestTypeNormal, constants.ActionRequestTypeWithFirstBlock:
 		err = methodRequest(settings, type_, invokeID, server, data, connectionInfo, replyData, xml, cipheredCommand)
 	case constants.ActionRequestTypeNextBlock:
 		err = methodRequestNextDataBlock(settings, server, data, invokeID, replyData, xml, false, cipheredCommand)
@@ -1578,7 +1648,7 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 	xml *settings.GXDLMSTranslatorStructure,
 	cipheredCommand enums.Command) error {
 	// Return error if connection is not established.
-	if xml == nil && (settings.Connected&enums.ConnectionStateDlms) == 0 && cipheredCommand == enums.CommandNone {
+	if xml == nil && (settings.Connected&enums.ConnectionStateDlms) == 0 {
 		return reply.Set(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported)))
 	}
 	// Get long invoke id and priority.
@@ -1601,9 +1671,10 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 		}
 		if xml == nil {
 			dt := enums.DataType(enums.DataTypeDateTime)
-			if len == 4 {
+			switch len {
+			case 4:
 				dt = enums.DataTypeTime
-			} else if len == 5 {
+			case 5:
 				dt = enums.DataTypeDate
 			}
 			info := internal.GXDataInfo{}
@@ -1634,9 +1705,9 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 			return err
 		}
 		type_ = enums.AccessServiceCommandType(ret)
-		if !(type_ == enums.AccessServiceCommandTypeGet || type_ == enums.AccessServiceCommandTypeSet ||
-			type_ == enums.AccessServiceCommandTypeAction) {
-			return errors.New("Invalid access service command type.")
+		if type_ != enums.AccessServiceCommandTypeGet && type_ != enums.AccessServiceCommandTypeSet &&
+			type_ != enums.AccessServiceCommandTypeAction {
+			return errors.New("invalid access service command type")
 		}
 		// CI
 		ret2, err := data.Uint16()
@@ -1657,7 +1728,9 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 		if xml != nil {
 			xml.AppendStartTag(int(internal.TranslatorTagsAccessRequestSpecification), "", "", true)
 			xml.AppendStartTag(int(enums.CommandAccessRequest<<8|int(type_)), "", "", true)
-			appendAttributeDescriptor(xml, int(ci), ln, attributeIndex)
+			if err := appendAttributeDescriptor(xml, int(ci), ln, attributeIndex); err != nil {
+				return err
+			}
 			xml.AppendEndTag(int(enums.CommandAccessRequest<<8|int(type_)), false)
 			xml.AppendEndTag(int(internal.TranslatorTagsAccessRequestSpecification), false)
 		} else {
@@ -1730,7 +1803,8 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 			} else {
 				e := internal.NewValueEventArgs(settings, it.Target, it.Index)
 				e.Parameters = value
-				if it.Command == enums.AccessServiceCommandTypeGet {
+				switch it.Command {
+				case enums.AccessServiceCommandTypeGet:
 					access := server.NotifyGetAttributeAccess(e)
 					if (access&int(enums.AccessModeRead)) == 0 && (access&int(enums.AccessModeAuthenticatedRead)) == 0 {
 						err = bb.SetUint8(0)
@@ -1770,7 +1844,9 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 									return err
 								}
 							} else {
-								appendData(settings, it.Target, it.Index, bb, value)
+								if err := appendData(settings, it.Target, it.Index, bb, value); err != nil {
+									return err
+								}
 							}
 							server.NotifyPostRead([]*internal.ValueEventArgs{e})
 							err = results.SetUint8(byte(enums.ErrorCodeOk))
@@ -1779,12 +1855,12 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 							}
 						}
 					}
-				} else if it.Command == enums.AccessServiceCommandTypeSet {
+				case enums.AccessServiceCommandTypeSet:
 					err = results.SetUint8(byte(enums.ErrorCodeOk))
 					if err != nil {
 						return err
 					}
-				} else {
+				default:
 					err = results.SetUint8(byte(enums.ErrorCodeOk))
 					if err != nil {
 						return err

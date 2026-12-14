@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -23,10 +50,13 @@ func (g *GXDLMSIec8802LlcType3Setup) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSIec8802LlcType3Setup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
+
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSIec8802LlcType3Setup) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -39,12 +69,22 @@ func (g *GXDLMSIec8802LlcType3Setup) GetAttributeIndexToRead(all bool) []int {
 	}
 	return a
 }
+
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSIec8802LlcType3Setup) GetNames() []string {
-	return []string{"Logical Name", "MaximumOctetsACnPdu", "MaximumTransmissions", "AcknowledgementTime", "ReceiveLifetime", "TransmitLifetime"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyMaximumOctetsACnPdu", "CosemPlcLegacyMaximumTransmissions", "CosemPlcLegacyAcknowledgementTime", "CosemPlcLegacyReceiveLifetime", "CosemPlcLegacyTransmitLifetime")
 }
+
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSIec8802LlcType3Setup) GetMethodNames() []string { return []string{} }
-func (g *GXDLMSIec8802LlcType3Setup) GetAttributeCount() int   { return 6 }
-func (g *GXDLMSIec8802LlcType3Setup) GetMethodCount() int      { return 0 }
+
+// GetAttributeCount returns the number of attributes in class version zero.
+func (g *GXDLMSIec8802LlcType3Setup) GetAttributeCount() int { return 6 }
+
+// GetMethodCount returns the number of actions in class version zero.
+func (g *GXDLMSIec8802LlcType3Setup) GetMethodCount() int { return 0 }
+
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSIec8802LlcType3Setup) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -57,7 +97,12 @@ func (g *GXDLMSIec8802LlcType3Setup) GetDataType(index int) (enums.DataType, err
 		return 0, dlmserrors.ErrInvalidAttributeIndex
 	}
 }
+
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSIec8802LlcType3Setup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -76,7 +121,7 @@ func (g *GXDLMSIec8802LlcType3Setup) GetValue(settings *settings.GXDLMSSettings,
 		return nil, nil
 	}
 }
-func (g *GXDLMSIec8802LlcType3Setup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSIec8802LlcType3Setup) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -87,41 +132,45 @@ func (g *GXDLMSIec8802LlcType3Setup) SetValue(settings *settings.GXDLMSSettings,
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.MaximumOctetsACnPdu, err = toUint16(e.Value)
+		g.MaximumOctetsACnPdu, err = plcU16(e.Value)
 	case 3:
-		g.MaximumTransmissions, err = toUint8(e.Value)
+		g.MaximumTransmissions, err = plcU8(e.Value)
 	case 4:
-		g.AcknowledgementTime, err = toUint16(e.Value)
+		g.AcknowledgementTime, err = plcU16(e.Value)
 	case 5:
-		g.ReceiveLifetime, err = toUint16(e.Value)
+		g.ReceiveLifetime, err = plcU16(e.Value)
 	case 6:
-		g.TransmitLifetime, err = toUint16(e.Value)
+		g.TransmitLifetime, err = plcU16(e.Value)
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
 }
+
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSIec8802LlcType3Setup) Load(reader *GXXmlReader) error {
 	var err error
-	g.MaximumOctetsACnPdu, err = reader.ReadElementContentAsUInt16("MaximumOctetsACnPdu", 0)
+	g.MaximumOctetsACnPdu, err = plcLegacyReadU16(reader, "MaximumOctetsACnPdu", 0)
 	if err != nil {
 		return err
 	}
-	g.MaximumTransmissions, err = reader.ReadElementContentAsUInt8("MaximumTransmissions", 0)
+	g.MaximumTransmissions, err = plcLegacyReadU8(reader, "MaximumTransmissions", 0)
 	if err != nil {
 		return err
 	}
-	g.AcknowledgementTime, err = reader.ReadElementContentAsUInt16("AcknowledgementTime", 0)
+	g.AcknowledgementTime, err = plcLegacyReadU16(reader, "AcknowledgementTime", 0)
 	if err != nil {
 		return err
 	}
-	g.ReceiveLifetime, err = reader.ReadElementContentAsUInt16("ReceiveLifetime", 0)
+	g.ReceiveLifetime, err = plcLegacyReadU16(reader, "ReceiveLifetime", 0)
 	if err != nil {
 		return err
 	}
-	g.TransmitLifetime, err = reader.ReadElementContentAsUInt16("TransmitLifetime", 0)
+	g.TransmitLifetime, err = plcLegacyReadU16(reader, "TransmitLifetime", 0)
 	return err
 }
+
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSIec8802LlcType3Setup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("MaximumOctetsACnPdu", g.MaximumOctetsACnPdu); err != nil {
 		return err
@@ -137,13 +186,38 @@ func (g *GXDLMSIec8802LlcType3Setup) Save(writer *GXXmlWriter) error {
 	}
 	return writer.WriteElementString("TransmitLifetime", g.TransmitLifetime)
 }
+
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSIec8802LlcType3Setup) PostLoad(reader *GXXmlReader) error { return nil }
+
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSIec8802LlcType3Setup) GetValues() []any {
 	return []any{g.LogicalName(), g.MaximumOctetsACnPdu, g.MaximumTransmissions, g.AcknowledgementTime, g.ReceiveLifetime, g.TransmitLifetime}
 }
+
+// NewGXDLMSIec8802LlcType3Setup validates the logical name and creates the reference class defaults.
 func NewGXDLMSIec8802LlcType3Setup(ln string, sn int16) (*GXDLMSIec8802LlcType3Setup, error) {
 	if err := ValidateLogicalName(ln); err != nil {
 		return nil, err
 	}
 	return &GXDLMSIec8802LlcType3Setup{GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypeIec8802LlcType3Setup, logicalName: ln, ShortName: sn}}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSIec8802LlcType3Setup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSIec8802LlcType3Setup) GetMaxSupportedVersion() int { return 0 }

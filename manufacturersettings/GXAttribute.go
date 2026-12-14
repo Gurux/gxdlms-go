@@ -35,11 +35,12 @@ package manufacturersettings
 //---------------------------------------------------------------------------
 import "github.com/Gurux/gxdlms-go/enums"
 
+// GXDLMSAttribute represents the attribute.
 type GXDLMSAttribute struct {
 	GXDLMSAttributeSettings
 }
 
-// Constructor.
+// NewGXDLMSAttribute constructor.
 func NewGXDLMSAttribute(index int, dataType enums.DataType, uiType enums.DataType, order int) *GXDLMSAttribute {
 	g := &GXDLMSAttribute{}
 	g.Index = index

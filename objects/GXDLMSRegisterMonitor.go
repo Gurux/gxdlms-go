@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -43,14 +36,16 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSRegisterMonitor
+// GXDLMSRegisterMonitor represents the corresponding COSEM account or register interface.
 type GXDLMSRegisterMonitor struct {
 	GXDLMSObject
+	// Thresholds stores the Thresholds protocol attribute.
 	Thresholds []any
 
+	// MonitoredValue stores the MonitoredValue protocol attribute.
 	MonitoredValue GXDLMSMonitoredValue
 
+	// Actions stores the Actions protocol attribute.
 	Actions []GXDLMSActionSet
 }
 
@@ -92,12 +87,12 @@ func (g *GXDLMSRegisterMonitor) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSRegisterMonitor) GetNames() []string {
-	return []string{"Logical Name", "Thresholds", "Monitored Value", "Actions"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterThresholds", "CosemAccountRegisterMonitoredValue", "CosemAccountRegisterActions")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSRegisterMonitor) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(g.Base())
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -173,7 +168,9 @@ func (g *GXDLMSRegisterMonitor) GetValue(settings *settings.GXDLMSSettings, e *i
 				return nil, err
 			}
 		} else {
-			data.SetUint8(byte(len(g.Actions)))
+			if err := types.SetObjectCount(len(g.Actions), data); err != nil {
+				return nil, err
+			}
 			for _, it := range g.Actions {
 				err = data.SetUint8(byte(enums.DataTypeStructure))
 				if err != nil {
@@ -238,59 +235,70 @@ func (g *GXDLMSRegisterMonitor) GetValue(settings *settings.GXDLMSSettings, e *i
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSRegisterMonitor) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
-	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
+func (g *GXDLMSRegisterMonitor) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSRegisterMonitor) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
+		return cosemSetLogicalName(g.Base(), e)
+	case 2:
+		v, err := cosemArray(e.Value)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
+			return err
 		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		if e.Value != nil {
-			g.Thresholds = e.Value.(types.GXArray)
-		} else {
-			g.Thresholds = g.Thresholds[:0]
+		g.Thresholds = append([]any{}, v...)
+	case 3:
+		if e.Value == nil {
+			g.MonitoredValue = GXDLMSMonitoredValue{}
+			return nil
 		}
-	} else if e.Index == 3 {
-		if e.Value != nil {
-			arr := e.Value.(types.GXStructure)
-			g.MonitoredValue.ObjectType = enums.ObjectType(arr[0].(uint16))
-			g.MonitoredValue.LogicalName, err = helpers.ToLogicalName(arr[1])
+		f, err := cosemStructure(e.Value, 3)
+		if err != nil {
+			return err
+		}
+		id, err := cosemUint(f[0], 16)
+		if err != nil {
+			return err
+		}
+		ln, err := helpers.ToLogicalName(f[1])
+		if err != nil {
+			return err
+		}
+		index, err := cosemInt(f[2], 8)
+		if err != nil {
+			return err
+		}
+		g.MonitoredValue = GXDLMSMonitoredValue{ObjectType: enums.ObjectType(id), LogicalName: ln, AttributeIndex: int8(index)}
+	case 4:
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		items := make([]GXDLMSActionSet, 0, len(rows))
+		for _, row := range rows {
+			f, err := cosemStructure(row, 2)
 			if err != nil {
 				return err
 			}
-			g.MonitoredValue.AttributeIndex = arr[2].(int8)
-		} else {
-			g.MonitoredValue.ObjectType = enums.ObjectTypeNone
-			g.MonitoredValue.LogicalName = ""
-			g.MonitoredValue.AttributeIndex = 0
-		}
-	} else if e.Index == 4 {
-		g.Actions = g.Actions[:0]
-		if e.Value != nil {
-			items := []GXDLMSActionSet{}
-			for _, tmp := range e.Value.(types.GXArray) {
-				action_set := tmp.(types.GXStructure)
-				it := action_set[0].(types.GXStructure)
-				set := GXDLMSActionSet{}
-				set.ActionUp.LogicalName, err = helpers.ToLogicalName(it[0])
-				if err != nil {
-					return err
-				}
-				set.ActionUp.ScriptSelector = it[1].(uint16)
-				it = action_set[1].(types.GXStructure)
-				set.ActionDown.LogicalName, err = (helpers.ToLogicalName(it[0]))
-				if err != nil {
-					return err
-				}
-				set.ActionDown.ScriptSelector = it[1].(uint16)
-				items = append(items, set)
+			up, err := registerAccountAction(f[0])
+			if err != nil {
+				return err
 			}
-			g.Actions = items
+			down, err := registerAccountAction(f[1])
+			if err != nil {
+				return err
+			}
+			items = append(items, GXDLMSActionSet{ActionUp: up, ActionDown: down})
 		}
-	} else {
+		g.Actions = items
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
 	return nil
 }
@@ -316,17 +324,22 @@ func (g *GXDLMSRegisterMonitor) Load(reader *GXXmlReader) error {
 	g.Thresholds = []any{}
 	if ret, err := reader.IsStartElementNamed("Thresholds", true); ret && err == nil {
 		for {
-			ret, err = reader.IsStartElementNamed("Value", true)
+			ret, err = reader.IsStartElementNamed("Value", false)
 			if err != nil {
 				return err
 			}
 			if !ret {
 				break
 			}
-			//TODO: it := reader.ReadElementContentAsObject("Value", nil, nil, 0)
-			//TODO: g.Thresholds = append(g.Thresholds, it)
+			it, err := reader.ReadElementContentAsObject("Value", nil, nil, 0)
+			if err != nil {
+				return err
+			}
+			g.Thresholds = append(g.Thresholds, it)
 		}
-		reader.ReadEndElement("Thresholds")
+		if err := reader.ReadEndElement("Thresholds"); err != nil {
+			return err
+		}
 	}
 	if ret, err := reader.IsStartElementNamed("MonitoredValue", true); ret && err == nil {
 		ret, err := reader.ReadElementContentAsInt("ObjectType", 0)
@@ -345,7 +358,9 @@ func (g *GXDLMSRegisterMonitor) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		reader.ReadEndElement("MonitoredValue")
+		if err := reader.ReadEndElement("MonitoredValue"); err != nil {
+			return err
+		}
 	}
 	g.Actions = g.Actions[:0]
 	if ret, err := reader.IsStartElementNamed("Actions", true); ret && err == nil {
@@ -371,7 +386,9 @@ func (g *GXDLMSRegisterMonitor) Load(reader *GXXmlReader) error {
 				if err != nil {
 					return err
 				}
-				reader.ReadEndElement("Up")
+				if err := reader.ReadEndElement("Up"); err != nil {
+					return err
+				}
 			}
 			if ret, err := reader.IsStartElementNamed("Down", true); ret && err == nil {
 				it.ActionDown.LogicalName, err = reader.ReadElementContentAsString("LN", "0.0.0.0.0.0")
@@ -385,10 +402,14 @@ func (g *GXDLMSRegisterMonitor) Load(reader *GXXmlReader) error {
 				if err != nil {
 					return err
 				}
-				reader.ReadEndElement("Down")
+				if err := reader.ReadEndElement("Down"); err != nil {
+					return err
+				}
 			}
 		}
-		reader.ReadEndElement("Actions")
+		if err := reader.ReadEndElement("Actions"); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -401,16 +422,22 @@ func (g *GXDLMSRegisterMonitor) Load(reader *GXXmlReader) error {
 func (g *GXDLMSRegisterMonitor) Save(writer *GXXmlWriter) error {
 	var err error
 	if g.Thresholds != nil {
-		writer.WriteStartElement("Thresholds")
+		if err := writer.WriteStartElement("Thresholds"); err != nil {
+			return err
+		}
 		for _, it := range g.Thresholds {
 			err = writer.WriteElementObject("Value", it, enums.DataTypeNone, enums.DataTypeNone)
 			if err != nil {
 				return err
 			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteStartElement("MonitoredValue")
+	if err := writer.WriteStartElement("MonitoredValue"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("ObjectType", int(g.MonitoredValue.ObjectType))
 	if err != nil {
 		return err
@@ -423,12 +450,20 @@ func (g *GXDLMSRegisterMonitor) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	if g.Actions != nil {
-		writer.WriteStartElement("Actions")
+		if err := writer.WriteStartElement("Actions"); err != nil {
+			return err
+		}
 		for _, it := range g.Actions {
-			writer.WriteStartElement("Item")
-			writer.WriteStartElement("Up")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteStartElement("Up"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("LN", it.ActionUp.LogicalName)
 			if err != nil {
 				return err
@@ -437,8 +472,12 @@ func (g *GXDLMSRegisterMonitor) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
-			writer.WriteStartElement("Down")
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+			if err := writer.WriteStartElement("Down"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("LN", it.ActionDown.LogicalName)
 			if err != nil {
 				return err
@@ -447,10 +486,16 @@ func (g *GXDLMSRegisterMonitor) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -509,5 +554,9 @@ func NewGXDLMSRegisterMonitor(ln string, sn int16) (*GXDLMSRegisterMonitor, erro
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		Thresholds: []any{}, Actions: []GXDLMSActionSet{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSRegisterMonitor) GetMaxSupportedVersion() int { return 0 }

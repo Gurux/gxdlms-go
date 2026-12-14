@@ -38,7 +38,7 @@ import (
 	"fmt"
 )
 
-// HDLC settings contains commands for retrieving and setting the limits of
+// GXHdlcSettings holds HDLC frame and window sizes.
 //
 //	field length and window size, when communicating with the server.
 type GXHdlcSettings struct {
@@ -105,6 +105,7 @@ func (g *GXHdlcSettings) SetWindowSizeRX(value uint8) error {
 	return nil
 }
 
+// NewGXHdlcSettings creates default HDLC settings.
 func NewGXHdlcSettings() *GXHdlcSettings {
 	return &GXHdlcSettings{
 		maxInfoTX:    128,

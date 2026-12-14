@@ -1,38 +1,31 @@
-﻿package dlms
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package dlms
 
 import (
 	"fmt"
@@ -52,8 +45,8 @@ func handleRead(settings *settings.GXDLMSSettings,
 	server *GXDLMSServer,
 	type_ uint8,
 	data *types.GXByteBuffer,
-	list []*internal.ValueEventArgs,
-	reads []*internal.ValueEventArgs,
+	list *[]*internal.ValueEventArgs,
+	reads *[]*internal.ValueEventArgs,
 	replyData *types.GXByteBuffer,
 	xml *settings.GXDLMSTranslatorStructure,
 	cipheredCommand enums.Command) error {
@@ -76,7 +69,9 @@ func handleRead(settings *settings.GXDLMSSettings,
 			di := internal.GXDataInfo{}
 			di.Xml = xml
 			xml.AppendStartTag(int(internal.TranslatorTagsParameter), "", "", true)
-			internal.GetData(settings, data, &di)
+			if _, err := internal.GetData(settings, data, &di); err != nil {
+				return err
+			}
 			xml.AppendEndTag(int(internal.TranslatorTagsParameter), false)
 			xml.AppendEndTag(int(enums.CommandReadRequest)<<8|int(constants.VariableAccessSpecificationParameterisedAccess), true)
 		} else {
@@ -104,7 +99,9 @@ func handleRead(settings *settings.GXDLMSSettings,
 	// Return error if connection is not established.
 	if (settings.Connected&enums.ConnectionStateDlms) == 0 && cipheredCommand == enums.CommandNone &&
 		(!e.Action || e.Target.(objects.IGXDLMSBase).Base().ShortName != -1536 || e.Index != 8) {
-		replyData.Add(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported)))
+		if err := replyData.Add(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported))); err != nil {
+			return err
+		}
 		return nil
 	}
 	if v, ok := e.Target.(*objects.GXDLMSProfileGeneric); ok {
@@ -113,13 +110,13 @@ func handleRead(settings *settings.GXDLMSSettings,
 			return err
 		}
 	}
-	list = append(list, e)
+	*list = append(*list, e)
 	if !e.Action && server.NotifyGetAttributeAccess(e) == 0 {
 		e.Error = enums.ErrorCodeReadWriteDenied
 	} else if e.Action && (server.NotifyGetMethodAccess(e)&int(enums.MethodAccessModeAccess)) == 0 {
 		e.Error = enums.ErrorCodeReadWriteDenied
 	} else {
-		reads = append(reads, e)
+		*reads = append(*reads, e)
 	}
 	return nil
 }
@@ -269,7 +266,9 @@ func handleReadDataBlockAccess(settings *settings.GXDLMSSettings,
 	if server.transaction == nil {
 		server.transaction = newGXDLMSLongTransaction(nil, command, data)
 	} else {
-		server.transaction.Data.SetByteBuffer(data)
+		if err := server.transaction.Data.SetByteBuffer(data); err != nil {
+			return err
+		}
 	}
 	if lastBlock == 0 {
 		err = bb.SetUint16(blockNumber)
@@ -285,7 +284,9 @@ func handleReadDataBlockAccess(settings *settings.GXDLMSSettings,
 		return getSNPdu(NewGXDLMSSNParameters(settings, command, cnt, type_, nil, &bb), replyData)
 	} else {
 		if server.transaction != nil {
-			data.SetSize(0)
+			if err := data.SetSize(0); err != nil {
+				return err
+			}
 			err = data.SetByteBuffer(server.transaction.Data)
 			if err != nil {
 				return err
@@ -293,16 +294,20 @@ func handleReadDataBlockAccess(settings *settings.GXDLMSSettings,
 			server.transaction = nil
 		}
 		if command == enums.CommandReadResponse {
-			handleReadRequest(settings, server, data, replyData, xml, cipheredCommand)
+			if err := handleReadRequest(settings, server, data, replyData, xml, cipheredCommand); err != nil {
+				return err
+			}
 		} else {
-			handleWriteRequest(settings, server, data, replyData, xml, cipheredCommand)
+			if err := handleWriteRequest(settings, server, data, replyData, xml, cipheredCommand); err != nil {
+				return err
+			}
 		}
 		settings.ResetBlockIndex()
 	}
 	return err
 }
 
-// FindSNObject returns the find Short Name object.
+// FindServerSNObject looks up a server object by short name.
 //
 // Parameters:
 //
@@ -315,6 +320,7 @@ func FindServerSNObject(server *GXDLMSServer, sn int16) gxSNInfo {
 	return i
 }
 
+// ReturnSNError encodes a short name error response.
 func ReturnSNError(settings *settings.GXDLMSSettings,
 	server *GXDLMSServer,
 	cmd enums.Command,
@@ -374,7 +380,9 @@ func getReadData(settings *settings.GXDLMSSettings,
 				if err != nil {
 					return type_, err
 				}
-				internal.SetData(settings, data, dt, value)
+				if err := internal.SetData(settings, data, dt, value); err != nil {
+					return 0, err
+				}
 			} else {
 				err = appendData(settings, e.Target.(objects.IGXDLMSBase), e.Index, data, value)
 				if err != nil {
@@ -383,7 +391,9 @@ func getReadData(settings *settings.GXDLMSSettings,
 			}
 		} else {
 			if !first && len(list) != 1 {
-				data.SetUint8(uint8(constants.SingleReadResponseDataAccessError))
+				if err := data.SetUint8(uint8(constants.SingleReadResponseDataAccessError)); err != nil {
+					return 0, err
+				}
 			}
 			err = data.SetUint8(uint8(e.Error))
 			if err != nil {
@@ -420,6 +430,7 @@ func GenerateWriteResponse(settings *settings.GXDLMSSettings, results *types.GXB
 	return getSNPdu(p, replyData)
 }
 
+// FindSNObject resolves a short name to an object and member index.
 func FindSNObject(items objects.GXDLMSObjectCollection, sn int16) gxSNInfo {
 	i := gxSNInfo{}
 	var offset int
@@ -472,9 +483,7 @@ func handleReadRequest(settings *settings.GXDLMSSettings, server *GXDLMSServer,
 			// Return existing PDU first.
 			return nil
 		}
-		for _, it := range server.transaction.Targets {
-			list = append(list, it)
-		}
+		list = append(list, server.transaction.Targets...)
 	} else {
 		cnt, err := types.GetObjectCount(data)
 		if err != nil {
@@ -488,8 +497,8 @@ func handleReadRequest(settings *settings.GXDLMSSettings, server *GXDLMSServer,
 			if err != nil {
 				return err
 			}
-			if type_ == uint8(constants.VariableAccessSpecificationBlockNumberAccess) || type_ == uint8(constants.VariableAccessSpecificationParameterisedAccess) {
-				err = handleRead(settings, server, type_, data, list, reads, replyData, xml, cipheredCommand)
+			if type_ == uint8(constants.VariableAccessSpecificationVariableName) || type_ == uint8(constants.VariableAccessSpecificationParameterisedAccess) {
+				err = handleRead(settings, server, type_, data, &list, &reads, replyData, xml, cipheredCommand)
 				if err != nil {
 					return err
 				}
@@ -532,9 +541,7 @@ func handleReadRequest(settings *settings.GXDLMSSettings, server *GXDLMSServer,
 	p := NewGXDLMSSNParameters(settings, enums.CommandReadResponse, len(list), byte(requestType), nil, &bb)
 	err = getSNPdu(p, replyData)
 	if server.transaction == nil && (bb.Available() != 0 || settings.Count != settings.Index) {
-		for _, it := range list {
-			reads = append(reads, it)
-		}
+		reads = append(reads, list...)
 		server.transaction = newGXDLMSLongTransaction(reads, enums.CommandReadRequest, &bb)
 	} else if server.transaction != nil {
 		err = replyData.SetByteBuffer(&bb)
@@ -597,10 +604,14 @@ func handleWriteRequest(conf *settings.GXDLMSSettings,
 		} else if type_ == uint8(constants.VariableAccessSpecificationWriteDataBlockAccess) {
 			// Return error if connection is not established.
 			if xml == nil && (conf.Connected&enums.ConnectionStateDlms) == 0 && cipheredCommand == enums.CommandNone {
-				replyData.Add(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported)))
+				if err := replyData.Add(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported))); err != nil {
+					return err
+				}
 				return nil
 			}
-			handleReadDataBlockAccess(conf, server, enums.CommandWriteResponse, data, cnt, replyData, xml, cipheredCommand)
+			if err := handleReadDataBlockAccess(conf, server, enums.CommandWriteResponse, data, cnt, replyData, xml, cipheredCommand); err != nil {
+				return err
+			}
 			if xml == nil {
 				return nil
 			}
@@ -632,7 +643,7 @@ func handleWriteRequest(conf *settings.GXDLMSSettings,
 			if xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
 				xml.AppendStartTag(int(enums.CommandWriteRequest<<8|int(constants.SingleReadResponseData)), "", "", true)
 			}
-			value, err = internal.GetData(conf, data, &di)
+			_, err = internal.GetData(conf, data, &di)
 			if err != nil {
 				return err
 			}
@@ -714,7 +725,9 @@ func handleWriteRequest(conf *settings.GXDLMSSettings,
 							return err
 						}
 					} else if !e.Handled {
-						target.Item.SetValue(conf, e)
+						if err := target.Item.SetValue(conf, e); err != nil {
+							return err
+						}
 						server.NotifyPostWrite([]*internal.ValueEventArgs{e})
 					}
 				}
@@ -741,16 +754,19 @@ func handleWriteRequest(conf *settings.GXDLMSSettings,
 //	settings: DLMS settings.
 func handleInformationReport(settings *settings.GXDLMSSettings,
 	reply *GXReplyData,
-	list []*types.GXKeyValuePair[objects.IGXDLMSBase, int]) error {
+	_ []*types.GXKeyValuePair[objects.IGXDLMSBase, int]) error {
 	reply.Time = time.Time{}
-	len, err := reply.Data.Uint8()
+	length, err := reply.Data.Uint8()
 	if err != nil {
 		return err
 	}
 	// If date time is given.
 	var tmp []byte
-	if len != 0 {
-		tmp = make([]byte, len)
+	if length != 0 {
+		if length != 12 {
+			return enums.ErrorCodeUnmatchedType
+		}
+		tmp = make([]byte, length)
 		err = reply.Data.Get(tmp)
 		if err != nil {
 			return err
@@ -759,9 +775,14 @@ func handleInformationReport(settings *settings.GXDLMSSettings,
 		if err != nil {
 			return err
 		}
-		reply.Time = ret.(types.GXDateTime).Value
+		dt, ok := ret.(types.GXDateTime)
+		if !ok {
+			return enums.ErrorCodeUnmatchedType
+		}
+		reply.Time = dt.Value
 	}
-	var type_ uint8
+	var list []*types.GXKeyValuePair[objects.IGXDLMSBase, int]
+
 	count, err := types.GetObjectCount(reply.Data)
 	if err != nil {
 		return err
@@ -780,25 +801,26 @@ func handleInformationReport(settings *settings.GXDLMSSettings,
 			reply.xml.IntegerToHex(count, 2, false), true)
 	}
 	for pos := 0; pos != count; pos++ {
-		type_, err = reply.Data.Uint8()
+		spec, err := reply.Data.Uint8()
 		if err != nil {
 			return err
 		}
-		if type_ == uint8(constants.VariableAccessSpecificationVariableName) {
-			sn, err := reply.Data.Uint16()
-			if err != nil {
-				return err
-			}
-			if reply.xml != nil {
-				reply.xml.AppendLineFromTag(int(enums.CommandWriteRequest)<<8|int(constants.VariableAccessSpecificationVariableName), "Value",
-					reply.xml.IntegerToHex(sn, 4, false))
+		if spec != uint8(constants.VariableAccessSpecificationVariableName) {
+			return enums.ErrorCodeUnmatchedType
+		}
+		sn, err := reply.Data.Uint16()
+		if err != nil {
+			return err
+		}
+		if reply.xml != nil {
+			reply.xml.AppendLineFromTag(int(enums.CommandWriteRequest)<<8|int(constants.VariableAccessSpecificationVariableName), "Value",
+				reply.xml.IntegerToHex(sn, 4, false))
+		} else {
+			info := FindSNObject(*getObjectCollection(settings.Objects), int16(sn))
+			if info.Item != nil && !info.IsAction && uint16(info.Item.Base().ShortName)+8*uint16(info.Index-1) == sn {
+				list = append(list, types.NewGXKeyValuePair[objects.IGXDLMSBase, int](info.Item, int(info.Index)))
 			} else {
-				info := FindSNObject(settings.Objects.(objects.GXDLMSObjectCollection), int16(sn))
-				if info.Item != nil {
-					list = append(list, types.NewGXKeyValuePair[objects.IGXDLMSBase, int](info.Item, int(info.Index)))
-				} else {
-					log.Println(fmt.Sprintf("Unknown object : %v.", sn))
-				}
+				return enums.ErrorCodeUndefinedObject
 			}
 		}
 	}
@@ -806,9 +828,12 @@ func handleInformationReport(settings *settings.GXDLMSSettings,
 		reply.xml.AppendEndTag(int(internal.TranslatorTagsListOfVariableAccessSpecification), true)
 		reply.xml.AppendStartTag(int(internal.TranslatorTagsListOfData), "Qty", reply.xml.IntegerToHex(count, 2, false), true)
 	}
-	count, err = types.GetObjectCount(reply.Data)
+	values, err := types.GetObjectCount(reply.Data)
 	if err != nil {
 		return err
+	}
+	if values != count {
+		return enums.ErrorCodeUnmatchedType
 	}
 	di := internal.GXDataInfo{}
 	di.Xml = reply.xml
@@ -825,7 +850,15 @@ func handleInformationReport(settings *settings.GXDLMSSettings,
 			if err != nil {
 				return err
 			}
-			list[pos].Key.SetValue(settings, v)
+			if !di.Complete {
+				return enums.ErrorCodeUnmatchedType
+			}
+			if err = list[pos].Key.SetValue(settings, v); err != nil {
+				return err
+			}
+			if v.Error != 0 {
+				return v.Error
+			}
 		}
 	}
 	if reply.xml != nil {

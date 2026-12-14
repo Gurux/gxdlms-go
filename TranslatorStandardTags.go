@@ -1,38 +1,30 @@
-﻿package dlms
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+package dlms
 
 import (
 	"errors"
@@ -672,7 +664,7 @@ func standardvalueOfConformance(value string) (enums.Conformance, error) {
 }
 
 func standardGetDataTypeTags(list map[int]string) {
-	list[settings.DataTypeOffset+int(enums.DataTypeNone)] = "nil-data"
+	list[settings.DataTypeOffset+int(enums.DataTypeNone)] = "null-data"
 	list[settings.DataTypeOffset+int(enums.DataTypeArray)] = "array"
 	list[settings.DataTypeOffset+int(enums.DataTypeBcd)] = "bcd"
 	list[settings.DataTypeOffset+int(enums.DataTypeBitString)] = "bit-string"
@@ -682,7 +674,7 @@ func standardGetDataTypeTags(list map[int]string) {
 	list[settings.DataTypeOffset+int(enums.DataTypeDateTime)] = "date-time"
 	list[settings.DataTypeOffset+int(enums.DataTypeEnum)] = "enum"
 	list[settings.DataTypeOffset+int(enums.DataTypeFloat32)] = "float32"
-	list[settings.DataTypeOffset+int(enums.DataTypeFloat64)] = "float64,"
+	list[settings.DataTypeOffset+int(enums.DataTypeFloat64)] = "float64"
 	list[settings.DataTypeOffset+int(enums.DataTypeInt16)] = "long"
 	list[settings.DataTypeOffset+int(enums.DataTypeInt32)] = "double-long"
 	list[settings.DataTypeOffset+int(enums.DataTypeInt64)] = "long64"
@@ -800,20 +792,6 @@ func standardReleaseResponseReasonToString(value constants.ReleaseResponseReason
 	return str, nil
 }
 
-func standardvalueOfReleaseResponseReason(value string) (constants.ReleaseResponseReason, error) {
-	var ret constants.ReleaseResponseReason
-	if strings.EqualFold(value, "normal") {
-		ret = constants.ReleaseResponseReasonNormal
-	} else if strings.EqualFold(value, "not-finished") {
-		ret = constants.ReleaseResponseReasonNotFinished
-	} else if strings.EqualFold(value, "user-defined") {
-		ret = constants.ReleaseResponseReasonUserDefined
-	} else {
-		return 0, gxcommon.ErrInvalidArgument
-	}
-	return ret, nil
-}
-
 func standardReleaseRequestReasonToString(value constants.ReleaseRequestReason) (string, error) {
 	var str string
 	switch value {
@@ -827,20 +805,6 @@ func standardReleaseRequestReasonToString(value constants.ReleaseRequestReason) 
 		return "", gxcommon.ErrInvalidArgument
 	}
 	return str, nil
-}
-
-func standardvalueOfReleaseRequestReason(value string) (constants.ReleaseRequestReason, error) {
-	var ret constants.ReleaseRequestReason
-	if strings.EqualFold(value, "normal") {
-		ret = constants.ReleaseRequestReasonNormal
-	} else if strings.EqualFold(value, "urgent") {
-		ret = constants.ReleaseRequestReasonUrgent
-	} else if strings.EqualFold(value, "user-defined") {
-		ret = constants.ReleaseRequestReasonUserDefined
-	} else {
-		return 0, gxcommon.ErrInvalidArgument
-	}
-	return ret, nil
 }
 
 // StateErrorToString returns the gets state error description.
@@ -899,10 +863,10 @@ func standardExceptionServiceErrorToString(error enums.ExceptionServiceError) (s
 //
 //	State error enum value.
 func standardvalueofStateError(value string) (enums.ExceptionStateError, error) {
-	if "service-not-allowed" == value {
+	if value == "service-not-allowed" {
 		return enums.ExceptionStateErrorServiceNotAllowed, nil
 	}
-	if "service-unknown" == value {
+	if value == "service-unknown" {
 		return enums.ExceptionStateErrorServiceUnknown, nil
 	}
 	return 0, gxcommon.ErrInvalidArgument

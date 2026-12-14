@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// AccountStatus represents the account status.
 type AccountStatus int
 
 const (
@@ -90,8 +91,8 @@ func (g AccountStatus) String() string {
 // AllAccountStatus returns a slice containing all defined AccountStatus values.
 func AllAccountStatus() []AccountStatus {
 	return []AccountStatus{
-	AccountStatusNewInactiveAccount,
-	AccountStatusAccountActive,
-	AccountStatusAccountClosed,
+		AccountStatusNewInactiveAccount,
+		AccountStatusAccountActive,
+		AccountStatusAccountClosed,
 	}
 }

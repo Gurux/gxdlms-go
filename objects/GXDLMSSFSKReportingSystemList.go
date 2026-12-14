@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -20,11 +47,13 @@ func (g *GXDLMSSFSKReportingSystemList) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSSFSKReportingSystemList) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
 
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSSFSKReportingSystemList) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -36,16 +65,21 @@ func (g *GXDLMSSFSKReportingSystemList) GetAttributeIndexToRead(all bool) []int 
 	return a
 }
 
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSSFSKReportingSystemList) GetNames() []string {
-	return []string{"Logical Name", "ReportingSystemList"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyReportingSystemList")
 }
 
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSSFSKReportingSystemList) GetMethodNames() []string { return []string{} }
 
+// GetAttributeCount returns the number of attributes in class version zero.
 func (g *GXDLMSSFSKReportingSystemList) GetAttributeCount() int { return 2 }
 
+// GetMethodCount returns the number of actions in class version zero.
 func (g *GXDLMSSFSKReportingSystemList) GetMethodCount() int { return 0 }
 
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSSFSKReportingSystemList) GetDataType(index int) (enums.DataType, error) {
 	if index == 1 {
 		return enums.DataTypeOctetString, nil
@@ -56,7 +90,11 @@ func (g *GXDLMSSFSKReportingSystemList) GetDataType(index int) (enums.DataType, 
 	return 0, dlmserrors.ErrInvalidAttributeIndex
 }
 
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSSFSKReportingSystemList) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -76,28 +114,30 @@ func (g *GXDLMSSFSKReportingSystemList) GetValue(settings *settings.GXDLMSSettin
 	}
 }
 
-func (g *GXDLMSSFSKReportingSystemList) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSSFSKReportingSystemList) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	case 2:
+		rows, err := cosemArray(e.Value)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
 			return err
 		}
-		return g.SetLogicalName(ln)
-	case 2:
-		g.ReportingSystemList = g.ReportingSystemList[:0]
-		for _, tmp := range e.Value.(types.GXArray) {
-			if b, ok := tmp.([]byte); ok {
-				g.ReportingSystemList = append(g.ReportingSystemList, b)
+		next := make([][]byte, 0, len(rows))
+		for _, row := range rows {
+			v, err := cosemBytes(row)
+			if err != nil {
+				return err
 			}
+			next = append(next, v)
 		}
-	default:
-		e.Error = enums.ErrorCodeReadWriteDenied
+		g.ReportingSystemList = next
+		return nil
 	}
-	return nil
+	return dlmserrors.ErrInvalidAttributeIndex
 }
 
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSSFSKReportingSystemList) Load(reader *GXXmlReader) error {
 	g.ReportingSystemList = g.ReportingSystemList[:0]
 	ok, err := reader.IsStartElementNamed("ReportingSystems", true)
@@ -117,26 +157,39 @@ func (g *GXDLMSSFSKReportingSystemList) Load(reader *GXXmlReader) error {
 			if err != nil {
 				return err
 			}
-			g.ReportingSystemList = append(g.ReportingSystemList, types.HexToBytes(v))
+			decoded, err := plcHex(v)
+			if err != nil {
+				return err
+			}
+			g.ReportingSystemList = append(g.ReportingSystemList, decoded)
 		}
-		_ = reader.ReadEndElement("ReportingSystems")
+		if err := reader.ReadEndElement("ReportingSystems"); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSSFSKReportingSystemList) Save(writer *GXXmlWriter) error {
-	writer.WriteStartElement("ReportingSystems")
+	if err := writer.WriteStartElement("ReportingSystems"); err != nil {
+		return err
+	}
 	for _, it := range g.ReportingSystemList {
 		if err := writer.WriteElementString("Item", types.ToHex(it, false)); err != nil {
 			return err
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSSFSKReportingSystemList) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSSFSKReportingSystemList) GetValues() []any {
 	return []any{g.LogicalName(), g.ReportingSystemList}
 }
@@ -156,3 +209,22 @@ func NewGXDLMSSFSKReportingSystemList(ln string, sn int16) (*GXDLMSSFSKReporting
 			ShortName:   sn},
 		ReportingSystemList: make([][]byte, 0)}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSSFSKReportingSystemList) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSSFSKReportingSystemList) GetMaxSupportedVersion() int { return 0 }

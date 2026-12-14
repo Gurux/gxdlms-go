@@ -1,35 +1,30 @@
 // --------------------------------------------------------------------------
+// Gurux Ltd
 //
-//	Gurux Ltd
+// Copyright (c) Gurux Ltd.
 //
-// Filename:        $HeadURL$
+// This file is part of Gurux Device Framework.
 //
-// Version:         $Revision$,
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-//	$Date$
-//	$Author$
+// This software is available under either of the following licenses:
 //
-// # Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-// ---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//	DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-// ---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -46,36 +41,54 @@ import (
 	"golang.org/x/text/language"
 )
 
+// GXXmlReader restores COSEM object XML using caller-owned input. It is not safe for concurrent use.
+//
+// Deprecated: Use [GXXMLReader].
 type GXXmlReader struct {
 	dec     *xml.Decoder
 	tok     xml.Token // current token
+	readErr error
 	Objects *GXDLMSObjectCollection
 }
 
+// NewGXXmlReaderFromStream creates a reader over the caller-owned stream. Closing the reader does not close that stream.
+//
+// Deprecated: Use [NewGXXMLReaderFromStream].
 func NewGXXmlReaderFromStream(stream *bufio.Reader) *GXXmlReader {
 	//var tok xml.Token
 	r := bufio.NewReader(stream)
 	dec := xml.NewDecoder(r)
-	tok, _ := dec.Token()
+	tok, err := dec.Token()
 	if _, ok := tok.(xml.ProcInst); ok {
-		tok, _ = dec.Token()
+		tok, err = dec.Token()
+	}
+	if err == io.EOF {
+		err = nil
 	}
 	return &GXXmlReader{
-		dec: dec, tok: tok}
+		dec: dec, tok: tok, readErr: err}
 }
 
+// Err returns the last XML token error; ordinary end of input is not an error.
+func (r *GXXmlReader) Err() error { return r.readErr }
+
+// Close completes use of the reader without closing its caller-owned stream.
 func (r *GXXmlReader) Close() error { return nil }
+
+// EOF reports whether the reader has no current XML token.
 func (r *GXXmlReader) EOF() bool {
 	return r.tok == nil || r.tok == io.EOF
 }
 
+// IsStartElement skips whitespace and reports whether the current token starts an element.
 func (r *GXXmlReader) IsStartElement() bool {
-	r.getNext()
+	_ = r.getNext()
 	r.nodeType()
 	_, ok := r.tok.(xml.StartElement)
 	return ok
 }
 
+// Name returns the current element name, or an empty string for other tokens.
 func (r *GXXmlReader) Name() string {
 	switch r.tok.(type) {
 	case xml.StartElement:
@@ -86,17 +99,39 @@ func (r *GXXmlReader) Name() string {
 	return ""
 }
 
+// Read advances by one XML token and returns malformed-XML errors. End of input clears the current token.
 func (r *GXXmlReader) Read() error {
+	if r.readErr != nil {
+		return r.readErr
+	}
 	v, err := r.dec.Token()
 	r.tok = v
 	if err == io.EOF {
 		r.tok = nil
 		err = nil
 	}
+	r.readErr = err
 	return err
 }
 
-func (r *GXXmlReader) GetAttribute(index int) string { return "" }
+// skipElement skips an unknown extension subtree and advances to the following
+// token. Every successful call consumes input, preventing a stalled load loop.
+func (r *GXXmlReader) skipElement() error {
+	if _, ok := r.tok.(xml.StartElement); ok {
+		if err := r.dec.Skip(); err != nil {
+			return err
+		}
+	}
+	return r.Read()
+}
+
+// GetAttribute returns the current element attribute at a zero-based index, or an empty string if absent.
+func (r *GXXmlReader) GetAttribute(index int) string {
+	if se, ok := r.tok.(xml.StartElement); ok && index >= 0 && index < len(se.Attr) {
+		return se.Attr[index].Value
+	}
+	return ""
+}
 
 func (x *GXXmlReader) nodeType() string {
 	switch x.tok.(type) {
@@ -119,6 +154,9 @@ func (x *GXXmlReader) nodeType() string {
 
 // getNext skips comments and whitespace-only character data.
 func (x *GXXmlReader) getNext() error {
+	if x.readErr != nil {
+		return x.readErr
+	}
 	for {
 		switch t := x.tok.(type) {
 		case xml.Comment:
@@ -148,7 +186,7 @@ func (x *GXXmlReader) isStartElementNamed(name string) bool {
 	return strings.EqualFold(se.Name.Local, name)
 }
 
-// ReadEndElement(name)
+// ReadEndElement consumes the matching end element when present.
 func (x *GXXmlReader) ReadEndElement(name string) error {
 	if err := x.getNext(); err != nil {
 		return err
@@ -162,6 +200,7 @@ func (x *GXXmlReader) ReadEndElement(name string) error {
 	return nil
 }
 
+// IsStartElementNamed checks an element name and optionally advances into its contents, skipping empty elements.
 func (x *GXXmlReader) IsStartElementNamed(name string, getNext bool) (bool, error) {
 	if err := x.getNext(); err != nil {
 		return false, err
@@ -211,6 +250,7 @@ func (x *GXXmlReader) isEndElementNamed(name string) bool {
 	return strings.EqualFold(ee.Name.Local, name)
 }
 
+// ReadElementContentAsString consumes the named element and returns its text, or def when absent.
 func (x *GXXmlReader) ReadElementContentAsString(name string, def string) (string, error) {
 	if err := x.getNext(); err != nil {
 		return def, err
@@ -225,33 +265,46 @@ func (x *GXXmlReader) ReadElementContentAsString(name string, def string) (strin
 	return s, nil
 }
 
+// ReadElementContentAsGXDateTime parses the named timestamp using the invariant XML locale. Invalid text returns an error.
 func (x *GXXmlReader) ReadElementContentAsGXDateTime(name string) (types.GXDateTime, error) {
 	ret, err := x.ReadElementContentAsString(name, "")
 	if err != nil || ret == "" {
 		return types.GXDateTime{}, err
 	}
 	ret2, err := types.NewGXDateTimeFromString(ret, &language.AmericanEnglish)
+	if err != nil {
+		return types.GXDateTime{}, err
+	}
 	return *ret2, err
 }
 
+// ReadElementContentAsGXDate parses the named date using the invariant XML locale. Invalid text returns an error.
 func (x *GXXmlReader) ReadElementContentAsGXDate(name string) (types.GXDate, error) {
 	ret, err := x.ReadElementContentAsString(name, "")
 	if err != nil || ret == "" {
 		return types.GXDate{}, err
 	}
 	sdt, err := types.NewGXDateFromString(ret, &language.AmericanEnglish)
+	if err != nil {
+		return types.GXDate{}, err
+	}
 	return *sdt, err
 }
 
+// ReadElementContentAsTime parses the named time using the invariant XML locale. Invalid text returns an error.
 func (x *GXXmlReader) ReadElementContentAsTime(name string) (types.GXTime, error) {
 	ret, err := x.ReadElementContentAsString(name, "")
 	if err != nil || ret == "" {
 		return types.GXTime{}, err
 	}
 	sdt, err := types.NewGXTimeFromString(ret, &language.AmericanEnglish)
+	if err != nil {
+		return types.GXTime{}, err
+	}
 	return *sdt, err
 }
 
+// ReadElementContentAsInt reads a decimal integer, returning def when absent and parsing errors for invalid values.
 func (x *GXXmlReader) ReadElementContentAsInt(name string, def int) (int, error) {
 	if err := x.getNext(); err != nil {
 		return def, err
@@ -270,62 +323,76 @@ func (x *GXXmlReader) ReadElementContentAsInt(name string, def int) (int, error)
 	return v, nil
 }
 
+// ReadElementContentAsBool reads a boolean, preserving def when the element is absent.
 func (x *GXXmlReader) ReadElementContentAsBool(name string, def bool) (bool, error) {
-	ret, err := x.ReadElementContentAsString(name, "")
+	ret, err := x.ReadElementContentAsString(name, strconv.FormatBool(def))
 	if err != nil {
 		return false, err
 	}
 	return strconv.ParseBool(ret)
 }
 
+// ReadElementContentAsInt32 reads a decimal value within its declared width, returning def when absent and an error for overflow or invalid text.
 func (x *GXXmlReader) ReadElementContentAsInt32(name string, def int32) (int32, error) {
-	ret, err := x.ReadElementContentAsInt(name, int(def))
+	text, err := x.ReadElementContentAsString(name, strconv.FormatInt(int64(def), 10))
 	if err != nil {
 		return 0, err
 	}
-	return int32(ret), nil
+	v, err := strconv.ParseInt(strings.TrimSpace(text), 10, 32)
+	return int32(v), err
 }
 
+// ReadElementContentAsInt8 reads a decimal value within its declared width, returning def when absent and an error for overflow or invalid text.
 func (x *GXXmlReader) ReadElementContentAsInt8(name string, def int) (int8, error) {
-	ret, err := x.ReadElementContentAsInt(name, def)
+	text, err := x.ReadElementContentAsString(name, strconv.FormatInt(int64(def), 10))
 	if err != nil {
 		return 0, err
 	}
-	return int8(ret), nil
+	v, err := strconv.ParseInt(strings.TrimSpace(text), 10, 8)
+	return int8(v), err
 }
 
+// ReadElementContentAsInt16 reads a decimal value within its declared width, returning def when absent and an error for overflow or invalid text.
 func (x *GXXmlReader) ReadElementContentAsInt16(name string, def int) (int16, error) {
-	ret, err := x.ReadElementContentAsInt(name, def)
+	text, err := x.ReadElementContentAsString(name, strconv.FormatInt(int64(def), 10))
 	if err != nil {
 		return 0, err
 	}
-	return int16(ret), nil
+	v, err := strconv.ParseInt(strings.TrimSpace(text), 10, 16)
+	return int16(v), err
 }
 
+// ReadElementContentAsUInt8 reads a decimal value within its declared width, returning def when absent and an error for overflow or invalid text.
 func (x *GXXmlReader) ReadElementContentAsUInt8(name string, def int) (uint8, error) {
-	ret, err := x.ReadElementContentAsInt(name, def)
+	text, err := x.ReadElementContentAsString(name, strconv.FormatInt(int64(def), 10))
 	if err != nil {
 		return 0, err
 	}
-	return uint8(ret), nil
+	v, err := strconv.ParseUint(strings.TrimSpace(text), 10, 8)
+	return uint8(v), err
 }
 
+// ReadElementContentAsUInt16 reads a decimal value within its declared width, returning def when absent and an error for overflow or invalid text.
 func (x *GXXmlReader) ReadElementContentAsUInt16(name string, def int) (uint16, error) {
-	ret, err := x.ReadElementContentAsInt(name, def)
+	text, err := x.ReadElementContentAsString(name, strconv.FormatInt(int64(def), 10))
 	if err != nil {
 		return 0, err
 	}
-	return uint16(ret), nil
+	v, err := strconv.ParseUint(strings.TrimSpace(text), 10, 16)
+	return uint16(v), err
 }
 
+// ReadElementContentAsUInt32 reads a decimal value within its declared width, returning def when absent and an error for overflow or invalid text.
 func (x *GXXmlReader) ReadElementContentAsUInt32(name string, def int) (uint32, error) {
-	ret, err := x.ReadElementContentAsInt(name, def)
+	text, err := x.ReadElementContentAsString(name, strconv.FormatInt(int64(def), 10))
 	if err != nil {
 		return 0, err
 	}
-	return uint32(ret), nil
+	v, err := strconv.ParseUint(strings.TrimSpace(text), 10, 32)
+	return uint32(v), err
 }
 
+// ReadElementContentAsLong reads a signed 64-bit decimal integer, or def when absent.
 func (x *GXXmlReader) ReadElementContentAsLong(name string, def int64) (int64, error) {
 	if err := x.getNext(); err != nil {
 		return def, err
@@ -344,6 +411,7 @@ func (x *GXXmlReader) ReadElementContentAsLong(name string, def int64) (int64, e
 	return v, nil
 }
 
+// ReadElementContentAsULong reads an unsigned 64-bit decimal integer, or def when absent.
 func (x *GXXmlReader) ReadElementContentAsULong(name string, def uint64) (uint64, error) {
 	if err := x.getNext(); err != nil {
 		return def, err
@@ -362,6 +430,7 @@ func (x *GXXmlReader) ReadElementContentAsULong(name string, def uint64) (uint64
 	return v, nil
 }
 
+// ReadElementContentAsDouble reads a floating-point value, or def when absent.
 func (x *GXXmlReader) ReadElementContentAsDouble(name string, def float64) (float64, error) {
 	if err := x.getNext(); err != nil {
 		return def, err
@@ -380,6 +449,7 @@ func (x *GXXmlReader) ReadElementContentAsDouble(name string, def float64) (floa
 	return v, nil
 }
 
+// ReadElementContentAsDateTime restores a timestamp with invariant formatting and propagates parse errors.
 func (x *GXXmlReader) ReadElementContentAsDateTime(name string, def *types.GXDateTime) (types.GXDateTime, error) {
 	ret, err := x.ReadElementContentAsString(name, "")
 	if err != nil {
@@ -396,7 +466,11 @@ func (x *GXXmlReader) ReadElementContentAsDateTime(name string, def *types.GXDat
 	return *ret2, err
 }
 
+// ReadElementContentAsObject restores typed scalar, array or structure XML. Type supplies protocol metadata and UIType controls scalar interpretation; absent elements return def.
 func (x *GXXmlReader) ReadElementContentAsObject(name string, def any, obj IGXDLMSBase, index int) (any, error) {
+	if err := x.getNext(); err != nil {
+		return def, err
+	}
 	if !strings.EqualFold(x.Name(), name) {
 		return def, nil
 	}
@@ -415,7 +489,18 @@ func (x *GXXmlReader) ReadElementContentAsObject(name string, def any, obj IGXDL
 		return nil, nil
 	}
 
-	dtStr := se.Attr[0].Value
+	var dtStr, uiStr string
+	for _, a := range se.Attr {
+		switch a.Name.Local {
+		case "Type":
+			dtStr = a.Value
+		case "UIType":
+			uiStr = a.Value
+		}
+	}
+	if dtStr == "" {
+		return def, fmt.Errorf("missing XML Type attribute: %s", name)
+	}
 	v, err := strconv.Atoi(strings.TrimSpace(dtStr))
 	if err != nil {
 		return nil, err
@@ -426,19 +511,19 @@ func (x *GXXmlReader) ReadElementContentAsObject(name string, def any, obj IGXDL
 	}
 
 	uiType := dt
-	if attrCount > 1 {
-		if t, err := enums.DataTypeParse(se.Attr[1].Value); err == nil {
+	if uiStr != "" {
+		if n, err := strconv.Atoi(uiStr); err == nil {
+			uiType = enums.DataType(n)
+		} else if t, err := enums.DataTypeParse(uiStr); err == nil {
 			uiType = t
+		} else {
+			return def, err
 		}
 	}
 	if obj != nil && obj.GetUIDataType(index) == enums.DataTypeNone {
 		obj.Base().SetUIDataType(index, uiType)
 	}
 
-	ret, err := x.readElementText(name)
-	if err != nil {
-		return def, err
-	}
 	if dt == enums.DataTypeArray || dt == enums.DataTypeStructure {
 		// Move inside element and read items.
 		if err := x.Read(); err != nil {
@@ -454,10 +539,40 @@ func (x *GXXmlReader) ReadElementContentAsObject(name string, def any, obj IGXDL
 		if err := x.ReadEndElement(name); err != nil {
 			return def, err
 		}
-		return arr, nil
+		if dt == enums.DataTypeStructure {
+			return types.GXStructure(arr), nil
+		}
+		return types.GXArray(arr), nil
+	}
+	ret, err := x.readElementText(name)
+	if err != nil {
+		return def, err
+	}
+	if dt == enums.DataTypeNone {
+		return nil, nil
+	}
+	switch uiType {
+	case enums.DataTypeDateTime:
+		v, err := types.NewGXDateTimeFromString(ret, &language.AmericanEnglish)
+		if err != nil {
+			return nil, err
+		}
+		return *v, nil
+	case enums.DataTypeDate:
+		v, err := types.NewGXDateFromString(ret, &language.AmericanEnglish)
+		if err != nil {
+			return nil, err
+		}
+		return *v, nil
+	case enums.DataTypeTime:
+		v, err := types.NewGXTimeFromString(ret, &language.AmericanEnglish)
+		if err != nil {
+			return nil, err
+		}
+		return *v, nil
 	}
 	if dt != enums.DataTypeNone {
-		return internal.Convert(ret, dt)
+		return internal.Convert(ret, uiType)
 	}
 	return ret, err
 }
@@ -510,13 +625,16 @@ func (x *GXXmlReader) readElementText(name string) (string, error) {
 				if err != nil {
 					return "", err
 				}
-				x.getNext()
+				if err := x.getNext(); err != nil {
+					return "", err
+				}
 				return b.String(), nil
 			}
 		}
 	}
 }
 
+// String describes the current XML token and element name for diagnostics.
 func (x *GXXmlReader) String() string {
 	if x.dec != nil {
 		return fmt.Sprintf("%s, Name=%q", x.nodeType(), x.Name())

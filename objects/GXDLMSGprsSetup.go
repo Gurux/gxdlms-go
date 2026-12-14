@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -43,16 +36,19 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSGprsSetup
+// GXDLMSGprsSetup represents the corresponding COSEM communication interface.
 type GXDLMSGprsSetup struct {
 	GXDLMSObject
+	// APN stores the APN protocol attribute.
 	APN string
 
+	// PINCode stores the PINCode protocol attribute.
 	PINCode uint16
 
+	// DefaultQualityOfService stores the DefaultQualityOfService protocol attribute.
 	DefaultQualityOfService GXDLMSQosElement
 
+	// RequestedQualityOfService stores the RequestedQualityOfService protocol attribute.
 	RequestedQualityOfService GXDLMSQosElement
 }
 
@@ -78,15 +74,15 @@ func (g *GXDLMSGprsSetup) GetAttributeIndexToRead(all bool) []int {
 		attributes = append(attributes, 1)
 	}
 	// APN
-	if all || !g.CanRead(2) {
+	if all || !g.IsRead(2) {
 		attributes = append(attributes, 2)
 	}
 	// PINCode
-	if all || !g.CanRead(3) {
+	if all || !g.IsRead(3) {
 		attributes = append(attributes, 3)
 	}
 	// DefaultQualityOfService + RequestedQualityOfService
-	if all || !g.CanRead(4) {
+	if all || !g.IsRead(4) {
 		attributes = append(attributes, 4)
 	}
 	return attributes
@@ -94,12 +90,12 @@ func (g *GXDLMSGprsSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSGprsSetup) GetNames() []string {
-	return []string{"Logical Name", "APN", "PIN Code", "Default Quality Of Service and Requested Quality Of Service"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemAPN", "CosemPINCode", "CosemDefaultQualityOfServiceandRequestedQualityOfService")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSGprsSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -130,15 +126,16 @@ func (g *GXDLMSGprsSetup) GetMethodCount() int {
 func (g *GXDLMSGprsSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	var ret any
 	var err error
-	if e.Index == 1 {
+	switch e.Index {
+	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
-	} else if e.Index == 2 {
+	case 2:
 		if g.APN != "" {
 			ret = []byte(g.APN)
 		}
-	} else if e.Index == 3 {
+	case 3:
 		ret = g.PINCode
-	} else if e.Index == 4 {
+	case 4:
 		data := types.NewGXByteBuffer()
 		err = data.SetUint8(uint8(enums.DataTypeStructure))
 		if err != nil {
@@ -205,7 +202,7 @@ func (g *GXDLMSGprsSetup) GetValue(settings *settings.GXDLMSSettings, e *interna
 			return nil, err
 		}
 		ret = data.Array()
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return ret, err
@@ -323,7 +320,9 @@ func (g *GXDLMSGprsSetup) Load(reader *GXXmlReader) error {
 			return err
 		}
 		g.DefaultQualityOfService.MeanThroughput = uint8(ret)
-		reader.ReadEndElement("DefaultQualityOfService")
+		if err := reader.ReadEndElement("DefaultQualityOfService"); err != nil {
+			return err
+		}
 	}
 	if ret, err := reader.IsStartElementNamed("RequestedQualityOfService", true); ret && err == nil {
 		g.RequestedQualityOfService.Precedence, err = reader.ReadElementContentAsUInt8("Precedence", 0)
@@ -346,7 +345,9 @@ func (g *GXDLMSGprsSetup) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		reader.ReadEndElement("RequestedQualityOfService")
+		if err := reader.ReadEndElement("RequestedQualityOfService"); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -365,7 +366,9 @@ func (g *GXDLMSGprsSetup) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("DefaultQualityOfService")
+	if err := writer.WriteStartElement("DefaultQualityOfService"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("Precedence", g.DefaultQualityOfService.Precedence)
 	if err != nil {
 		return err
@@ -386,8 +389,12 @@ func (g *GXDLMSGprsSetup) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
-	writer.WriteStartElement("RequestedQualityOfService")
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteStartElement("RequestedQualityOfService"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("Precedence", g.RequestedQualityOfService.Precedence)
 	if err != nil {
 		return err
@@ -408,7 +415,9 @@ func (g *GXDLMSGprsSetup) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return err
 }
 
@@ -470,7 +479,7 @@ func (g *GXDLMSGprsSetup) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSGprsSetup creates a new GPRS setup object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSGprsSetup(ln string, sn int16) (*GXDLMSGprsSetup, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -484,3 +493,6 @@ func NewGXDLMSGprsSetup(ln string, sn int16) (*GXDLMSGprsSetup, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSGprsSetup) GetMaxSupportedVersion() int { return 0 }

@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -27,6 +54,7 @@ func (g *GXDLMSG3PlcMacLayerCounters) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the supported COSEM action and reports invalid access through the event.
 func (g *GXDLMSG3PlcMacLayerCounters) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	if e.Index == 1 {
 		g.TxDataPacketCount = 0
@@ -44,6 +72,7 @@ func (g *GXDLMSG3PlcMacLayerCounters) Invoke(settings *settings.GXDLMSSettings, 
 	return nil, nil
 }
 
+// GetAttributeIndexToRead selects the readable attributes for the current version.
 func (g *GXDLMSG3PlcMacLayerCounters) GetAttributeIndexToRead(all bool) []int {
 	var attributes []int
 	if all || g.LogicalName() == "" {
@@ -57,26 +86,28 @@ func (g *GXDLMSG3PlcMacLayerCounters) GetAttributeIndexToRead(all bool) []int {
 	return attributes
 }
 
+// GetNames returns the localized attribute labels.
 func (g *GXDLMSG3PlcMacLayerCounters) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"TxDataPacketCount",
-		"RxDataPacketCount",
-		"TxCmdPacketCount",
-		"RxCmdPacketCount",
-		"CSMAFailCount",
-		"CSMANoAckCount",
-		"BadCrcCount",
-		"TxDataBroadcastCount",
-		"RxDataBroadcastCount",
-	}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemG3TxDataPacketCount", "CosemG3RxDataPacketCount", "CosemG3TxCmdPacketCount", "CosemG3RxCmdPacketCount", "CosemG3CSMAFailCount", "CosemG3CSMANoAckCount", "CosemG3BadCrcCount", "CosemG3TxDataBroadcastCount", "CosemG3RxDataBroadcastCount")
 }
 
-func (g *GXDLMSG3PlcMacLayerCounters) GetMethodNames() []string { return []string{"Reset"} }
-func (g *GXDLMSG3PlcMacLayerCounters) GetAttributeCount() int   { return 10 }
-func (g *GXDLMSG3PlcMacLayerCounters) GetMethodCount() int      { return 1 }
+// GetMethodNames returns labels for the actions supported by the selected version.
+func (g *GXDLMSG3PlcMacLayerCounters) GetMethodNames() []string {
+	return cosemNames(&g.GXDLMSObject, "CosemG3Reset")
+}
 
+// GetAttributeCount returns the number of attributes supported by the selected version.
+func (g *GXDLMSG3PlcMacLayerCounters) GetAttributeCount() int { return 10 }
+
+// GetMethodCount returns the number of actions supported by the selected version.
+func (g *GXDLMSG3PlcMacLayerCounters) GetMethodCount() int { return 1 }
+
+// GetDataType returns the A-XDR type or ErrInvalidAttributeIndex.
 func (g *GXDLMSG3PlcMacLayerCounters) GetDataType(index int) (enums.DataType, error) {
+	if index < 1 || index > g.GetAttributeCount() {
+		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
+	}
+
 	if index == 1 {
 		return enums.DataTypeOctetString, nil
 	}
@@ -86,7 +117,13 @@ func (g *GXDLMSG3PlcMacLayerCounters) GetDataType(index int) (enums.DataType, er
 	return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
 }
 
+// GetValue reads a typed attribute or an encoded composite value.
 func (g *GXDLMSG3PlcMacLayerCounters) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, dlmserrors.ErrInvalidAttributeIndex
+	}
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -114,7 +151,7 @@ func (g *GXDLMSG3PlcMacLayerCounters) GetValue(settings *settings.GXDLMSSettings
 	}
 }
 
-func (g *GXDLMSG3PlcMacLayerCounters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSG3PlcMacLayerCounters) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
@@ -124,55 +161,55 @@ func (g *GXDLMSG3PlcMacLayerCounters) SetValue(settings *settings.GXDLMSSettings
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.TxDataPacketCount = v
 	case 3:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.RxDataPacketCount = v
 	case 4:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.TxCmdPacketCount = v
 	case 5:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.RxCmdPacketCount = v
 	case 6:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.CSMAFailCount = v
 	case 7:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.CSMANoAckCount = v
 	case 8:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.BadCrcCount = v
 	case 9:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.TxDataBroadcastCount = v
 	case 10:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
@@ -183,6 +220,7 @@ func (g *GXDLMSG3PlcMacLayerCounters) SetValue(settings *settings.GXDLMSSettings
 	return nil
 }
 
+// Load loads the reference XML representation and propagates parse errors.
 func (g *GXDLMSG3PlcMacLayerCounters) Load(reader *GXXmlReader) error {
 	var err error
 	g.TxDataPacketCount, err = reader.ReadElementContentAsUInt32("TxDataPacketCount", 0)
@@ -221,6 +259,7 @@ func (g *GXDLMSG3PlcMacLayerCounters) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// Save writes the reference XML representation and propagates writer errors.
 func (g *GXDLMSG3PlcMacLayerCounters) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("TxDataPacketCount", g.TxDataPacketCount); err != nil {
 		return err
@@ -249,8 +288,10 @@ func (g *GXDLMSG3PlcMacLayerCounters) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("RxDataBroadcastCount", g.RxDataBroadcastCount)
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSG3PlcMacLayerCounters) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the typed attribute values for the selected version.
 func (g *GXDLMSG3PlcMacLayerCounters) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -285,3 +326,22 @@ func NewGXDLMSG3PlcMacLayerCounters(ln string, sn int16) (*GXDLMSG3PlcMacLayerCo
 		},
 	}, nil
 }
+
+// SetValue validates the complete decoded value and commits it atomically.
+// Invalid indexes return ErrInvalidAttributeIndex and malformed values set UnmatchedType.
+func (g *GXDLMSG3PlcMacLayerCounters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the highest G3 PLC class version implemented.
+func (g *GXDLMSG3PlcMacLayerCounters) GetMaxSupportedVersion() int { return 1 }

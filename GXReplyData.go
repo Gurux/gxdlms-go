@@ -151,20 +151,6 @@ func NewGXReplyData() *GXReplyData {
 	return r
 }
 
-// newGXReplyDataFull creates a new GXReplyData with specified values.
-func newGXReplyDataFull(more enums.RequestTypes, cmd enums.Command, buff *types.GXByteBuffer, complete bool, errorCode byte) *GXReplyData {
-	r := &GXReplyData{
-		Data: types.NewGXByteBuffer(),
-	}
-	r.Clear()
-	r.moreData = more
-	r.command = cmd
-	r.Data = buff
-	r.isComplete = complete
-	r.Error = int(errorCode)
-	return r
-}
-
 // Xml returns the XML settings. This is used only on xml parser.
 func (r *GXReplyData) Xml() *settings.GXDLMSTranslatorStructure {
 	return r.xml
@@ -225,7 +211,7 @@ func (r *GXReplyData) SetFrameId(value byte) {
 	r.frameId = value
 }
 
-// GetInvokeId returns the received invoke ID.
+// InvokeId returns the received invoke ID.
 func (r *GXReplyData) InvokeId() uint32 {
 	return r.invokeId
 }
@@ -288,7 +274,7 @@ func (r *GXReplyData) Clear() {
 	r.cipheredCommand = enums.CommandNone
 	r.command = enums.CommandNone
 	r.commandType = 0
-	r.Data.SetCapacity(0)
+	_ = r.Data.SetCapacity(0)
 	r.isComplete = false
 	r.Error = 0
 	r.TotalCount = 0

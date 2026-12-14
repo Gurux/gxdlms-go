@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -40,6 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSEmergencyProfile represents the emergency profile.
 type GXDLMSEmergencyProfile struct {
 	ID uint16
 
@@ -51,10 +52,10 @@ type GXDLMSEmergencyProfile struct {
 func (g *GXDLMSEmergencyProfile) String() string {
 	ret := g.ActivationTime.ToFormatString(nil, true)
 	sb := strings.Builder{}
-	sb.WriteString(fmt.Sprintf("%d", g.ID))
+	fmt.Fprintf(&sb, "%d", g.ID)
 	sb.WriteString(" ")
 	sb.WriteString(ret)
 	sb.WriteString(" ")
-	sb.WriteString(fmt.Sprintf("%d", g.Duration))
+	fmt.Fprintf(&sb, "%d", g.Duration)
 	return sb.String()
 }

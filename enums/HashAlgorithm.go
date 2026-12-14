@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -44,6 +44,7 @@ import (
 // HashAlgorithm enumerates hash algorithm.
 type HashAlgorithm int
 
+// Values for HashAlgorithm.
 const (
 	HashAlgorithmNone HashAlgorithm = iota
 	HashAlgorithmSha1Rsa

@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// ClockBase represents the clock base.
 type ClockBase int
 
 const (
@@ -108,11 +109,11 @@ func (g ClockBase) String() string {
 // AllClockBase returns a slice containing all defined ClockBase values.
 func AllClockBase() []ClockBase {
 	return []ClockBase{
-	ClockBaseNone,
-	ClockBaseCrystal,
-	ClockBaseFrequency50,
-	ClockBaseFrequency60,
-	ClockBaseGPS,
-	ClockBaseRadio,
+		ClockBaseNone,
+		ClockBaseCrystal,
+		ClockBaseFrequency50,
+		ClockBaseFrequency60,
+		ClockBaseGPS,
+		ClockBaseRadio,
 	}
 }

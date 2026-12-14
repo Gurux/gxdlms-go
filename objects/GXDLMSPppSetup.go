@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"reflect"
@@ -46,23 +39,25 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSPppSetup
+// GXDLMSPppSetup represents the corresponding COSEM communication interface.
 type GXDLMSPppSetup struct {
 	GXDLMSObject
+	// PHYReference stores the PHYReference protocol attribute.
 	PHYReference string
 
+	// LCPOptions stores the LCPOptions protocol attribute.
 	LCPOptions []GXDLMSPppSetupLcpOption
 
+	// IPCPOptions stores the IPCPOptions protocol attribute.
 	IPCPOptions []GXDLMSPppSetupIPCPOption
 
-	// PPP authentication procedure type.
+	// Authentication pPP authentication procedure type.
 	Authentication enums.PppAuthenticationType
 
-	// PPP authentication procedure user name.
+	// UserName pPP authentication procedure user name.
 	UserName []byte
 
-	// PPP authentication procedure password.
+	// Password pPP authentication procedure password.
 	Password []byte
 }
 
@@ -119,12 +114,12 @@ func (g *GXDLMSPppSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSPppSetup) GetNames() []string {
-	return []string{"Logical Name", "PHY Reference", "LCP Options", "IPCP Options", "PPP Authentication"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPHYReference", "CosemLCPOptions", "CosemIPCPOptions", "CosemPPPAuthentication")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSPppSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -209,7 +204,8 @@ func (g *GXDLMSPppSetup) GetValue(settings *settings.GXDLMSSettings, e *internal
 		}
 		return data.Array(), nil
 	}
-	if e.Index == 4 {
+	switch e.Index {
+	case 4:
 		data := types.NewGXByteBuffer()
 		err = data.SetUint8(uint8(enums.DataTypeArray))
 		if err != nil {
@@ -253,7 +249,7 @@ func (g *GXDLMSPppSetup) GetValue(settings *settings.GXDLMSSettings, e *internal
 			}
 		}
 		return data.Array(), nil
-	} else if e.Index == 5 {
+	case 5:
 		if len(g.UserName) == 0 {
 			return nil, nil
 		}
@@ -289,7 +285,8 @@ func (g *GXDLMSPppSetup) GetValue(settings *settings.GXDLMSSettings, e *internal
 //	e: Set parameters.
 func (g *GXDLMSPppSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
-	if e.Index == 1 {
+	switch e.Index {
+	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
 		if err != nil {
 			e.Error = enums.ErrorCodeReadWriteDenied
@@ -298,12 +295,12 @@ func (g *GXDLMSPppSetup) SetValue(settings *settings.GXDLMSSettings, e *internal
 		if err != nil {
 			return err
 		}
-	} else if e.Index == 2 {
+	case 2:
 		g.PHYReference, err = helpers.ToLogicalName(e.Value)
 		if err != nil {
 			e.Error = enums.ErrorCodeReadWriteDenied
 		}
-	} else if e.Index == 3 {
+	case 3:
 		items := []GXDLMSPppSetupLcpOption{}
 		for _, it := range e.Value.(types.GXArray) {
 			item := it.(types.GXStructure)
@@ -314,7 +311,7 @@ func (g *GXDLMSPppSetup) SetValue(settings *settings.GXDLMSSettings, e *internal
 			items = append(items, it)
 		}
 		g.LCPOptions = items
-	} else if e.Index == 4 {
+	case 4:
 		items := []GXDLMSPppSetupIPCPOption{}
 		for _, it := range e.Value.(types.GXArray) {
 			item := it.(types.GXStructure)
@@ -325,7 +322,7 @@ func (g *GXDLMSPppSetup) SetValue(settings *settings.GXDLMSSettings, e *internal
 			items = append(items, it)
 		}
 		g.IPCPOptions = items
-	} else if e.Index == 5 {
+	case 5:
 		if e.Value != nil {
 			arr := e.Value.(types.GXStructure)
 			if len(arr) == 2 {
@@ -336,7 +333,7 @@ func (g *GXDLMSPppSetup) SetValue(settings *settings.GXDLMSSettings, e *internal
 				g.Password = nil
 			}
 		}
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
@@ -378,7 +375,9 @@ func (g *GXDLMSPppSetup) Load(reader *GXXmlReader) error {
 			}
 			it.Data = ret
 		}
-		reader.ReadEndElement("LCPOptions")
+		if err := reader.ReadEndElement("LCPOptions"); err != nil {
+			return err
+		}
 	}
 	g.LCPOptions = options
 	list := []GXDLMSPppSetupIPCPOption{}
@@ -405,12 +404,14 @@ func (g *GXDLMSPppSetup) Load(reader *GXXmlReader) error {
 			}
 			it.Data = ret
 		}
-		reader.ReadEndElement("IPCPOptions")
+		if err := reader.ReadEndElement("IPCPOptions"); err != nil {
+			return err
+		}
 	}
 	g.IPCPOptions = list
 	ret2, err := reader.ReadElementContentAsString("UserName", "")
 	if err != nil {
-
+		return err
 	}
 	g.UserName = types.HexToBytes(ret2)
 	if err != nil {
@@ -437,10 +438,14 @@ func (g *GXDLMSPppSetup) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("LCPOptions")
+	if err := writer.WriteStartElement("LCPOptions"); err != nil {
+		return err
+	}
 	if g.LCPOptions != nil {
 		for _, it := range g.LCPOptions {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Type", int(it.Type))
 			if err != nil {
 				return err
@@ -457,14 +462,22 @@ func (g *GXDLMSPppSetup) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
-	writer.WriteStartElement("IPCPOptions")
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteStartElement("IPCPOptions"); err != nil {
+		return err
+	}
 	if g.IPCPOptions != nil {
 		for _, it := range g.IPCPOptions {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Type", int(it.Type))
 			if err != nil {
 				return err
@@ -481,10 +494,14 @@ func (g *GXDLMSPppSetup) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("UserName", types.ToHex(g.UserName, false))
 	if err != nil {
 		return err
@@ -543,7 +560,7 @@ func (g *GXDLMSPppSetup) GetDataType(index int) (enums.DataType, error) {
 		return enums.DataTypeArray, nil
 	}
 	if index == 5 {
-		if g.UserName == nil || len(g.UserName) == 0 {
+		if len(g.UserName) == 0 {
 			return enums.DataTypeNone, nil
 		}
 		return enums.DataTypeStructure, nil
@@ -554,7 +571,7 @@ func (g *GXDLMSPppSetup) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSPppSetup creates a new PPP setup object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSPppSetup(ln string, sn int16) (*GXDLMSPppSetup, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -566,5 +583,9 @@ func NewGXDLMSPppSetup(ln string, sn int16) (*GXDLMSPppSetup, error) {
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		LCPOptions: []GXDLMSPppSetupLcpOption{}, IPCPOptions: []GXDLMSPppSetupIPCPOption{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSPppSetup) GetMaxSupportedVersion() int { return 0 }

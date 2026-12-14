@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 import (
 	"fmt"
@@ -39,7 +39,7 @@ import (
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// Activity Calendar's Day profile is defined on the standard.
+// GXDLMSDayProfile groups scheduled actions for one day.
 type GXDLMSDayProfile struct {
 	// User defined identifier, identifying the currentday_profile.
 	DayID uint8
@@ -49,7 +49,7 @@ type GXDLMSDayProfile struct {
 
 func (g *GXDLMSDayProfile) String() string {
 	str := strings.Builder{}
-	str.WriteString(fmt.Sprintf("%d", g.DayID))
+	fmt.Fprintf(&str, "%d", g.DayID)
 	for _, it := range g.DaySchedules {
 		str.WriteString(" ")
 		str.WriteString(it.String())

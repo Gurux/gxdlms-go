@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -13,15 +40,19 @@ import (
 
 // GXDLMSFunctionSpec maps a function name to a set of related COSEM objects.
 type GXDLMSFunctionSpec struct {
-	Name    string
+	// Name stores the name protocol value.
+	Name string
+	// Objects stores the objects protocol value.
 	Objects []IGXDLMSBase
 }
 
 // GXDLMSFunctionControl models Function control object.
 type GXDLMSFunctionControl struct {
 	GXDLMSObject
+	// ActivationStatus stores the activation status protocol value.
 	ActivationStatus []types.GXKeyValuePair[string, bool]
-	FunctionList     []GXDLMSFunctionSpec
+	// FunctionList stores the function list protocol value.
+	FunctionList []GXDLMSFunctionSpec
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -29,6 +60,7 @@ func (g *GXDLMSFunctionControl) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes supported server actions.
 func (g *GXDLMSFunctionControl) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	switch e.Index {
 	case 1:
@@ -84,6 +116,7 @@ func (g *GXDLMSFunctionControl) removeFunction(name string) {
 	g.ActivationStatus = filteredA
 }
 
+// GetAttributeIndexToRead returns readable attributes needing refresh.
 func (g *GXDLMSFunctionControl) GetAttributeIndexToRead(all bool) []int {
 	var attributes []int
 	if all || g.LogicalName() == "" {
@@ -98,17 +131,23 @@ func (g *GXDLMSFunctionControl) GetAttributeIndexToRead(all bool) []int {
 	return attributes
 }
 
+// GetNames returns localized attribute names.
 func (g *GXDLMSFunctionControl) GetNames() []string {
-	return []string{"Logical Name", "ActivationStatus", "FunctionList"}
+	return cosemNames(&g.GXDLMSObject, "AuditFunctionControlAttributeLogicalName", "AuditFunctionControlAttributeActivationStatus", "AuditFunctionControlAttributeFunctionList")
 }
 
+// GetMethodNames returns localized action names.
 func (g *GXDLMSFunctionControl) GetMethodNames() []string {
-	return []string{"SetFunctionStatus", "AddFunction", "RemoveFunction"}
+	return cosemNames(&g.GXDLMSObject, "AuditFunctionControlMethodSetFunctionStatus", "AuditFunctionControlMethodAddFunction", "AuditFunctionControlMethodRemoveFunction")
 }
 
+// GetAttributeCount returns the supported attribute count.
 func (g *GXDLMSFunctionControl) GetAttributeCount() int { return 3 }
-func (g *GXDLMSFunctionControl) GetMethodCount() int    { return 3 }
 
+// GetMethodCount returns the supported method count.
+func (g *GXDLMSFunctionControl) GetMethodCount() int { return 3 }
+
+// GetDataType returns the protocol attribute type.
 func (g *GXDLMSFunctionControl) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -120,6 +159,7 @@ func (g *GXDLMSFunctionControl) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
+// GetValue reads a protocol attribute.
 func (g *GXDLMSFunctionControl) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	switch e.Index {
 	case 1:
@@ -134,7 +174,13 @@ func (g *GXDLMSFunctionControl) GetValue(settings *settings.GXDLMSSettings, e *i
 	}
 }
 
-func (g *GXDLMSFunctionControl) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+// SetValue validates and assigns an attribute.
+func (g *GXDLMSFunctionControl) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
 	switch e.Index {
 	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
@@ -154,6 +200,15 @@ func (g *GXDLMSFunctionControl) SetValue(settings *settings.GXDLMSSettings, e *i
 		if err != nil {
 			return err
 		}
+		if settings != nil {
+			for i := range v {
+				for j, obj := range v[i].Objects {
+					if found := getObjectCollection(settings.Objects).FindByLN(obj.Base().ObjectType(), obj.Base().LogicalName()); found != nil {
+						v[i].Objects[j] = found
+					}
+				}
+			}
+		}
 		g.FunctionList = v
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
@@ -161,6 +216,7 @@ func (g *GXDLMSFunctionControl) SetValue(settings *settings.GXDLMSSettings, e *i
 	return nil
 }
 
+// Load restores the C# XML state.
 func (g *GXDLMSFunctionControl) Load(reader *GXXmlReader) error {
 	ok, err := reader.IsStartElementNamed("Activations", true)
 	if err != nil {
@@ -253,6 +309,7 @@ func (g *GXDLMSFunctionControl) Load(reader *GXXmlReader) error {
 	return nil
 }
 
+// Save persists the C# XML state.
 func (g *GXDLMSFunctionControl) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteStartElement("Activations"); err != nil {
 		return err
@@ -290,7 +347,7 @@ func (g *GXDLMSFunctionControl) Save(writer *GXXmlWriter) error {
 		}
 		for _, obj := range it.Objects {
 			if obj == nil {
-				continue
+				return errLPWANInvalidValue
 			}
 			if err := writer.WriteStartElement("Object"); err != nil {
 				return err
@@ -315,8 +372,10 @@ func (g *GXDLMSFunctionControl) Save(writer *GXXmlWriter) error {
 	return writer.WriteEndElement()
 }
 
+// PostLoad resolves loaded object references.
 func (g *GXDLMSFunctionControl) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns attributes in normative order.
 func (g *GXDLMSFunctionControl) GetValues() []any {
 	return []any{g.LogicalName(), g.ActivationStatus, g.FunctionList}
 }
@@ -345,10 +404,12 @@ func (g *GXDLMSFunctionControl) AddFunction(client IGXDLMSClient, name string, o
 	if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(objects), bb)
+	if err := types.SetObjectCount(len(objects), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range objects {
 		if it == nil {
-			continue
+			return nil, errLPWANInvalidValue
 		}
 		if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 			return nil, err
@@ -384,7 +445,9 @@ func encodeFunctionStatus(functions []types.GXKeyValuePair[string, bool]) ([]byt
 	if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(functions), bb)
+	if err := types.SetObjectCount(len(functions), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range functions {
 		if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 			return nil, err
@@ -407,7 +470,9 @@ func encodeFunctionList(settings *settings.GXDLMSSettings, functions []GXDLMSFun
 	if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(functions), bb)
+	if err := types.SetObjectCount(len(functions), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range functions {
 		if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 			return nil, err
@@ -421,10 +486,12 @@ func encodeFunctionList(settings *settings.GXDLMSSettings, functions []GXDLMSFun
 		if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(len(it.Objects), bb)
+		if err := types.SetObjectCount(len(it.Objects), bb); err != nil {
+			return nil, err
+		}
 		for _, obj := range it.Objects {
 			if obj == nil {
-				continue
+				return nil, errLPWANInvalidValue
 			}
 			if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 				return nil, err
@@ -455,8 +522,8 @@ func decodeFunctionStatus(value any) ([]types.GXKeyValuePair[string, bool], erro
 	ret := make([]types.GXKeyValuePair[string, bool], 0, len(rows))
 	for _, row := range rows {
 		it, ok := fcToAnySlice(row)
-		if !ok || len(it) < 2 {
-			continue
+		if !ok || len(it) != 2 {
+			return nil, errLPWANInvalidValue
 		}
 		name, err := decodeOctetStringName(it[0])
 		if err != nil {
@@ -508,21 +575,25 @@ func decodeFunctionObjects(value any) ([]IGXDLMSBase, error) {
 	ret := make([]IGXDLMSBase, 0, len(rows))
 	for _, row := range rows {
 		it, ok := fcToAnySlice(row)
-		if !ok || len(it) < 2 {
-			continue
+		if !ok || len(it) != 2 {
+			return nil, errLPWANInvalidValue
 		}
 		ot32, err := toUint16(it[0])
 		if err != nil {
 			return nil, err
 		}
-		ln, err := decodeOctetStringName(it[1])
+		ln, err := helpers.ToLogicalName(it[1])
 		if err != nil {
 			return nil, err
 		}
 		obj, err := CreateObject(enums.ObjectType(ot32), ln, 0)
-		if err == nil && obj != nil {
-			ret = append(ret, obj)
+		if err != nil {
+			return nil, err
 		}
+		if obj == nil {
+			return nil, errLPWANInvalidValue
+		}
+		ret = append(ret, obj)
 	}
 	return ret, nil
 }
@@ -568,3 +639,6 @@ func NewGXDLMSFunctionControl(ln string, sn int16) (*GXDLMSFunctionControl, erro
 		FunctionList:     make([]GXDLMSFunctionSpec, 0),
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSFunctionControl) GetMaxSupportedVersion() int { return 0 }

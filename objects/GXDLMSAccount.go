@@ -1,41 +1,33 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -46,101 +38,100 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
+// GXDLMSAccount represents the corresponding COSEM account or register interface.
 type GXDLMSAccount struct {
 	GXDLMSObject
-	// Payment mode.
+	// PaymentMode payment mode.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	PaymentMode enums.PaymentMode
 
-	// Account status.
+	// AccountStatus account status.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	AccountStatus enums.AccountStatus
 
-	// Index into the credit reference list indicating which Credit object is In use
+	// CurrentCreditInUse index into the credit reference list indicating which Credit object is In use
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	CurrentCreditInUse uint8
 
-	// Current credit status.
+	// CurrentCreditStatus current credit status.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	CurrentCreditStatus enums.AccountCreditStatus
 
-	// The available_credit attribute is the sum of the positive current credit amount values in the instances of the Credit class.
+	// AvailableCredit the available_credit attribute is the sum of the positive current credit amount values in the instances of the Credit class.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	AvailableCredit int32
 
-	// Amount to clear.
+	// AmountToClear amount to clear.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	AmountToClear int32
 
-	// Conjunction with the amount to clear, and is included in the description of that attribute.
+	// ClearanceThreshold conjunction with the amount to clear, and is included in the description of that attribute.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	ClearanceThreshold int32
 
-	// Simple sum of total_amount_remaining of all the Charge objects which are listed in the Account object.
+	// AggregatedDebt simple sum of total_amount_remaining of all the Charge objects which are listed in the Account object.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	AggregatedDebt int32
 
-	// Credit references.
+	// CreditReferences credit references.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	CreditReferences []string
 
-	// Charge references.
+	// ChargeReferences charge references.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	ChargeReferences []string
 
-	// Credit charge configurations
+	// CreditChargeConfigurations credit charge configurations
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	CreditChargeConfigurations []GXCreditChargeConfiguration
 
-	// Token gateway configurations.
+	// TokenGatewayConfigurations token gateway configurations.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	TokenGatewayConfigurations []GXTokenGatewayConfiguration
 
-	// Account activation time.
+	// AccountActivationTime account activation time.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	AccountActivationTime types.GXDateTime
 
-	// Account closure time.
+	// AccountClosureTime account closure time.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	AccountClosureTime types.GXDateTime
 
-	// Currency settings.
+	// Currency currency settings.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	Currency GXCurrency
 
-	// Low credit threshold.
+	// LowCreditThreshold low credit threshold.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	LowCreditThreshold int32
 
-	// Next credit available threshold.
+	// NextCreditAvailableThreshold next credit available threshold.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	NextCreditAvailableThreshold int32
 
-	// Max provision.
+	// MaxProvision max provision.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	MaxProvision uint16
 
-	// Online help:
+	// MaxProvisionPeriod online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAccount
 	MaxProvisionPeriod int32
 }
@@ -265,19 +256,12 @@ func (g *GXDLMSAccount) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSAccount) GetNames() []string {
-	return []string{"Logical Name", "Payment mode",
-		"Current credit in use", "Current credit status",
-		"Available credit", "Amount to clear", "Clearance threshold",
-		"Aggregated debt", "Credit references", "Charge references",
-		"Credit charge configurations", "Token gateway configurations",
-		"Account activation time", "Account closure time", "Currency",
-		"Low credit threshold", "Next credit available threshold",
-		"Max provision", "Max provision period"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterPaymentmode", "CosemAccountRegisterCurrentcreditinuse", "CosemAccountRegisterCurrentcreditstatus", "CosemAccountRegisterAvailablecredit", "CosemAccountRegisterAmounttoclear", "CosemAccountRegisterClearancethreshold", "CosemAccountRegisterAggregateddebt", "CosemAccountRegisterCreditreferences", "CosemAccountRegisterChargereferences", "CosemAccountRegisterCreditchargeconfigurations", "CosemAccountRegisterTokengatewayconfigurations", "CosemAccountRegisterAccountactivationtime", "CosemAccountRegisterAccountclosuretime", "CosemAccountRegisterCurrency", "CosemAccountRegisterLowcreditthreshold", "CosemAccountRegisterNextcreditavailablethreshold", "CosemAccountRegisterMaxprovision", "CosemAccountRegisterMaxprovisionperiod")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSAccount) GetMethodNames() []string {
-	return []string{"Activate account", "Close account", "Reset account"}
+	return cosemNames(g.Base(), "CosemAccountRegisterActivateaccount", "CosemAccountRegisterCloseaccount", "CosemAccountRegisterResetaccount")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -484,209 +468,210 @@ func (g *GXDLMSAccount) GetValue(settings *settings.GXDLMSSettings, e *internal.
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSAccount) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSAccount) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSAccount) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
+		return cosemSetLogicalName(g.Base(), e)
+	case 3:
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
 			return err
 		}
-		return g.SetLogicalName(ln)
+		g.CurrentCreditInUse = uint8(v)
+	case 5:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.AvailableCredit = int32(v)
+	case 6:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.AmountToClear = int32(v)
+	case 7:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.ClearanceThreshold = int32(v)
+	case 8:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.AggregatedDebt = int32(v)
+	case 16:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.LowCreditThreshold = int32(v)
+	case 17:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.NextCreditAvailableThreshold = int32(v)
+	case 19:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.MaxProvisionPeriod = int32(v)
+	case 18:
+		v, err := cosemUint(e.Value, 16)
+		if err != nil {
+			return err
+		}
+		g.MaxProvision = uint16(v)
 	case 2:
 		if e.Value == nil {
-			g.AccountStatus = enums.AccountStatusNewInactiveAccount
 			g.PaymentMode = enums.PaymentModeCredit
+			g.AccountStatus = enums.AccountStatusNewInactiveAccount
 			return nil
 		}
-		arr := e.Value.(types.GXStructure)
-		if len(arr) != 2 {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return fmt.Errorf("invalid payment mode structure: %T", e.Value)
+		f, err := cosemStructure(e.Value, 2)
+		if err != nil {
+			return err
 		}
-		g.PaymentMode = enums.PaymentMode(arr[0].(types.GXEnum).Value)
-		g.AccountStatus = enums.AccountStatus(arr[1].(types.GXEnum).Value)
-	case 3:
-		g.CurrentCreditInUse = e.Value.(uint8)
+		mode, err := cosemUint(f[0], 8)
+		if err != nil {
+			return err
+		}
+		status, err := cosemUint(f[1], 8)
+		if err != nil {
+			return err
+		}
+		g.PaymentMode = enums.PaymentMode(mode)
+		g.AccountStatus = enums.AccountStatus(status)
 	case 4:
-		bs := e.Value.(types.GXBitString)
-		g.CurrentCreditStatus = enums.AccountCreditStatus(bs.ToInteger())
-	case 5:
-		g.AvailableCredit = e.Value.(int32)
-	case 6:
-		g.AmountToClear = e.Value.(int32)
-	case 7:
-		g.ClearanceThreshold = e.Value.(int32)
-	case 8:
-		g.AggregatedDebt = e.Value.(int32)
-	case 9:
-		g.CreditReferences = make([]string, 0)
-		if e.Value != nil {
-			arr, ok := e.Value.(types.GXArray)
-			if !ok {
-				return fmt.Errorf("invalid credit references type: %T", e.Value)
-			}
-			for _, it := range arr {
-				ln, err := helpers.ToLogicalName(it)
-				if err != nil {
-					return err
-				}
-				g.CreditReferences = append(g.CreditReferences, ln)
-			}
+		v, err := registerAccountBits(e.Value)
+		if err != nil {
+			return err
 		}
-	case 10:
-		g.ChargeReferences = make([]string, 0)
-		if e.Value != nil {
-			arr, ok := e.Value.(types.GXArray)
-			if !ok {
-				return fmt.Errorf("invalid charge references type: %T", e.Value)
+		g.CurrentCreditStatus = enums.AccountCreditStatus(v.ToInteger())
+	case 9, 10:
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		refs := make([]string, 0, len(rows))
+		for _, row := range rows {
+			ln, err := helpers.ToLogicalName(row)
+			if err != nil {
+				return err
 			}
-			for _, it := range arr {
-				ln, err := helpers.ToLogicalName(it)
-				if err != nil {
-					return err
-				}
-				g.ChargeReferences = append(g.ChargeReferences, ln)
-			}
+			refs = append(refs, ln)
+		}
+		if e.Index == 9 {
+			g.CreditReferences = refs
+		} else {
+			g.ChargeReferences = refs
 		}
 	case 11:
-		g.CreditChargeConfigurations = make([]GXCreditChargeConfiguration, 0)
-		if e.Value != nil {
-			arr, ok := e.Value.(types.GXArray)
-			if !ok {
-				return fmt.Errorf("invalid credit-charge configuration type: %T", e.Value)
-			}
-			for _, tmp := range arr {
-				it, ok := tmp.(types.GXStructure)
-				if !ok || len(it) < 3 {
-					return fmt.Errorf("invalid credit-charge item type: %T", tmp)
-				}
-				creditLN, err := helpers.ToLogicalName(it[0])
-				if err != nil {
-					return err
-				}
-				chargeLN, err := helpers.ToLogicalName(it[1])
-				if err != nil {
-					return err
-				}
-				configuration := it[2].(types.GXBitString)
-				g.CreditChargeConfigurations = append(g.CreditChargeConfigurations, GXCreditChargeConfiguration{
-					CreditReference:         creditLN,
-					ChargeReference:         chargeLN,
-					CollectionConfiguration: enums.CreditCollectionConfiguration(configuration.ToInteger()),
-				})
-			}
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
 		}
+		items := make([]GXCreditChargeConfiguration, 0, len(rows))
+		for _, row := range rows {
+			f, err := cosemStructure(row, 3)
+			if err != nil {
+				return err
+			}
+			credit, err := helpers.ToLogicalName(f[0])
+			if err != nil {
+				return err
+			}
+			charge, err := helpers.ToLogicalName(f[1])
+			if err != nil {
+				return err
+			}
+			bits, err := registerAccountBits(f[2])
+			if err != nil {
+				return err
+			}
+			items = append(items, GXCreditChargeConfiguration{CreditReference: credit, ChargeReference: charge, CollectionConfiguration: enums.CreditCollectionConfiguration(bits.ToInteger())})
+		}
+		g.CreditChargeConfigurations = items
 	case 12:
-		g.TokenGatewayConfigurations = make([]GXTokenGatewayConfiguration, 0)
-		if e.Value != nil {
-			arr, ok := e.Value.(types.GXArray)
-			if !ok {
-				return fmt.Errorf("invalid token gateway configuration type: %T", e.Value)
-			}
-			for _, tmp := range arr {
-				it, ok := tmp.(types.GXStructure)
-				if !ok || len(it) < 2 {
-					return fmt.Errorf("invalid token gateway item type: %T", tmp)
-				}
-				creditLN, err := helpers.ToLogicalName(it[0])
-				if err != nil {
-					return err
-				}
-				tokenProportion := it[1].(uint8)
-				g.TokenGatewayConfigurations = append(g.TokenGatewayConfigurations, GXTokenGatewayConfiguration{
-					CreditReference: creditLN,
-					TokenProportion: uint8(tokenProportion),
-				})
-			}
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
 		}
-	case 13:
-		if e.Value == nil {
-			g.AccountActivationTime = types.GXDateTime{}
-			return nil
-		}
-		switch v := e.Value.(type) {
-		case []byte:
-			value, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
+		items := make([]GXTokenGatewayConfiguration, 0, len(rows))
+		for _, row := range rows {
+			f, err := cosemStructure(row, 2)
 			if err != nil {
 				return err
 			}
-			g.AccountActivationTime = value.(types.GXDateTime)
-		case string:
-			value, err := types.NewGXDateTimeFromString(v, nil)
+			credit, err := helpers.ToLogicalName(f[0])
 			if err != nil {
 				return err
 			}
-			g.AccountActivationTime = *value
-		case types.GXDateTime:
+			proportion, err := cosemUint(f[1], 8)
+			if err != nil {
+				return err
+			}
+			items = append(items, GXTokenGatewayConfiguration{CreditReference: credit, TokenProportion: uint8(proportion)})
+		}
+		g.TokenGatewayConfigurations = items
+	case 13, 14:
+		v, err := registerAccountDate(conf, e.Value)
+		if err != nil {
+			return err
+		}
+		if e.Index == 13 {
 			g.AccountActivationTime = v
-		case *types.GXDateTime:
-			g.AccountActivationTime = *v
-		default:
-			return fmt.Errorf("invalid account activation time type: %T", e.Value)
-		}
-	case 14:
-		if e.Value == nil {
-			g.AccountClosureTime = types.GXDateTime{}
-			return nil
-		}
-		switch v := e.Value.(type) {
-		case []byte:
-			value, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-			if err != nil {
-				return err
-			}
-			g.AccountClosureTime = value.(types.GXDateTime)
-		case string:
-			value, err := types.NewGXDateTimeFromString(v, nil)
-			if err != nil {
-				return err
-			}
-			g.AccountClosureTime = *value
-		case types.GXDateTime:
+		} else {
 			g.AccountClosureTime = v
-		case *types.GXDateTime:
-			g.AccountClosureTime = *v
-		default:
-			return fmt.Errorf("invalid account closure time type: %T", e.Value)
 		}
 	case 15:
 		if e.Value == nil {
 			g.Currency = GXCurrency{}
 			return nil
 		}
-		tmp, ok := e.Value.(types.GXStructure)
-		if !ok || len(tmp) < 3 {
-			return fmt.Errorf("invalid currency value type: %T", e.Value)
+		f, err := cosemStructure(e.Value, 3)
+		if err != nil {
+			return err
 		}
-		switch v := tmp[0].(type) {
-		case []byte:
-			g.Currency.Name = string(v)
+		var name string
+		switch v := f[0].(type) {
 		case string:
-			g.Currency.Name = v
+			name = v
+		case []byte:
+			name = string(v)
 		default:
-			return fmt.Errorf("invalid currency name type: %T", tmp[0])
+			return enums.ErrorCodeUnmatchedType
 		}
-		scale := tmp[1].(int8)
-		unit := tmp[2].(types.GXEnum).Value
-		g.Currency.Scale = int8(scale)
-		g.Currency.Unit = enums.Currency(unit)
-	case 16:
-		g.LowCreditThreshold = e.Value.(int32)
-	case 17:
-		g.NextCreditAvailableThreshold = e.Value.(int32)
-	case 18:
-		g.MaxProvision = e.Value.(uint16)
-	case 19:
-		g.MaxProvisionPeriod = e.Value.(int32)
+		scale, err := cosemInt(f[1], 8)
+		if err != nil {
+			return err
+		}
+		unit, err := cosemUint(f[2], 8)
+		if err != nil {
+			return err
+		}
+		g.Currency = GXCurrency{Name: name, Scale: int8(scale), Unit: enums.Currency(unit)}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
 	return nil
 }
 
-func (g *GXDLMSAccount) LoadReferences(reader *GXXmlReader, name string, list []string) error {
-	list = list[:0]
+// LoadReferences reads logical-name references and replaces the matching account list. The list argument is retained for API compatibility; the receiver owns the restored slice.
+func (g *GXDLMSAccount) LoadReferences(reader *GXXmlReader, name string, _ []string) error {
+	list := make([]string, 0)
 	var err error
 	if ret, err := reader.IsStartElementNamed(name, true); ret && err == nil {
 		for {
@@ -703,14 +688,23 @@ func (g *GXDLMSAccount) LoadReferences(reader *GXXmlReader, name string, list []
 			}
 			list = append(list, ret)
 		}
-		reader.ReadEndElement(name)
+		if err := reader.ReadEndElement(name); err != nil {
+			return err
+		}
+	}
+	switch name {
+	case "CreditReferences":
+		g.CreditReferences = list
+	case "ChargeReferences":
+		g.ChargeReferences = list
 	}
 	return err
 }
 
-func (g *GXDLMSAccount) LoadCreditChargeConfigurations(reader *GXXmlReader, list []GXCreditChargeConfiguration) error {
+// LoadCreditChargeConfigurations reads and replaces the account credit-charge configurations. The list argument is retained for compatibility; the receiver owns the restored slice.
+func (g *GXDLMSAccount) LoadCreditChargeConfigurations(reader *GXXmlReader, _ []GXCreditChargeConfiguration) error {
 	var err error
-	list = list[:0]
+	list := make([]GXCreditChargeConfiguration, 0)
 	if ret, err := reader.IsStartElementNamed("CreditChargeConfigurations", true); ret && err == nil {
 		for {
 			ret, err = reader.IsStartElementNamed("Item", true)
@@ -736,14 +730,18 @@ func (g *GXDLMSAccount) LoadCreditChargeConfigurations(reader *GXXmlReader, list
 			it.CollectionConfiguration = enums.CreditCollectionConfiguration(ret)
 			list = append(list, it)
 		}
-		reader.ReadEndElement("CreditChargeConfigurations")
+		if err := reader.ReadEndElement("CreditChargeConfigurations"); err != nil {
+			return err
+		}
 	}
+	g.CreditChargeConfigurations = list
 	return err
 }
 
-func (g *GXDLMSAccount) LoadTokenGatewayConfigurations(reader *GXXmlReader, list []GXTokenGatewayConfiguration) error {
+// LoadTokenGatewayConfigurations reads and replaces the account token-gateway configurations. The list argument is retained for compatibility; the receiver owns the restored slice.
+func (g *GXDLMSAccount) LoadTokenGatewayConfigurations(reader *GXXmlReader, _ []GXTokenGatewayConfiguration) error {
 	var err error
-	list = list[:0]
+	list := make([]GXTokenGatewayConfiguration, 0)
 	if ret, err := reader.IsStartElementNamed("TokenGatewayConfigurations", true); ret && err == nil {
 		for {
 			ret, err = reader.IsStartElementNamed("Item", true)
@@ -764,8 +762,11 @@ func (g *GXDLMSAccount) LoadTokenGatewayConfigurations(reader *GXXmlReader, list
 			}
 			list = append(list, it)
 		}
-		reader.ReadEndElement("TokenGatewayConfigurations")
+		if err := reader.ReadEndElement("TokenGatewayConfigurations"); err != nil {
+			return err
+		}
 	}
+	g.TokenGatewayConfigurations = list
 	return err
 }
 
@@ -863,26 +864,40 @@ func (g *GXDLMSAccount) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// SaveReferences writes the supplied logical-name list under the requested XML element.
 func (g *GXDLMSAccount) SaveReferences(writer *GXXmlWriter, list []string, name string) error {
 	var err error
-	writer.WriteStartElement(name)
+	if err := writer.WriteStartElement(name); err != nil {
+		return err
+	}
 	for _, it := range list {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		err = writer.WriteElementString("Name", it)
 		if err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return err
 }
 
+// SaveCreditChargeConfigurations writes the supplied credit-charge relationships in reference XML order.
 func (g *GXDLMSAccount) SaveCreditChargeConfigurations(writer *GXXmlWriter, list []GXCreditChargeConfiguration) error {
 	var err error
-	writer.WriteStartElement("CreditChargeConfigurations")
+	if err := writer.WriteStartElement("CreditChargeConfigurations"); err != nil {
+		return err
+	}
 	for _, it := range list {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		err = writer.WriteElementString("Credit", it.CreditReference)
 		if err != nil {
 			return err
@@ -895,18 +910,27 @@ func (g *GXDLMSAccount) SaveCreditChargeConfigurations(writer *GXXmlWriter, list
 		if err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return err
 }
 
+// SaveTokenGatewayConfigurations writes the supplied token proportions in reference XML order.
 func (g *GXDLMSAccount) SaveTokenGatewayConfigurations(writer *GXXmlWriter, list []GXTokenGatewayConfiguration) error {
 	var err error
 	if list != nil {
-		writer.WriteStartElement("TokenGatewayConfigurations")
+		if err := writer.WriteStartElement("TokenGatewayConfigurations"); err != nil {
+			return err
+		}
 		for _, it := range list {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Credit", it.CreditReference)
 			if err != nil {
 				return err
@@ -915,9 +939,13 @@ func (g *GXDLMSAccount) SaveTokenGatewayConfigurations(writer *GXXmlWriter, list
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -960,10 +988,18 @@ func (g *GXDLMSAccount) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	g.SaveReferences(writer, g.CreditReferences, "CreditReferences")
-	g.SaveReferences(writer, g.ChargeReferences, "ChargeReferences")
-	g.SaveCreditChargeConfigurations(writer, g.CreditChargeConfigurations)
-	g.SaveTokenGatewayConfigurations(writer, g.TokenGatewayConfigurations)
+	if err := g.SaveReferences(writer, g.CreditReferences, "CreditReferences"); err != nil {
+		return err
+	}
+	if err := g.SaveReferences(writer, g.ChargeReferences, "ChargeReferences"); err != nil {
+		return err
+	}
+	if err := g.SaveCreditChargeConfigurations(writer, g.CreditChargeConfigurations); err != nil {
+		return err
+	}
+	if err := g.SaveTokenGatewayConfigurations(writer, g.TokenGatewayConfigurations); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("AccountActivationTime", g.AccountActivationTime)
 	if err != nil {
 		return err
@@ -972,9 +1008,15 @@ func (g *GXDLMSAccount) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteElementString("CurrencyName", g.Currency.Name)
-	writer.WriteElementString("CurrencyScale", g.Currency.Scale)
-	writer.WriteElementString("CurrencyUnit", int(g.Currency.Unit))
+	if err := writer.WriteElementString("CurrencyName", g.Currency.Name); err != nil {
+		return err
+	}
+	if err := writer.WriteElementString("CurrencyScale", g.Currency.Scale); err != nil {
+		return err
+	}
+	if err := writer.WriteElementString("CurrencyUnit", int(g.Currency.Unit)); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("LowCreditThreshold", g.LowCreditThreshold)
 	if err != nil {
 		return err
@@ -1138,5 +1180,9 @@ func NewGXDLMSAccount(ln string, sn int16) (*GXDLMSAccount, error) {
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		PaymentMode: enums.PaymentModeCredit, AccountStatus: enums.AccountStatusNewInactiveAccount, CreditReferences: []string{}, ChargeReferences: []string{}, CreditChargeConfigurations: []GXCreditChargeConfiguration{}, TokenGatewayConfigurations: []GXTokenGatewayConfiguration{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSAccount) GetMaxSupportedVersion() int { return 0 }

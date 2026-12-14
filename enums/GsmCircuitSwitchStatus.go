@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// GSM circuit switced status.
+// GsmCircuitSwitchStatus gSM circuit switced status.
 type GsmCircuitSwitchStatus int
 
 const (
@@ -91,8 +91,8 @@ func (g GsmCircuitSwitchStatus) String() string {
 // AllGsmCircuitSwitchStatus returns a slice containing all defined GsmCircuitSwitchStatus values.
 func AllGsmCircuitSwitchStatus() []GsmCircuitSwitchStatus {
 	return []GsmCircuitSwitchStatus{
-	GsmCircuitSwitchStatusInactive,
-	GsmCircuitSwitchStatusIncomingCall,
-	GsmCircuitSwitchStatusActive,
+		GsmCircuitSwitchStatusInactive,
+		GsmCircuitSwitchStatusIncomingCall,
+		GsmCircuitSwitchStatusActive,
 	}
 }

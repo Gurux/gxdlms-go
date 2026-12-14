@@ -158,7 +158,7 @@ func (g *GXPkcs8) init(data []byte) error {
 	var tmp GXAsn1Sequence
 	var tmp2 []any
 	if len(seq) < 3 {
-		return errors.New("Wrong number of elements in sequence.")
+		return errors.New("wrong number of elements in sequence")
 	}
 	if _, ok := seq[0].(int8); !ok {
 		type_, err := asn1GetCertificateType(data, seq)
@@ -167,15 +167,15 @@ func (g *GXPkcs8) init(data []byte) error {
 		}
 		switch type_ {
 		case enums.PkcsTypePkcs10:
-			return errors.New("Invalid Certificate. This is PKCS 10 certification requests, not PKCS 8.")
+			return errors.New("invalid Certificate. This is PKCS 10 certification requests, not PKCS 8")
 		case enums.PkcsTypex509Certificate:
-			return errors.New("Invalid Certificate. This is PKCS x509 certificate, not PKCS 8.")
+			return errors.New("invalid Certificate. This is PKCS x509 certificate, not PKCS 8")
 		}
-		return errors.New("Invalid Certificate Version.")
+		return errors.New("invalid Certificate Version")
 	}
 	g.Version = enums.CertificateVersion(seq[0].(int8))
 	if _, ok := seq[1].([]byte); ok {
-		return errors.New("Invalid Certificate. This looks more like private key, not PKCS 8.")
+		return errors.New("invalid Certificate. This looks more like private key, not PKCS 8")
 	}
 	tmp = *seq[1].(*GXAsn1Sequence)
 	oi := tmp[0].(*GXAsn1ObjectIdentifier)
@@ -186,7 +186,7 @@ func (g *GXPkcs8) init(data []byte) error {
 		return err
 	}
 	if g.privateKey == nil {
-		return errors.New("Invalid private key.")
+		return errors.New("invalid private key")
 	}
 	// If public key is not included.
 	tmp2 = ([]any)(*seq[2].(*GXAsn1Sequence))
@@ -218,7 +218,7 @@ func (g *GXPkcs8) GetFilePathFromSystemTitle(scheme enums.Ecc, certificateType e
 	case enums.CertificateTypeTLS:
 		path = "T"
 	default:
-		return "", errors.New("Unknown certificate type.")
+		return "", errors.New("unknown certificate type")
 	}
 	path = path + ToHex(systemTitle, false) + ".pem"
 	if scheme == enums.EccP256 {
@@ -242,7 +242,7 @@ func (g *GXPkcs8) GetFilePath(scheme enums.Ecc, certificateType enums.Certificat
 	case enums.CertificateTypeTLS:
 		path = "T"
 	default:
-		return "", errors.New("Unknown certificate type.")
+		return "", errors.New("unknown certificate type")
 	}
 	path = path + PrivateKeyToHex(g.privateKey)[1:] + ".pem"
 	if scheme == enums.EccP256 {
@@ -253,7 +253,7 @@ func (g *GXPkcs8) GetFilePath(scheme enums.Ecc, certificateType enums.Certificat
 	return path, nil
 }
 
-// FromPem returns the create PKCS #8 from PEM string.
+// Pkcs8FromPem creates PKCS #8 from PEM string.
 //
 // Pkcs8FromPem parses a PEM-encoded PKCS #8 key and returns a GXPkcs8 instance.
 //
@@ -264,12 +264,12 @@ func Pkcs8FromPem(data string) (*GXPkcs8, error) {
 	data = strings.ReplaceAll(data, "\r\n", "\n")
 	start := strings.Index(data, START)
 	if start == -1 {
-		return nil, errors.New("Invalid PEM file.")
+		return nil, errors.New("invalid PEM file")
 	}
 	data = data[start+len(START):]
 	end := strings.Index(data, END)
 	if end == -1 {
-		return nil, errors.New("Invalid PEM file.")
+		return nil, errors.New("invalid PEM file")
 	}
 	return Pkcs8FromDer(data[0:end])
 }
@@ -279,7 +279,7 @@ func Pkcs8FromPem(data string) (*GXPkcs8, error) {
 // FromHexString parses a hex-encoded PKCS #8 value and returns a GXPkcs8.
 func (g *GXPkcs8) FromHexString(data string) GXPkcs8 {
 	cert := GXPkcs8{}
-	cert.init(HexToBytes(data))
+	_ = cert.init(HexToBytes(data))
 	return cert
 }
 
@@ -338,7 +338,7 @@ func (g *GXPkcs8) Save(path string) error {
 func (g *GXPkcs8) ToPem() (string, error) {
 	sb := strings.Builder{}
 	if g.privateKey == nil {
-		return "", errors.New("Public or private key is not set.")
+		return "", errors.New("public or private key is not set")
 	}
 	sb.WriteString("-----BEGIN PRIVATE KEY-----\n")
 	sb.WriteString(g.ToDer())
@@ -376,7 +376,7 @@ func (g *GXPkcs8) Import(value string) (*GXPkcs8, error) {
 	if err != nil {
 		return nil, err
 	}
-	return nil, errors.New("Invalid private key format.")
+	return nil, errors.New("invalid private key format")
 }
 
 // Equals reports whether the specified object represents the same PKCS #8 key.

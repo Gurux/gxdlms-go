@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"fmt"
@@ -52,16 +45,19 @@ import (
 // Online help: https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSActionSchedule
 type GXDLMSActionSchedule struct {
 	GXDLMSObject
-	// Script to execute.
+	// Target script to execute.
 	Target *GXDLMSScriptTable
 
+	// ExecutedScriptLogicalName stores the executed script logical name protocol value.
 	ExecutedScriptLogicalName string
 
-	// Zero based script index to execute.
+	// ExecutedScriptSelector zero based script index to execute.
 	ExecutedScriptSelector uint16
 
+	// Type stores the type protocol value.
 	Type enums.SingleActionScheduleType
 
+	// ExecutionTime stores the execution time protocol value.
 	ExecutionTime []types.GXDateTime
 }
 
@@ -103,12 +99,12 @@ func (g *GXDLMSActionSchedule) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSActionSchedule) GetNames() []string {
-	return []string{"Logical Name", "Executed script logical name", "Type", "Execution time"}
+	return cosemNames(&g.GXDLMSObject, "AuditActionScheduleAttributeLogicalName", "AuditActionScheduleAttributeExecutedscriptlogicalname", "AuditActionScheduleAttributeType", "AuditActionScheduleAttributeExecutiontime")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSActionSchedule) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -125,6 +121,7 @@ func (g *GXDLMSActionSchedule) GetMethodCount() int {
 	return 0
 }
 
+// GetValue reads a protocol attribute.
 func (g *GXDLMSActionSchedule) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	var err error
 	if e.Index == 1 {
@@ -216,15 +213,16 @@ func (g *GXDLMSActionSchedule) GetValue(settings *settings.GXDLMSSettings, e *in
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSActionSchedule) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	if e.Index == 1 {
+func (g *GXDLMSActionSchedule) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
 		if err != nil {
 			e.Error = enums.ErrorCodeReadWriteDenied
 			return err
 		}
 		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
+	case 2:
 		if e.Value != nil {
 			arr := e.Value.(types.GXStructure)
 			if len(arr) != 0 {
@@ -248,9 +246,9 @@ func (g *GXDLMSActionSchedule) SetValue(settings *settings.GXDLMSSettings, e *in
 			g.Target = nil
 			g.ExecutedScriptSelector = 0
 		}
-	} else if e.Index == 3 {
+	case 3:
 		g.Type = enums.SingleActionScheduleType(e.Value.(types.GXEnum).Value)
-	} else if e.Index == 4 {
+	case 4:
 		g.ExecutionTime = nil
 		if e.Value != nil {
 			items := []types.GXDateTime{}
@@ -294,7 +292,7 @@ func (g *GXDLMSActionSchedule) SetValue(settings *settings.GXDLMSSettings, e *in
 			}
 			g.ExecutionTime = items
 		}
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return nil
@@ -327,7 +325,9 @@ func (g *GXDLMSActionSchedule) Load(reader *GXXmlReader) error {
 		return err
 	}
 	if ot != enums.ObjectTypeNone && ln != "" {
-		g.Target = reader.Objects.FindByLN(ot, ln).(*GXDLMSScriptTable)
+		if reader.Objects != nil {
+			g.Target, _ = reader.Objects.FindByLN(ot, ln).(*GXDLMSScriptTable)
+		}
 		// if object is not load yet.
 		if g.Target == nil {
 			g.Target, err = NewGXDLMSScriptTable(ln, 0)
@@ -349,7 +349,7 @@ func (g *GXDLMSActionSchedule) Load(reader *GXXmlReader) error {
 	list := []types.GXDateTime{}
 	if ret, err := reader.IsStartElementNamed("ExecutionTime", true); ret && err == nil {
 		for {
-			ret, err = reader.IsStartElementNamed("Time", true)
+			ret, err = reader.IsStartElementNamed("Time", false)
 			if err != nil {
 				return err
 			}
@@ -366,7 +366,9 @@ func (g *GXDLMSActionSchedule) Load(reader *GXXmlReader) error {
 			}
 			list = append(list, *t)
 		}
-		reader.ReadEndElement("ExecutionTime")
+		if err := reader.ReadEndElement("ExecutionTime"); err != nil {
+			return err
+		}
 	}
 	g.ExecutionTime = list
 	return err
@@ -384,7 +386,7 @@ func (g *GXDLMSActionSchedule) Save(writer *GXXmlWriter) error {
 		if err != nil {
 			return err
 		}
-		err = writer.WriteElementString("LN", g.Target.LogicalName)
+		err = writer.WriteElementString("LN", g.Target.LogicalName())
 		if err != nil {
 			return err
 		}
@@ -398,14 +400,18 @@ func (g *GXDLMSActionSchedule) Save(writer *GXXmlWriter) error {
 		return err
 	}
 	if g.ExecutionTime != nil {
-		writer.WriteStartElement("ExecutionTime")
+		if err := writer.WriteStartElement("ExecutionTime"); err != nil {
+			return err
+		}
 		for _, it := range g.ExecutionTime {
 			err = writer.WriteElementString("Time", it)
 			if err != nil {
 				return err
 			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -418,7 +424,10 @@ func (g *GXDLMSActionSchedule) Save(writer *GXXmlWriter) error {
 func (g *GXDLMSActionSchedule) PostLoad(reader *GXXmlReader) error {
 	// Upload target after load.
 	if g.Target != nil {
-		target := reader.Objects.FindByLN(enums.ObjectTypeScriptTable, g.Target.LogicalName()).(*GXDLMSScriptTable)
+		if reader.Objects == nil {
+			return nil
+		}
+		target, _ := reader.Objects.FindByLN(enums.ObjectTypeScriptTable, g.Target.LogicalName()).(*GXDLMSScriptTable)
 		if target != nil && target != g.Target {
 			g.Target = target
 		}
@@ -448,7 +457,7 @@ func (g *GXDLMSActionSchedule) GetDataType(index int) (enums.DataType, error) {
 		return enums.DataTypeOctetString, nil
 	}
 	if index == 2 {
-		return enums.DataTypeArray, nil
+		return enums.DataTypeStructure, nil
 	}
 	if index == 3 {
 		return enums.DataTypeEnum, nil
@@ -476,3 +485,88 @@ func NewGXDLMSActionSchedule(ln string, sn int16) (*GXDLMSActionSchedule, error)
 		},
 	}, nil
 }
+
+// SetValue validates and assigns executed script references and execution times atomically.
+func (g *GXDLMSActionSchedule) SetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index == 2 {
+		if e.Value == nil {
+			g.Target = nil
+			g.ExecutedScriptSelector = 0
+			return nil
+		}
+		a, err := cosemStructure(e.Value, 2)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+		ln, err := helpers.ToLogicalName(a[0])
+		if err != nil {
+			return err
+		}
+		n, err := cosemUint(a[1], 16)
+		if err != nil {
+			return err
+		}
+		var target *GXDLMSScriptTable
+		if s != nil {
+			target, _ = getObjectCollection(s.Objects).FindByLN(enums.ObjectTypeScriptTable, ln).(*GXDLMSScriptTable)
+		}
+		if target == nil {
+			target, err = NewGXDLMSScriptTable(ln, 0)
+			if err != nil {
+				return err
+			}
+		}
+		g.Target = target
+		g.ExecutedScriptLogicalName = ln
+		g.ExecutedScriptSelector = uint16(n)
+		return nil
+	}
+	if e.Index == 3 {
+		n, err := cosemUint(e.Value, 8)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+		g.Type = enums.SingleActionScheduleType(n)
+		return nil
+	}
+	if e.Index != 4 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	rows, err := cosemArray(e.Value)
+	if err != nil {
+		return err
+	}
+	normalized := make(types.GXArray, len(rows))
+	for i, row := range rows {
+		a, err := cosemStructure(row, 2)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+		normalized[i] = types.GXStructure(a)
+	}
+	next := *g
+	copy := *e
+	copy.Value = normalized
+	err = next.setValue(s, &copy)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	g.ExecutionTime = next.ExecutionTime
+	return nil
+}
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSActionSchedule) GetMaxSupportedVersion() int { return 0 }

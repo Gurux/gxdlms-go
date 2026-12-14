@@ -36,7 +36,7 @@ package settings
 
 import "github.com/Gurux/gxdlms-go/internal/constants"
 
-// M-Bus settings contains communication information when DLMS PDU is transported using M-Bus frames.
+// GXMBusSettings holds M-Bus communication settings.
 type GXMBusSettings struct {
 	// Device identification number.
 	Id uint32

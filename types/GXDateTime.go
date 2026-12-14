@@ -1,38 +1,31 @@
-package types
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package types
 
 import (
 	"fmt"
@@ -79,14 +72,14 @@ func isNumeric(value byte) bool {
 var dateTimeFormats = map[string]string{
 	"FI": "02.01.2006 15.04.05.000 -0700",
 	"SE": "2006-01-02 15:04:05.000 -0700",
-	"US": "01/02/2006 03:04:05.000 AM -0700",
+	"US": "01/02/2006 03:04:05.000 PM -0700",
 	"DE": "02.01.2006 15:04:05.000 -0700",
 	"GB": "02/01/2006 15:04:05.000 -0700",
 	"ES": "02/01/2006 15:04:05.000 -0700",
 	"ET": "02.01.2006 15:04:05.000 -0700",
 	"FR": "02/01/2006 15:04:05.000 -0700",
 	"IT": "02/01/2006 15:04:05.000 -0700",
-	"HI": "02/01/2006 03:04:05.000 AM -0700",
+	"HI": "02/01/2006 03:04:05.000 PM -0700",
 	"SV": "02/01/2006 15:04:05.000 -0700",
 }
 
@@ -294,7 +287,7 @@ func toString(target any, language *language.Tag, useLocalTime bool, useFormat b
 		}
 		ret := value.Format(format)
 		_, offset := value.Zone()
-		if offset == 0 {
+		if offset == 0 && strings.Contains(format, "-0700") && strings.HasSuffix(ret, " +0000") {
 			ret = ret[:len(ret)-6] + "Z"
 		}
 		return ret
@@ -406,6 +399,9 @@ func updateSingleDigitParts(value string, layout string) string {
 
 // parseInternal parses a date-time string into GXDateTime, GXDate, or GXTime targets.
 func parseInternal(target any, value string, language *language.Tag) error {
+	if strings.HasSuffix(value, "Z") {
+		value = strings.TrimSpace(strings.TrimSuffix(value, "Z")) + " +0000"
+	}
 	addTimeZone := true
 	var g *GXDateTime
 	//Get current date time format.
@@ -552,9 +548,6 @@ func parseInternal(target any, value string, language *language.Tag) error {
 			expected = strings.ReplaceAll(expected, "04", "mm")
 			expected = strings.ReplaceAll(expected, "05", "ss")
 			return fmt.Errorf("parsing '%s' failed. Expected format: '%s'", value, expected)
-		}
-		if strings.Contains(value, "AM") {
-			g.Value = g.Value.Add(-12 * time.Hour)
 		}
 		g.Skip |= enums.DateTimeSkipsDayOfWeek
 		if (g.Skip & (enums.DateTimeSkipsYear | enums.DateTimeSkipsMonth | enums.DateTimeSkipsDay | enums.DateTimeSkipsHour | enums.DateTimeSkipsMinute)) == 0 {

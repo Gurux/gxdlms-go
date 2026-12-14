@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"bytes"
@@ -45,6 +38,8 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSAssociationShortName describes the short-name association view and access rights.
+//
 // Online help:
 // https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAssociationShortName
 type GXDLMSAssociationShortName struct {
@@ -241,7 +236,7 @@ func (g *GXDLMSAssociationShortName) getObjects(settings *settings.GXDLMSSetting
 	pos := uint32(0)
 	for _, it := range g.ObjectList {
 		pos++
-		if !(pos <= settings.Index) {
+		if pos > settings.Index {
 			err = data.SetUint8(uint8(enums.DataTypeStructure))
 			if err != nil {
 				return nil, err
@@ -362,7 +357,9 @@ func (g *GXDLMSAssociationShortName) updateAccessRights(buff []any) error {
 				methodAccess := it2.([]any)
 				id := methodAccess[0].(int)
 				mode := methodAccess[1].(uint8)
-				obj.Base().SetMethodAccess(id, enums.MethodAccessMode(mode))
+				if err := obj.Base().SetMethodAccess(id, enums.MethodAccessMode(mode)); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -477,6 +474,9 @@ func (g *GXDLMSAssociationShortName) Save(writer *GXXmlWriter) error {
 	}
 	return err
 }
+
+// Invoke processes the association authentication reply or denies an unsupported action.
+// Encoding, authentication, and malformed reply errors are returned to the caller.
 func (g *GXDLMSAssociationShortName) Invoke(conf *settings.GXDLMSSettings,
 	e *internal.ValueEventArgs) ([]byte, error) {
 	// Check reply_to_HLS_authentication
@@ -531,7 +531,9 @@ func (g *GXDLMSAssociationShortName) Invoke(conf *settings.GXDLMSSettings,
 			if conf.Authentication == enums.AuthenticationHighGMAC {
 				secret = conf.Cipher.SystemTitle()
 				ic = conf.Cipher.InvocationCounter()
-				conf.Cipher.SetInvocationCounter(conf.Cipher.InvocationCounter() + 1)
+				if err := conf.Cipher.SetInvocationCounter(conf.Cipher.InvocationCounter() + 1); err != nil {
+					return nil, err
+				}
 			} else {
 				secret = g.Secret
 			}
@@ -609,8 +611,9 @@ func (g *GXDLMSAssociationShortName) GetDataType(index int) (enums.DataType, err
 
 // NewGXDLMSAssociationShortName creates a new association short name object instance.
 //
+// It initializes version two and an empty object collection, preserving sn.
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSAssociationShortName(ln string, sn int16) (*GXDLMSAssociationShortName, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -618,9 +621,11 @@ func NewGXDLMSAssociationShortName(ln string, sn int16) (*GXDLMSAssociationShort
 	}
 	return &GXDLMSAssociationShortName{
 		GXDLMSObject: GXDLMSObject{
+			Version:     2,
 			objectType:  enums.ObjectTypeAssociationShortName,
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		ObjectList: GXDLMSObjectCollection{},
 	}, nil
 }

@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -44,44 +44,45 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSSecureClient represents the secure client.
 type GXDLMSSecureClient struct {
 	GXDLMSClient
 }
 
-// securitySuite returns the used security level.
+// Security returns the configured security level.
 func (g *GXDLMSSecureClient) Security() enums.Security {
-	return g.GXDLMSClient.settings.Cipher.Security()
+	return g.settings.Cipher.Security()
 }
 
-// setSecuritySuite sets the used security level.
+// SetSecurity sets the used security level.
 func (g *GXDLMSSecureClient) SetSecurity(value enums.Security) error {
-	return g.GXDLMSClient.settings.Cipher.SetSecurity(value)
+	return g.settings.Cipher.SetSecurity(value)
 }
 
-// securitySuite returns the used security suite.
+// SecuritySuite returns the configured security suite.
 func (g *GXDLMSSecureClient) SecuritySuite() enums.SecuritySuite {
-	return g.GXDLMSClient.settings.Cipher.SecuritySuite()
+	return g.settings.Cipher.SecuritySuite()
 }
 
-// setSecuritySuite sets the used security suite.
+// SetSecuritySuite selects the security suite.
 func (g *GXDLMSSecureClient) SetSecuritySuite(value enums.SecuritySuite) error {
-	return g.GXDLMSClient.settings.Cipher.SetSecuritySuite(value)
+	return g.settings.Cipher.SetSecuritySuite(value)
 }
 
 // Ciphering settings.
 func (g *GXDLMSSecureClient) Ciphering() settings.GXICipher {
-	return g.GXDLMSClient.settings.Cipher
+	return g.settings.Cipher
 }
 
 // CompressionOptions defines used compression options.
 func (g *GXDLMSSecureClient) CompressionOptions() *compression.GXCompressionOptions {
-	return &g.GXDLMSClient.settings.CompressionOptions
+	return &g.settings.CompressionOptions
 }
 
 // ServerSystemTitle returns the server system title.
 // Server system title is optional and it's used when Pre-established Application Associations is used.
 func (g *GXDLMSSecureClient) ServerSystemTitle() []byte {
-	return g.GXDLMSClient.settings.PreEstablishedSystemTitle
+	return g.settings.PreEstablishedSystemTitle
 }
 
 // SetServerSystemTitle sets the server system title.
@@ -91,31 +92,31 @@ func (g *GXDLMSSecureClient) SetServerSystemTitle(value []byte) error {
 		value = nil
 	}
 	if value != nil && len(value) != 8 {
-		return errors.New("Invalid System Title.")
+		return errors.New("invalid System Title")
 	}
-	g.GXDLMSClient.settings.PreEstablishedSystemTitle = value
+	g.settings.PreEstablishedSystemTitle = value
 	return nil
 }
 
 // ClientPublicKeyCertificate returns the optional ECDSA public key certificate that is send in part of AARE.
 func (g *GXDLMSSecureClient) ClientPublicKeyCertificate() *types.GXx509Certificate {
-	return g.GXDLMSClient.settings.ClientPublicKeyCertificate
+	return g.settings.ClientPublicKeyCertificate
 }
 
 // SetClientPublicKeyCertificate sets the optional ECDSA public key certificate that is send in part of AARE.
 func (g *GXDLMSSecureClient) SetClientPublicKeyCertificate(value *types.GXx509Certificate) error {
-	g.GXDLMSClient.settings.ClientPublicKeyCertificate = value
+	g.settings.ClientPublicKeyCertificate = value
 	return nil
 }
 
 // ServerPublicKeyCertificate returns the optional ECDSA public key certificate that is send in part of AARE.
 func (g *GXDLMSSecureClient) ServerPublicKeyCertificate() *types.GXx509Certificate {
-	return g.GXDLMSClient.settings.ServerPublicKeyCertificate
+	return g.settings.ServerPublicKeyCertificate
 }
 
 // SetServerPublicKeyCertificate sets the optional ECDSA public key certificate that is send in part of AARE.
 func (g *GXDLMSSecureClient) SetServerPublicKeyCertificate(value *types.GXx509Certificate) error {
-	g.GXDLMSClient.settings.ServerPublicKeyCertificate = value
+	g.settings.ServerPublicKeyCertificate = value
 	return nil
 }
 
@@ -147,6 +148,7 @@ func (g *GXDLMSSecureClient) Decrypt(kek []byte, input []byte) ([]byte, error) {
 	return internal.Decrypt(kek, input)
 }
 
+// NewGXDLMSSecureClient creates a client with ciphering support.
 func NewGXDLMSSecureClient(useLogicalNameReferencing bool, clientAddress int, serverAddress int, authentication enums.Authentication,
 	password []byte, interfaceType enums.InterfaceType) (*GXDLMSSecureClient, error) {
 	ret := &GXDLMSSecureClient{}

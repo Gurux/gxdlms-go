@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -40,14 +33,12 @@ import (
 	"github.com/Gurux/gxdlms-go/internal"
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 	"github.com/Gurux/gxdlms-go/settings"
-	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSMBusMasterPortSetup
+// GXDLMSMBusMasterPortSetup models the COSEM M-Bus interface.
 type GXDLMSMBusMasterPortSetup struct {
 	GXDLMSObject
-	// The communication speed supported by the port.
+	// CommSpeed the communication speed supported by the port.
 	CommSpeed enums.BaudRate
 }
 
@@ -92,12 +83,12 @@ func (g *GXDLMSMBusMasterPortSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSMBusMasterPortSetup) GetNames() []string {
-	return []string{"Logical Name", "Comm Speed"}
+	return cosemNames(&g.GXDLMSObject, "AuditMBusMasterPortSetupAttributeLogicalName", "AuditMBusMasterPortSetupAttributeCommSpeed")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSMBusMasterPortSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -145,16 +136,18 @@ func (g *GXDLMSMBusMasterPortSetup) GetValue(settings *settings.GXDLMSSettings, 
 //	e: Set parameters.
 func (g *GXDLMSMBusMasterPortSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		g.CommSpeed = enums.BaudRate(e.Value.(types.GXEnum).Value)
-	} else {
-		e.Error = enums.ErrorCodeReadWriteDenied
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
 	}
+	if e.Index != 2 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	n, err := cosemUint(e.Value, 8)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	g.CommSpeed = enums.BaudRate(n)
 	return nil
 }
 
@@ -219,7 +212,7 @@ func (g *GXDLMSMBusMasterPortSetup) GetDataType(index int) (enums.DataType, erro
 	return 0, dlmserrors.ErrInvalidAttributeIndex
 }
 
-// NewGXDLMMBusMasterPortSetup creates a new M Bus Master Port Setup object instance.
+// NewGXDLMSMBusMasterPortSetup creates a new M Bus Master Port Setup object instance.
 //
 // The function validates `ln` before creating the object.
 // `ln` is the Logical Name and `sn` is the Short Name of the object.
@@ -229,6 +222,7 @@ func NewGXDLMSMBusMasterPortSetup(ln string, sn int16) (*GXDLMSMBusMasterPortSet
 		return nil, err
 	}
 	return &GXDLMSMBusMasterPortSetup{
+		CommSpeed: enums.BaudRate2400,
 		GXDLMSObject: GXDLMSObject{
 			objectType:  enums.ObjectTypeMBusMasterPortSetup,
 			logicalName: ln,
@@ -236,3 +230,6 @@ func NewGXDLMSMBusMasterPortSetup(ln string, sn int16) (*GXDLMSMBusMasterPortSet
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented M-Bus interface version.
+func (g *GXDLMSMBusMasterPortSetup) GetMaxSupportedVersion() int { return 0 }

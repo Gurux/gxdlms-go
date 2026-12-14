@@ -214,7 +214,9 @@ func (g *GXByteBuffer) Move(srcPos int, destPos int, count int) error {
 	}
 	if count != 0 {
 		if destPos+count > g.size {
-			g.SetCapacity(destPos + count)
+			if err := g.SetCapacity(destPos + count); err != nil {
+				return err
+			}
 		}
 		copy(g.data[destPos:], g.data[srcPos:srcPos+count])
 		g.size = destPos + count
@@ -230,7 +232,7 @@ func (g *GXByteBuffer) Trim() {
 	if g.size == g.position {
 		g.size = 0
 	} else {
-		g.Move(g.position, 0, g.size-g.position)
+		_ = g.Move(g.position, 0, g.size-g.position)
 	}
 	g.position = 0
 }
@@ -723,7 +725,9 @@ func (g *GXByteBuffer) SetAt(value []byte, index int, count int) error {
 			count = len(value) - index
 		}
 		if g.size+count > g.Capacity() {
-			g.SetCapacity((g.size + count + arrayCapacity))
+			if err := g.SetCapacity((g.size + count + arrayCapacity)); err != nil {
+				return err
+			}
 		}
 		copy(g.data[g.size:g.size+count], value[index:index+count])
 		g.size += count
@@ -754,6 +758,7 @@ func (g *GXByteBuffer) InsertBytes(index int, value []byte) error {
 	return nil
 }
 
+// SetByteBuffer copies bytes from another buffer.
 func (g *GXByteBuffer) SetByteBuffer(value *GXByteBuffer) error {
 	var err error
 	if value != nil {
@@ -770,7 +775,9 @@ func (g *GXByteBuffer) SetByteBuffer(value *GXByteBuffer) error {
 // count: Byte count.
 func (g *GXByteBuffer) SetByteBufferByCount(value *GXByteBuffer, count int) error {
 	if g.size+count > g.Capacity() {
-		g.SetCapacity(g.size + count + arrayCapacity)
+		if err := g.SetCapacity(g.size + count + arrayCapacity); err != nil {
+			return err
+		}
 	}
 	var err error
 	if count != 0 {
@@ -781,7 +788,7 @@ func (g *GXByteBuffer) SetByteBufferByCount(value *GXByteBuffer, count int) erro
 	return err
 }
 
-// add returns the add new object to the byte buffer.
+// Add adds a new object to the byte buffer.
 // value: Value to add.
 func (g *GXByteBuffer) Add(value any) error {
 	var err error
@@ -807,13 +814,13 @@ func (g *GXByteBuffer) Add(value any) error {
 		} else if v10, ok := value.(string); ok {
 			err = g.Set([]byte(v10))
 		} else {
-			err = fmt.Errorf("Invalid object type.")
+			err = fmt.Errorf("invalid object type")
 		}
 	}
 	return err
 }
 
-// get returns the get value from the byte array.
+// Get returns value from the byte array.
 // target: Target array.
 func (g *GXByteBuffer) Get(target []byte) error {
 	if g.size-g.position < len(target) {
@@ -824,7 +831,7 @@ func (g *GXByteBuffer) Get(target []byte) error {
 	return nil
 }
 
-// compare returns the compares, whether two given arrays are similar starting from current position.
+// Compare checks whether two given arrays are similar starting from current position.
 // arr: Array to compare.
 // Returns: True, if arrays are similar. False, if the arrays differ.
 func (g *GXByteBuffer) Compare(arr []byte) bool {
@@ -832,7 +839,7 @@ func (g *GXByteBuffer) Compare(arr []byte) bool {
 		return false
 	}
 	tmp := make([]byte, len(arr))
-	g.Get(tmp)
+	_ = g.Get(tmp)
 	var ret = bytes.Equal(tmp, arr)
 	if !ret {
 		g.position -= len(arr)
@@ -846,8 +853,8 @@ func IsHexString(value string) bool {
 		return false
 	}
 	for _, ch := range value {
-		if ch != ' ' && !((ch > 0x40 && ch < 'G') ||
-			(ch > 0x60 && ch < 'g') || (ch > '/' && ch < ':')) {
+		if ch != ' ' && (ch < 'A' || ch > 'F') && (ch < 'a' || ch > 'f') && (ch < '0' || ch > '9') {
+
 			return false
 		}
 	}
@@ -869,24 +876,24 @@ func ToHexWithRange(bytes []byte, addSpace bool, index, count int) string {
 	return buffer.ToHexWithRange(bytes, addSpace, index, count)
 }
 
-// setHexString returns the push the given hex string as byte array into this buffer at the current position, and then increments the position.value: The hex string to be added.
+// SetHexString appends the given hex string as byte array into this buffer at the current position, and then increments the position.value: The hex string to be added.
 func (g *GXByteBuffer) SetHexString(value string) error {
 	return g.Set(buffer.HexToBytes(value))
 }
 
-// setHexString returns the push the given hex string as byte array into this buffer at the current position, and then increments the position.index: Byte index.
+// SetHexStringByIndex appends the given hex string as byte array into this buffer at the current position, and then increments the position.index: Byte index.
 // value: The hex string to be added.
 func (g *GXByteBuffer) SetHexStringByIndex(index int, value string) {
 	tmp := buffer.HexToBytes(value)
-	g.SetAt(tmp, index, len(tmp)-index)
+	_ = g.SetAt(tmp, index, len(tmp)-index)
 }
 
-// setHexString returns the push the given hex string as byte array into this buffer at the current position, and then increments the position.value: Byte array to add.
+// SetHexStringWithRange appends the given hex string as byte array into this buffer at the current position, and then increments the position.value: Byte array to add.
 // index: Byte index.
 // count: Byte count.
 func (g *GXByteBuffer) SetHexStringWithRange(value string, index int, count int) {
 	tmp := HexToBytes(value)
-	g.SetAt(tmp, index, count)
+	_ = g.SetAt(tmp, index, count)
 }
 
 // SetObjectCount writes the length of a constructed object into the buffer using ASN.1 length encoding.
@@ -979,7 +986,7 @@ func GetObjectCount(data *GXByteBuffer) (int, error) {
 	return 0, fmt.Errorf("invalid object count header: 0x%X", ch)
 }
 
-// remaining returns the get remaining data.
+// Remaining returns remaining data.
 //
 //	Returns: Remaining data as byte array.
 func (g *GXByteBuffer) Remaining() ([]byte, error) {

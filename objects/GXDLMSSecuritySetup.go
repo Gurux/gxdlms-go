@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"crypto/ecdsa"
@@ -52,6 +45,8 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSSecuritySetup stores security policy, key material, and certificate metadata.
+//
 // Online help:
 // https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSSecuritySetup
 type GXDLMSSecuritySetup struct {
@@ -101,10 +96,10 @@ func (g *GXDLMSSecuritySetup) Guek() []byte {
 
 func validateKeyLength(suite enums.SecuritySuite, value []byte) error {
 	if suite == enums.SecuritySuite2 && len(value) != 32 && len(value) != 0 {
-		return fmt.Errorf("Invalid key length. Key length must be 32 bytes for suite 2.")
+		return fmt.Errorf("invalid key length. Key length must be 32 bytes for suite 2")
 	}
 	if suite != enums.SecuritySuite2 && len(value) != 16 && len(value) != 0 {
-		return fmt.Errorf("Invalid key length. Key length must be 16 bytes for suite 0 or suite 1.")
+		return fmt.Errorf("invalid key length. Key length must be 16 bytes for suite 0 or suite 1")
 	}
 	return nil
 }
@@ -164,39 +159,15 @@ func (g *GXDLMSSecuritySetup) SetSecurityPolicy(value enums.SecurityPolicy) erro
 		case enums.SecurityPolicyAuthenticatedEncrypted:
 			break
 		default:
-			return fmt.Errorf("Invalid security policy value %v for Version 0.", value)
+			return fmt.Errorf("invalid security policy value %v for Version 0", value)
 		}
 	} else if g.Version == 1 {
 		if (int(value) & 0x3) != 0 {
-			return fmt.Errorf("Invalid security policy value %v for Version 1.", value)
+			return fmt.Errorf("invalid security policy value %v for Version 1", value)
 		}
 	}
 	g.securityPolicy = value
 	return nil
-}
-
-// Parameters:
-//
-//	security: Security level.
-//
-// Returns:
-//
-//	Integer value of security level.
-func (g *GXDLMSSecuritySetup) getSecurityValue(security enums.Security) (int, error) {
-	var value int
-	switch security {
-	case enums.SecurityNone:
-		value = 0
-	case enums.SecurityAuthentication:
-		value = 1
-	case enums.SecurityEncryption:
-		value = 2
-	case enums.SecurityAuthenticationEncryption:
-		value = 3
-	default:
-		return 0, fmt.Errorf("Invalid Security enum.")
-	}
-	return value, nil
 }
 
 // VerifyIssuer returns the verify that issuer is in types.Asn1 format.
@@ -268,7 +239,7 @@ func getEcc(suite enums.SecuritySuite) enums.Ecc {
 func (g *GXDLMSSecuritySetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	var err error
 	if g.SecuritySuite == enums.SecuritySuite0 && e.Index > 3 {
-		return nil, fmt.Errorf("Invalid security suite version.")
+		return nil, fmt.Errorf("invalid security suite version")
 	}
 	switch e.Index {
 	case 1:
@@ -282,7 +253,9 @@ func (g *GXDLMSSecuritySetup) Invoke(settings *settings.GXDLMSSettings, e *inter
 	case 5:
 		return g.generateCertificateRequest(settings, e)
 	case 6:
-		g.importCertificate(settings, e)
+		if err := g.importCertificate(settings, e); err != nil {
+			return nil, err
+		}
 	case 7:
 		return g.exportCertificate(e)
 	case 8:
@@ -379,7 +352,7 @@ func (g *GXDLMSSecuritySetup) exportCertificate(e *internal.ValueEventArgs) ([]b
 
 func (g *GXDLMSSecuritySetup) generateKeyPair(e *internal.ValueEventArgs) error {
 	if g.SecuritySuite == enums.SecuritySuite0 {
-		return fmt.Errorf("Invalid security suite version.")
+		return fmt.Errorf("invalid security suite version")
 	}
 	key := enums.CertificateType(e.Parameters.(int))
 	value, err := types.GXEcdsaGenerateKeyPair(getEcc(g.SecuritySuite))
@@ -426,24 +399,49 @@ func (g *GXDLMSSecuritySetup) generateCertificateRequest(settings *settings.GXDL
 }
 
 func (g *GXDLMSSecuritySetup) keyTransfer(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	for _, item := range e.Parameters.([]any) {
-		type_ := enums.GlobalKeyType(item.([]any)[0].(int))
-		data := item.([]any)[1].([]byte)
-		ret, err := internal.Decrypt(settings.Kek, data)
-		if err != nil {
-			return err
+	list, listError := cosemArray(e.Parameters)
+	if listError != nil || len(list) == 0 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil
+	}
+	pending := map[uint64][]byte{}
+	for _, value := range list {
+		item, itemError := cosemStructure(value, 2)
+		if itemError != nil {
+			e.Error = enums.ErrorCodeReadWriteDenied
+			return nil
 		}
-		switch type_ {
+		id, err := cosemUint(item[0], 8)
+		if err != nil || id > 3 {
+			e.Error = enums.ErrorCodeReadWriteDenied
+			return nil
+		}
+		if _, exists := pending[id]; exists {
+			e.Error = enums.ErrorCodeReadWriteDenied
+			return nil
+		}
+		wrapped, ok := item[1].([]byte)
+		if !ok {
+			e.Error = enums.ErrorCodeReadWriteDenied
+			return nil
+		}
+		key, err := internal.Decrypt(settings.Kek, wrapped)
+		if err != nil || len(key) != 16 {
+			e.Error = enums.ErrorCodeReadWriteDenied
+			return nil
+		}
+		pending[id] = key
+	}
+	for id, key := range pending {
+		switch enums.GlobalKeyType(id) {
 		case enums.GlobalKeyTypeUnicastEncryption:
-			g.guek = ret
+			g.guek = key
 		case enums.GlobalKeyTypeBroadcastEncryption:
-			g.gbek = ret
+			g.gbek = key
 		case enums.GlobalKeyTypeAuthentication:
-			g.gak = ret
+			g.gak = key
 		case enums.GlobalKeyTypeKek:
-			g.Kek = ret
-		default:
-			e.Error = enums.ErrorCodeInconsistentClass
+			g.Kek = key
 		}
 	}
 	return nil
@@ -496,7 +494,9 @@ func (g *GXDLMSSecuritySetup) invokeKeyAgreement(settings *settings.GXDLMSSettin
 			if settings.Cipher.EphemeralKeyPair() == nil {
 				ret, err := types.GXEcdsaGenerateKeyPair(getEcc(g.SecuritySuite))
 				if err == nil {
-					settings.Cipher.SetEphemeralKeyPair(ret)
+					if err := settings.Cipher.SetEphemeralKeyPair(ret); err != nil {
+						return nil, err
+					}
 				}
 			}
 		}
@@ -595,7 +595,9 @@ func (g *GXDLMSSecuritySetup) getSertificates() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(g.serverCertificates), &bb)
+	if err := types.SetObjectCount(len(g.serverCertificates), &bb); err != nil {
+		return nil, err
+	}
 	for _, it := range g.serverCertificates {
 		ret, err := types.Asn1FromByteArray(it.RawData())
 		if err != nil {
@@ -606,7 +608,9 @@ func (g *GXDLMSSecuritySetup) getSertificates() ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(6, &bb)
+		if err := types.SetObjectCount(6, &bb); err != nil {
+			return nil, err
+		}
 		err = bb.SetUint8(uint8(enums.DataTypeEnum))
 		if err != nil {
 			return nil, err
@@ -849,6 +853,8 @@ func (g *GXDLMSSecuritySetup) SetValue(settings *settings.GXDLMSSettings, e *int
 
 // NewGXDLMSSecuritySetup creates a new security setup object instance.
 //
+// It initializes version one, empty certificate collections, and the reference
+// suite-zero demonstration keys. Each instance owns independent key storage.
 // The function validates `ln` before creating the object.
 // `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSSecuritySetup(ln string, sn int16) (*GXDLMSSecuritySetup, error) {
@@ -858,10 +864,16 @@ func NewGXDLMSSecuritySetup(ln string, sn int16) (*GXDLMSSecuritySetup, error) {
 	}
 	return &GXDLMSSecuritySetup{
 		GXDLMSObject: GXDLMSObject{
+			Version:     1,
 			objectType:  enums.ObjectTypeSecuritySetup,
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		Certificates:       GXDLMSCertificateCollection{},
+		serverCertificates: types.GXx509CertificateCollection{},
+		guek:               []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
+		gbek:               []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
+		gak:                []byte{0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8, 0xd9, 0xda, 0xdb, 0xdc, 0xdd, 0xde, 0xdf},
 	}, nil
 }
 
@@ -882,7 +894,7 @@ func (g *GXDLMSSecuritySetup) Load(reader *GXXmlReader) error {
 	}
 	g.SecuritySuite = enums.SecuritySuite(ret)
 	if g.SecuritySuite != enums.SecuritySuite0 && g.Version == 0 {
-		return fmt.Errorf("Security suite %s is not available for Suite 0", g.SecuritySuite.String())
+		return fmt.Errorf("security suite %s is not available for Suite 0", g.SecuritySuite.String())
 	}
 	str, err := reader.ReadElementContentAsString("ClientSystemTitle", "")
 	if err != nil {
@@ -948,7 +960,9 @@ func (g *GXDLMSSecuritySetup) Load(reader *GXXmlReader) error {
 				return err
 			}
 		}
-		reader.ReadEndElement("Certificates")
+		if err := reader.ReadEndElement("Certificates"); err != nil {
+			return err
+		}
 	}
 	str, err = reader.ReadElementContentAsString("SigningKey", "")
 	if err != nil {
@@ -1071,9 +1085,13 @@ func (g *GXDLMSSecuritySetup) Save(writer *GXXmlWriter) error {
 		return err
 	}
 	if g.Certificates != nil {
-		writer.WriteStartElement("Certificates")
+		if err := writer.WriteStartElement("Certificates"); err != nil {
+			return err
+		}
 		for _, it := range g.Certificates {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Entity", int(it.Entity))
 			if err != nil {
 				return err
@@ -1098,9 +1116,13 @@ func (g *GXDLMSSecuritySetup) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	if g.signingKey != nil {
 		kp, err := types.NewGXPkcs8FromKeys(g.signingKey)
@@ -1133,14 +1155,18 @@ func (g *GXDLMSSecuritySetup) Save(writer *GXXmlWriter) error {
 		}
 	}
 	if len(g.serverCertificates) != 0 {
-		writer.WriteStartElement("ServerCertificates")
+		if err := writer.WriteStartElement("ServerCertificates"); err != nil {
+			return err
+		}
 		for _, it := range g.serverCertificates {
 			err = writer.WriteElementString("Cert", it.ToDer())
 			if err != nil {
 				return err
 			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	if g.guek != nil {
 		err = writer.WriteElementString("Guek", types.ToHex(g.guek, false))
@@ -1184,31 +1210,19 @@ func (g *GXDLMSSecuritySetup) PostLoad(reader *GXXmlReader) error {
 //
 //	settings: DLMS settings.
 func (g *GXDLMSSecuritySetup) ApplyKeys(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	for _, t := range e.Parameters.([]any) {
-		item := t.([]any)
-		type_ := enums.GlobalKeyType(item[0].(int))
-		data := item[1].([]byte)
-		key, err := internal.Decrypt(settings.Kek, data)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		switch type_ {
-		case enums.GlobalKeyTypeUnicastEncryption:
-			err = settings.Cipher.SetBlockCipherKey(key)
-		case enums.GlobalKeyTypeBroadcastEncryption:
-			err = settings.Cipher.SetBroadcastBlockCipherKey(key)
-		case enums.GlobalKeyTypeAuthentication:
-			err = settings.Cipher.SetAuthenticationKey(key)
-		case enums.GlobalKeyTypeKek:
-			settings.Kek = key
-		default:
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		if err != nil {
-			return err
-		}
+	if e.Error != 0 || e.Index != 2 {
+		return nil
 	}
+	if err := settings.Cipher.SetBlockCipherKey(g.guek); err != nil {
+		return err
+	}
+	if err := settings.Cipher.SetAuthenticationKey(g.gak); err != nil {
+		return err
+	}
+	if err := settings.Cipher.SetBroadcastBlockCipherKey(g.gbek); err != nil {
+		return err
+	}
+	settings.Kek = g.Kek
 	return nil
 }
 
@@ -1245,7 +1259,7 @@ func (g *GXDLMSSecuritySetup) Activate(client IGXDLMSClient, policy enums.Securi
 func (g *GXDLMSSecuritySetup) GlobalKeyTransfer(client IGXDLMSClient, kek []byte, list []types.GXKeyValuePair[enums.GlobalKeyType, []byte]) ([][]byte, error) {
 	var err error
 	if len(list) == 0 {
-		return nil, errors.New("Invalid list. It is empty.")
+		return nil, errors.New("invalid list. It is empty")
 	}
 	bb := types.GXByteBuffer{}
 	err = bb.SetUint8(enums.DataTypeArray)
@@ -1296,7 +1310,7 @@ func (g *GXDLMSSecuritySetup) KeyAgreement(client IGXDLMSClient,
 	list []types.GXKeyValuePair[enums.GlobalKeyType, []byte]) ([][]byte, error) {
 	var err error
 	if len(list) == 0 {
-		return nil, errors.New("Invalid list. It is empty.")
+		return nil, errors.New("invalid list. It is empty")
 	}
 	bb := types.GXByteBuffer{}
 	err = bb.SetUint8(enums.DataTypeArray)
@@ -1333,7 +1347,7 @@ func getCipheting(client IGXDLMSClient) settings.GXICipher {
 	return client.Settings().Cipher
 }
 
-// KeyAgreement returns the agree on global unicast encryption key.
+// KeyAgreementFromClient builds the client key-agreement request for global unicast encryption.
 //
 // Parameters:
 //
@@ -1346,13 +1360,13 @@ func getCipheting(client IGXDLMSClient) settings.GXICipher {
 func (g *GXDLMSSecuritySetup) KeyAgreementFromClient(client IGXDLMSClient) ([][]byte, error) {
 	var err error
 	if g.Version == 0 {
-		return nil, errors.New("Public and private key isn't implemented for version 0.")
+		return nil, errors.New("public and private key isn't implemented for version 0")
 	}
 	if getCipheting(client).EphemeralKeyPair().Value == nil {
-		return nil, errors.New("Invalid Ephemeral key.")
+		return nil, errors.New("invalid Ephemeral key")
 	}
 	if getCipheting(client).SigningKeyPair().Value == nil {
-		return nil, errors.New("Invalid Signiture key.")
+		return nil, errors.New("invalid Signiture key")
 	}
 	bb := types.GXByteBuffer{}
 	ek := getCipheting(client).EphemeralKeyPair()
@@ -1514,7 +1528,9 @@ func (g *GXDLMSSecuritySetup) ExportCertificateByEntity(client IGXDLMSClient,
 //
 //	Generated action.
 func (g *GXDLMSSecuritySetup) ExportCertificateBySerial(client IGXDLMSClient, serialNumber big.Int, issuer []byte) ([][]byte, error) {
-	g.VerifyIssuer(issuer)
+	if err := g.VerifyIssuer(issuer); err != nil {
+		return nil, err
+	}
 	bb := types.GXByteBuffer{}
 	err := bb.SetUint8(enums.DataTypeStructure)
 	if err != nil {
@@ -1633,7 +1649,9 @@ func (g *GXDLMSSecuritySetup) RemoveCertificateByEntity(client IGXDLMSClient,
 func (g *GXDLMSSecuritySetup) RemoveCertificateBySerial(client IGXDLMSClient,
 	serialNumber big.Int,
 	issuer []byte) ([][]byte, error) {
-	g.VerifyIssuer(issuer)
+	if err := g.VerifyIssuer(issuer); err != nil {
+		return nil, err
+	}
 	bb := types.GXByteBuffer{}
 	err := bb.SetUint8(enums.DataTypeStructure)
 	if err != nil {
@@ -1674,7 +1692,7 @@ func (g *GXDLMSSecuritySetup) RemoveCertificateBySerial(client IGXDLMSClient,
 	return client.Method(g, 8, bb.Array(), enums.DataTypeStructure)
 }
 
-// UpdateEphemeralKeys returns the update ephemeral keys.
+// UpdateEphemeralKeys validates decoded agreement data and updates the client's ephemeral keys.
 //
 // Returns:
 //
@@ -1684,7 +1702,7 @@ func (g *GXDLMSSecuritySetup) UpdateEphemeralKeys(client IGXDLMSClient, value []
 	return g.UpdateEphemeralKeysFromByteBuffer(client, bb)
 }
 
-// UpdateEphemeralKeys returns the update ephemeral keys.
+// UpdateEphemeralKeysFromByteBuffer decodes an agreement reply and updates the client's ephemeral keys.
 //
 // Parameters:
 //
@@ -1704,7 +1722,7 @@ func (g *GXDLMSSecuritySetup) UpdateEphemeralKeysFromByteBuffer(client IGXDLMSCl
 		return nil, err
 	}
 	if ret != uint8(enums.DataTypeArray) {
-		return nil, errors.New("Invalid tag.")
+		return nil, errors.New("invalid tag")
 	}
 	chipering := getCipheting(client)
 	c, err := types.NewGXEcdsaFromPublicKey(chipering.EphemeralKeyPair().Key)
@@ -1722,42 +1740,42 @@ func (g *GXDLMSSecuritySetup) UpdateEphemeralKeysFromByteBuffer(client IGXDLMSCl
 			return nil, err
 		}
 		if ret != uint8(enums.DataTypeStructure) {
-			return nil, errors.New("Invalid tag.")
+			return nil, errors.New("invalid tag")
 		}
 		ret, err = value.Uint8()
 		if err != nil {
 			return nil, err
 		}
 		if ret != 2 {
-			return nil, errors.New("Invalid length.")
+			return nil, errors.New("invalid length")
 		}
 		ret, err = value.Uint8()
 		if err != nil {
 			return nil, err
 		}
 		if ret != uint8(enums.DataTypeEnum) {
-			return nil, errors.New("Invalid key id data type.")
+			return nil, errors.New("invalid key id data type")
 		}
 		keyId, err := value.Uint8()
 		if err != nil {
 			return nil, err
 		}
 		if keyId > 4 {
-			return nil, errors.New("Invalid key type.")
+			return nil, errors.New("invalid key type")
 		}
 		ret, err = value.Uint8()
 		if err != nil {
 			return nil, err
 		}
 		if ret != uint8(enums.DataTypeOctetString) {
-			return nil, errors.New("Invalid tag.")
+			return nil, errors.New("invalid tag")
 		}
 		len_, err := types.GetObjectCount(value)
 		if err != nil {
 			return nil, err
 		}
 		if len_ != 128 {
-			return nil, errors.New("Invalid length.")
+			return nil, errors.New("invalid length")
 		}
 		// Get ephemeral public key server.
 		key := types.GXByteBuffer{}
@@ -1788,7 +1806,7 @@ func (g *GXDLMSSecuritySetup) UpdateEphemeralKeysFromByteBuffer(client IGXDLMSCl
 			return nil, err
 		}
 		if !ret2 {
-			return nil, errors.New("Invalid signature.")
+			return nil, errors.New("invalid signature")
 		}
 		z, err := c.GenerateSecret(targetEphemeralKey)
 		if err != nil {

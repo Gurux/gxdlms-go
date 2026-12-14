@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -34,7 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// This class is used to count repetition delay for the next push message.
+// GXRepetitionDelay this class is used to count repetition delay for the next push message.
 type GXRepetitionDelay struct {
 	// The minimum delay until a next push attempt is started in seconds.
 	Min uint16

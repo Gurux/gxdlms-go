@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,8 +41,10 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// MBusEncryptionKeyStatus represents the mbus encryption key status.
 type MBusEncryptionKeyStatus int
 
+// Values for MBusEncryptionKeyStatus.
 const (
 	MBusEncryptionKeyStatusNoEncryptionKey MBusEncryptionKeyStatus = iota
 	MBusEncryptionKeyStatusEncryptionKeySet
@@ -97,10 +99,10 @@ func (g MBusEncryptionKeyStatus) String() string {
 // AllMBusEncryptionKeyStatus returns a slice containing all defined MBusEncryptionKeyStatus values.
 func AllMBusEncryptionKeyStatus() []MBusEncryptionKeyStatus {
 	return []MBusEncryptionKeyStatus{
-	MBusEncryptionKeyStatusNoEncryptionKey,
-	MBusEncryptionKeyStatusEncryptionKeySet,
-	MBusEncryptionKeyStatusEncryptionKeyTransferred,
-	MBusEncryptionKeyStatusEncryptionKeySetAndTransferred,
-	MBusEncryptionKeyStatusEncryptionKeyInUse,
+		MBusEncryptionKeyStatusNoEncryptionKey,
+		MBusEncryptionKeyStatusEncryptionKeySet,
+		MBusEncryptionKeyStatusEncryptionKeyTransferred,
+		MBusEncryptionKeyStatusEncryptionKeySetAndTransferred,
+		MBusEncryptionKeyStatusEncryptionKeyInUse,
 	}
 }

@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// SingleActionScheduleType represents the single action schedule type.
 type SingleActionScheduleType int
 
 const (

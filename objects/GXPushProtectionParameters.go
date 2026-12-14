@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -38,7 +38,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
-// Push protection parameters.
+// GXPushProtectionParameters push protection parameters.
 type GXPushProtectionParameters struct {
 	// Protection type.
 	ProtectionType enums.ProtectionType

@@ -1,3 +1,29 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
+//
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
 package internal
 
 import (
@@ -6,6 +32,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"reflect"
 	"strconv"
@@ -29,11 +56,14 @@ var LLCSendBytes = []byte{0xE6, 0xE6, 0x00}
 // LLCReplyBytes are the received LLC bytes.
 var LLCReplyBytes = []byte{0xE6, 0xE7, 0x00}
 
+// CipheringHeaderSize is the security-control, invocation-counter and authentication-tag overhead.
 const CipheringHeaderSize = 7 + 12 + 3 // Security control + invocation counter + length bytes
 
+// GXCommon identifies the shared protocol conversion utilities.
 type GXCommon struct {
 }
 
+// IsHexString reports whether value contains hexadecimal digits and optional spaces.
 func IsHexString(value string) bool {
 	if value == "" {
 		return false
@@ -47,6 +77,7 @@ func IsHexString(value string) bool {
 	return true
 }
 
+// HexToBytes decodes spaced hexadecimal text and returns an error for invalid characters.
 func HexToBytes(value string) ([]byte, error) {
 	if value == "" {
 		return []byte{}, nil
@@ -57,6 +88,7 @@ func HexToBytes(value string) ([]byte, error) {
 	return buffer.HexToBytes(value), nil
 }
 
+// ToHex formats a bounded byte range as hexadecimal, optionally separating bytes with spaces.
 func ToHex(bytes []byte, addSpace bool, index int, count int) string {
 	if bytes == nil || count <= 0 || index < 0 || index >= len(bytes) {
 		return ""
@@ -67,6 +99,7 @@ func ToHex(bytes []byte, addSpace bool, index int, count int) string {
 	return buffer.ToHexWithRange(bytes, addSpace, index, count)
 }
 
+// GetDataType returns the Go reflection type representing a protocol data type, or an unsupported-type error.
 func GetDataType(dt enums.DataType) (reflect.Type, error) {
 	switch dt {
 	case enums.DataTypeArray:
@@ -108,9 +141,20 @@ func GetDataType(dt enums.DataType) (reflect.Type, error) {
 	}
 }
 
+// GetDLMSDataType identifies the protocol type of supported Go values, including typed COSEM containers and wrappers.
 func GetDLMSDataType(dt reflect.Type) (enums.DataType, error) {
 	if dt == nil {
 		return enums.DataTypeNone, nil
+	}
+	switch dt {
+	case reflect.TypeOf(types.GXEnum{}), reflect.TypeOf(&types.GXEnum{}):
+		return enums.DataTypeEnum, nil
+	case reflect.TypeOf(types.GXDate{}), reflect.TypeOf(&types.GXDate{}):
+		return enums.DataTypeDate, nil
+	case reflect.TypeOf(types.GXTime{}), reflect.TypeOf(&types.GXTime{}):
+		return enums.DataTypeTime, nil
+	case reflect.TypeOf(types.GXDateTime{}), reflect.TypeOf(&types.GXDateTime{}):
+		return enums.DataTypeDateTime, nil
 	}
 	if dt == reflect.TypeOf(types.GXArray{}) || dt == reflect.TypeOf([]any{}) {
 		return enums.DataTypeArray, nil
@@ -160,7 +204,7 @@ func GetDLMSDataType(dt reflect.Type) (enums.DataType, error) {
 	if dt == reflect.TypeOf([]byte{}) {
 		return enums.DataTypeOctetString, nil
 	}
-	if dt == reflect.TypeOf(time.Time{}) {
+	if dt == reflect.TypeOf(time.Time{}) || dt == reflect.TypeOf(&time.Time{}) {
 		return enums.DataTypeDateTime, nil
 	}
 	if dt == reflect.TypeOf(types.GXByteBuffer{}) {
@@ -169,6 +213,7 @@ func GetDLMSDataType(dt reflect.Type) (enums.DataType, error) {
 	return enums.DataTypeNone, fmt.Errorf("unknown DLMS data type for %v", dt)
 }
 
+// GetDataTypeSize returns the fixed encoded width, or -1 for variable-sized or unsupported types.
 func GetDataTypeSize(dt enums.DataType) int {
 	switch dt {
 	case enums.DataTypeNone, enums.DataTypeArray, enums.DataTypeStructure, enums.DataTypeOctetString,
@@ -197,6 +242,7 @@ func GetDataTypeSize(dt enums.DataType) int {
 	}
 }
 
+// GetData decodes one A-XDR value and updates info.Complete when additional octets are needed. Malformed values return an error.
 func GetData(settings *settings.GXDLMSSettings, data *types.GXByteBuffer, info *GXDataInfo) (any, error) {
 	var value any
 	startIndex := data.Position()
@@ -222,9 +268,27 @@ func GetData(settings *settings.GXDLMSSettings, data *types.GXByteBuffer, info *
 	}
 	if data.Available() == 0 {
 		info.Complete = false
+		if info.Type == enums.DataTypeCompactArray {
+			if err := data.SetPosition(startIndex); err != nil {
+				return nil, err
+			}
+			if !knownType {
+				info.Type = enums.DataTypeNone
+			}
+		}
 		return nil, nil
 	}
 	switch info.Type {
+	case enums.DataTypeCompactArray:
+		value, err = getCompactArray(settings, data, info)
+		if !info.Complete {
+			if err := data.SetPosition(startIndex); err != nil {
+				return nil, err
+			}
+			if !knownType {
+				info.Type = enums.DataTypeNone
+			}
+		}
 	case enums.DataTypeArray, enums.DataTypeStructure:
 		value, err = getArray(settings, data, info, startIndex)
 		if err != nil {
@@ -233,7 +297,15 @@ func GetData(settings *settings.GXDLMSSettings, data *types.GXByteBuffer, info *
 	case enums.DataTypeBoolean:
 		value = getBoolean(data, info)
 	case enums.DataTypeBitString:
-		value = getBitString(data, info)
+		value, err = getBitString(data, info)
+		if !info.Complete {
+			if err := data.SetPosition(startIndex); err != nil {
+				return nil, err
+			}
+			if !knownType {
+				info.Type = enums.DataTypeNone
+			}
+		}
 	case enums.DataTypeInt32:
 		value = getInt32(data, info)
 	case enums.DataTypeInt8:
@@ -301,7 +373,7 @@ func getOctetString(settings *settings.GXDLMSSettings, buff *types.GXByteBuffer,
 		}
 	}
 	value := make([]byte, len_)
-	buff.Get(value)
+	_ = buff.Get(value)
 	if info.Xml != nil {
 		if info.Xml.Comments && len(value) != 0 {
 			// This might be logical name.
@@ -367,7 +439,7 @@ func getString(buff *types.GXByteBuffer, info *GXDataInfo, knownType bool) any {
 	var value string
 	if len_ > 0 {
 		tmp := make([]byte, len_)
-		buff.Get(tmp)
+		_ = buff.Get(tmp)
 		value = string(tmp)
 	} else {
 		value = ""
@@ -376,7 +448,7 @@ func getString(buff *types.GXByteBuffer, info *GXDataInfo, knownType bool) any {
 		if info.Xml.ShowStringAsHex {
 			info.Xml.AppendLine(info.Xml.GetDataType(info.Type), "Value", ToHex(buff.Array(), false, buff.Position()-len_, len_))
 		} else {
-			info.Xml.AppendLine(info.Xml.GetDataType(info.Type), "Value", strings.Replace(value, "\"", "'", -1))
+			info.Xml.AppendLine(info.Xml.GetDataType(info.Type), "Value", value)
 		}
 	}
 	return value
@@ -432,23 +504,34 @@ func getInt32(buff *types.GXByteBuffer, info *GXDataInfo) int32 {
 // /<returns>
 // /Parsed bit string value.
 // /</returns>
-func getBitString(buff *types.GXByteBuffer, info *GXDataInfo) types.GXBitString {
-	cnt, _ := types.GetObjectCount(buff)
-	t := float64(cnt)
-	t /= 8
-	if cnt%8 != 0 {
-		t++
+func getBitString(buff *types.GXByteBuffer, info *GXDataInfo) (types.GXBitString, error) {
+	cnt, err := compactObjectCount(buff)
+	if err != nil {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			info.Complete = false
+			return types.GXBitString{}, nil
+		}
+		return types.GXBitString{}, err
 	}
-	byteCnt := int(math.Floor(t))
+	byteCnt := cnt / 8
+	if cnt%8 != 0 {
+		byteCnt++
+	}
 	// If there is not enough data available.
 	if buff.Available() < byteCnt {
 		info.Complete = false
-		return types.GXBitString{}
+		return types.GXBitString{}, nil
 	}
 	ret := make([]byte, byteCnt)
-	buff.Get(ret)
-	bs, _ := types.NewGXBitString(ret, 0)
-	return *bs
+	_ = buff.Get(ret)
+	bs, err := types.NewGXBitString(ret, (8-cnt%8)%8)
+	if err != nil {
+		return types.GXBitString{}, err
+	}
+	if info.Xml != nil {
+		info.Xml.AppendLine(info.Xml.GetDataType(info.Type), "Value", bs.String())
+	}
+	return *bs, nil
 }
 
 // getBoolean retrieves a Boolean value from DLMS data.
@@ -537,7 +620,7 @@ func getUtf8String(buff *types.GXByteBuffer, info *GXDataInfo, knownType bool) a
 	}
 	if len_ > 0 {
 		tmp := make([]byte, len_)
-		buff.Get(tmp)
+		_ = buff.Get(tmp)
 		value = string(tmp)
 	} else {
 		value = ""
@@ -575,7 +658,9 @@ func getArray(opts *settings.GXDLMSSettings, buff *types.GXByteBuffer, info *GXD
 			if info.Xml != nil {
 				info.Xml.AppendComment(fmt.Sprintf("Error: Not enough data. %d rows are missing.", info.Count-pos))
 			}
-			buff.SetPosition(startIndex)
+			if err := buff.SetPosition(startIndex); err != nil {
+				return nil, err
+			}
 			info.Complete = false
 			break
 		}
@@ -615,16 +700,30 @@ func getTime(buff *types.GXByteBuffer, info *GXDataInfo) (any, error) {
 	hour, _ := buff.Uint8()
 	minute, _ := buff.Uint8()
 	second, _ := buff.Uint8()
-	ms, _ := buff.Uint8()
-	if ms != 0xFF {
-		ms *= 10
-	} else {
-		ms = 0xff
+	hundredths, _ := buff.Uint8()
+	ms := int(hundredths) * 10
+	skip := enums.DateTimeSkipsNone
+	if hour == 0xff {
+		hour = 0
+		skip |= enums.DateTimeSkipsHour
 	}
-	value, err := types.NewGXTime(int(hour), int(minute), int(second), int(ms))
+	if minute == 0xff {
+		minute = 0
+		skip |= enums.DateTimeSkipsMinute
+	}
+	if second == 0xff {
+		second = 0
+		skip |= enums.DateTimeSkipsSecond
+	}
+	if hundredths == 0xff {
+		ms = 0
+		skip |= enums.DateTimeSkipsMs
+	}
+	value, err := types.NewGXTime(int(hour), int(minute), int(second), ms)
 	if err != nil && info.Xml == nil {
 		return nil, err
 	}
+	value.Skip |= skip
 	if info.Xml != nil {
 		if value != nil {
 			info.Xml.AppendComment(value.ToFormatString(nil, false))
@@ -651,6 +750,10 @@ func getDate(buff *types.GXByteBuffer, info *GXDataInfo) (any, error) {
 	month, _ := buff.Uint8()
 	extra := enums.DateTimeExtraInfoNone
 	skip := enums.DateTimeSkipsNone
+	if year == 0xffff || year == 0 {
+		year = uint16(time.Now().Year())
+		skip |= enums.DateTimeSkipsYear
+	}
 	switch month {
 	case 0, 0xFF:
 		month = 1
@@ -688,6 +791,9 @@ func getDate(buff *types.GXByteBuffer, info *GXDataInfo) (any, error) {
 	ret, _ := buff.Uint8()
 	if ret == 0xFF {
 		value.Skip |= enums.DateTimeSkipsDayOfWeek
+	} else {
+		value.Skip &^= enums.DateTimeSkipsDayOfWeek
+		value.DayOfWeek = int(ret)
 	}
 	if info.Xml != nil {
 		if value != nil {
@@ -787,10 +893,9 @@ func getDateTime(settings *settings.GXDLMSSettings, buff *types.GXByteBuffer, in
 		seconds = 0
 		dt.Skip |= enums.DateTimeSkipsSecond
 	}
-	milliseconds, _ := buff.Uint8()
-	if milliseconds != 0xFF {
-		milliseconds *= 10
-	} else {
+	hundredths, _ := buff.Uint8()
+	milliseconds := int(hundredths) * 10
+	if hundredths == 0xff {
 		milliseconds = 0
 		dt.Skip |= enums.DateTimeSkipsMs
 	}
@@ -844,7 +949,7 @@ func getFloat64(buff *types.GXByteBuffer, info *GXDataInfo) float64 {
 			info.Xml.AppendComment(strconv.FormatFloat(value, 'f', -1, 64))
 		}
 		tmp := types.NewGXByteBuffer()
-		SetData(nil, tmp, enums.DataTypeFloat64, value)
+		_ = SetData(nil, tmp, enums.DataTypeFloat64, value)
 		info.Xml.AppendLine(info.Xml.GetDataType(info.Type), "Value", ToHex(tmp.Array(), false, 1, tmp.Size()-1))
 	}
 	return value
@@ -872,7 +977,7 @@ func getFloat32(buff *types.GXByteBuffer, info *GXDataInfo) float32 {
 			info.Xml.AppendComment(strconv.FormatFloat(float64(value), 'f', -1, 32))
 		}
 		tmp := types.NewGXByteBuffer()
-		SetData(nil, tmp, enums.DataTypeFloat32, value)
+		_ = SetData(nil, tmp, enums.DataTypeFloat32, value)
 		info.Xml.AppendLine(info.Xml.GetDataType(info.Type), "Value", ToHex(tmp.Array(), false, 1, tmp.Size()-1))
 	}
 	return value
@@ -970,7 +1075,20 @@ func getUint16(buff *types.GXByteBuffer, info *GXDataInfo) uint16 {
 	return value
 }
 
+// SetData appends an AXDR-encoded value of dt to buff. For Array, Structure and CompactArray,
+// a []byte value is an already encoded container, including its type and count,
+// and is copied unchanged. Typed slices are encoded recursively. A nonnil s must
+// be *settings.GXDLMSSettings. Serialization and buffer errors are returned.
 func SetData(s any, buff *types.GXByteBuffer, dt enums.DataType, value any) error {
+	if raw, ok := value.([]byte); ok && (dt == enums.DataTypeArray || dt == enums.DataTypeStructure || dt == enums.DataTypeCompactArray) {
+		return buff.Set(raw)
+	}
+	if value != nil {
+		v := reflect.ValueOf(value)
+		if v.Kind() == reflect.Pointer && v.IsNil() {
+			value = nil
+		}
+	}
 	var conf *settings.GXDLMSSettings
 	if s != nil {
 		conf = s.(*settings.GXDLMSSettings)
@@ -993,7 +1111,9 @@ func SetData(s any, buff *types.GXByteBuffer, dt enums.DataType, value any) erro
 		default:
 			return fmt.Errorf("invalid value for %v: %T", dt, value)
 		}
-		types.SetObjectCount(len(items), buff)
+		if err := types.SetObjectCount(len(items), buff); err != nil {
+			return err
+		}
 		for _, it := range items {
 			dt2, err := GetDLMSDataType(reflect.TypeOf(it))
 			if err != nil {
@@ -1010,50 +1130,45 @@ func SetData(s any, buff *types.GXByteBuffer, dt enums.DataType, value any) erro
 			return buff.SetUint8(1)
 		}
 		return buff.SetUint8(0)
-	case enums.DataTypeInt8:
-		return buff.SetUint8(uint8(value.(int8)))
-	case enums.DataTypeUint8, enums.DataTypeEnum:
-		return buff.SetUint8(value.(uint8))
-	case enums.DataTypeInt16:
-		return buff.SetInt16(value.(int16))
-	case enums.DataTypeUint16:
-		return buff.SetUint16(value.(uint16))
-	case enums.DataTypeInt32:
-		return buff.SetInt32(value.(int32))
-	case enums.DataTypeUint32:
-		return buff.SetUint32(value.(uint32))
-	case enums.DataTypeInt64:
-		return buff.SetInt64(value.(int64))
-	case enums.DataTypeUint64:
-		return buff.SetInt64(int64(value.(uint64)))
+	case enums.DataTypeInt8, enums.DataTypeInt16, enums.DataTypeInt32, enums.DataTypeInt64,
+		enums.DataTypeUint8, enums.DataTypeUint16, enums.DataTypeUint32, enums.DataTypeUint64, enums.DataTypeEnum:
+		return setCosemInteger(buff, dt, value)
 	case enums.DataTypeFloat32:
 		return buff.SetFloat(value.(float32))
 	case enums.DataTypeFloat64:
 		return buff.SetDouble(value.(float64))
 	case enums.DataTypeString, enums.DataTypeStringUTF8:
-		if value == nil {
-			return types.SetObjectCount(0, buff)
-		} else {
-			s := value.(string)
-			types.SetObjectCount(len(s), buff)
-			return buff.Set([]byte(s))
+		var data []byte
+		switch v := value.(type) {
+		case nil:
+		case string:
+			data = []byte(v)
+		case []byte:
+			data = v
+		default:
+			return fmt.Errorf("invalid string value: %T", value)
 		}
+		if err := types.SetObjectCount(len(data), buff); err != nil {
+			return err
+		}
+		return buff.Set(data)
 	case enums.DataTypeOctetString:
 		var b []byte
 		switch v := value.(type) {
-		case types.GXDate:
+		case nil:
+		case types.GXDate, *types.GXDate:
 			//Add size
 			if err := buff.SetUint8(5); err != nil {
 				return err
 			}
 			return setDate(conf, buff, value)
-		case types.GXTime:
+		case types.GXTime, *types.GXTime:
 			//Add size
 			if err := buff.SetUint8(4); err != nil {
 				return err
 			}
 			return setTime(conf, buff, value)
-		case types.GXDateTime:
+		case types.GXDateTime, *types.GXDateTime, time.Time, *time.Time:
 			//Add size
 			if err := buff.SetUint8(12); err != nil {
 				return err
@@ -1070,12 +1185,20 @@ func SetData(s any, buff *types.GXByteBuffer, dt enums.DataType, value any) erro
 		default:
 			return fmt.Errorf("invalid octet string value: %T", value)
 		}
-		types.SetObjectCount(len(b), buff)
+		if err := types.SetObjectCount(len(b), buff); err != nil {
+			return err
+		}
 		return buff.Set(b)
 	case enums.DataTypeBitString:
 		return setBitString(buff, value, true)
-	case enums.DataTypeDate, enums.DataTypeTime, enums.DataTypeDateTime:
-		return fmt.Errorf("%v serialization is not implemented", dt)
+	case enums.DataTypeDate:
+		return setDate(conf, buff, value)
+	case enums.DataTypeTime:
+		return setTime(conf, buff, value)
+	case enums.DataTypeDateTime:
+		return setDateTime(conf, buff, value)
+	case enums.DataTypeBcd:
+		return setBcd(buff, value)
 	default:
 		return fmt.Errorf("unsupported DLMS data type: %v", dt)
 	}
@@ -1300,67 +1423,25 @@ func setBcd(buff *types.GXByteBuffer, value any) error {
 	return buff.SetUint8(v)
 }
 
-func setOctetString(buff *types.GXByteBuffer, value any) error {
-	switch v := value.(type) {
-	case string:
-		tmp, err := HexToBytes(v)
-		if err != nil {
-			return err
-		}
-		if err = types.SetObjectCount(len(tmp), buff); err != nil {
-			return err
-		}
-		return buff.Set(tmp)
-	case []byte:
-		if err := types.SetObjectCount(len(v), buff); err != nil {
-			return err
-		}
-		return buff.Set(v)
-	case nil:
-		return types.SetObjectCount(0, buff)
-	default:
-		return fmt.Errorf("invalid data type: %T", value)
-	}
-}
-
-func setUtcString(buff *types.GXByteBuffer, value any) error {
-	if value == nil {
-		return buff.SetUint8(0)
-	}
-	tmp := []byte(fmt.Sprint(value))
-	if err := types.SetObjectCount(len(tmp), buff); err != nil {
-		return err
-	}
-	return buff.Set(tmp)
-}
-
-func setString(buff *types.GXByteBuffer, value any) error {
-	switch v := value.(type) {
-	case []byte:
-		if err := types.SetObjectCount(len(v), buff); err != nil {
-			return err
-		}
-		return buff.Set(v)
-	case nil:
-		return buff.SetUint8(0)
-	default:
-		str := fmt.Sprint(v)
-		if err := types.SetObjectCount(len(str), buff); err != nil {
-			return err
-		}
-		return buff.Set([]byte(str))
-	}
-}
-
 func setBitString(buff *types.GXByteBuffer, value any, addCount bool) error {
 	switch v := value.(type) {
 	case types.GXBitString:
-		value = v.Value()
+		if addCount {
+			if err := types.SetObjectCount(v.Length(), buff); err != nil {
+				return err
+			}
+		}
+		return buff.Set(v.Value())
 	case *types.GXBitString:
 		if v == nil {
 			value = nil
 		} else {
-			value = v.Value()
+			if addCount {
+				if err := types.SetObjectCount(v.Length(), buff); err != nil {
+					return err
+				}
+			}
+			return buff.Set(v.Value())
 		}
 	}
 	switch v := value.(type) {
@@ -1409,11 +1490,13 @@ func setBitString(buff *types.GXByteBuffer, value any, addCount bool) error {
 	}
 }
 
+// ChangeTypeFromByteArray decodes value as an explicitly selected protocol type using the supplied session settings.
 func ChangeTypeFromByteArray(settings *settings.GXDLMSSettings, value []byte, dt enums.DataType) (any, error) {
 	bb := types.NewGXByteBufferWithData(value)
 	return ChangeType(settings, bb, dt)
 }
 
+// ChangeType decodes the buffer as the selected protocol type and returns decoding errors.
 func ChangeType(settings *settings.GXDLMSSettings, value *types.GXByteBuffer, dt enums.DataType) (any, error) {
 	if value == nil {
 		return nil, errors.New("value is nil")
@@ -1433,19 +1516,21 @@ func ChangeType(settings *settings.GXDLMSSettings, value *types.GXByteBuffer, dt
 	return v, nil
 }
 
+// GeneralizedTime formats a timestamp as ASN.1 UTC generalized time.
 func GeneralizedTime(date *time.Time) string {
 	t := date.UTC()
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("%04d", t.Year()))
-	sb.WriteString(fmt.Sprintf("%02d", int(t.Month())))
-	sb.WriteString(fmt.Sprintf("%02d", t.Day()))
-	sb.WriteString(fmt.Sprintf("%02d", t.Hour()))
-	sb.WriteString(fmt.Sprintf("%02d", t.Minute()))
-	sb.WriteString(fmt.Sprintf("%02d", t.Second()))
+	fmt.Fprintf(&sb, "%04d", t.Year())
+	fmt.Fprintf(&sb, "%02d", int(t.Month()))
+	fmt.Fprintf(&sb, "%02d", t.Day())
+	fmt.Fprintf(&sb, "%02d", t.Hour())
+	fmt.Fprintf(&sb, "%02d", t.Minute())
+	fmt.Fprintf(&sb, "%02d", t.Second())
 	sb.WriteByte('Z')
 	return sb.String()
 }
 
+// EncryptManufacturer packs a three-letter manufacturer identifier into its protocol representation.
 func EncryptManufacturer(flagName string) uint16 {
 	if len(flagName) != 3 {
 		return 0
@@ -1454,6 +1539,7 @@ func EncryptManufacturer(flagName string) uint16 {
 	return uint16(f[0]-0x40)<<10 | uint16(f[1]-0x40)<<5 | uint16(f[2]-0x40)
 }
 
+// DecryptManufacturer unpacks the three-letter manufacturer identifier.
 func DecryptManufacturer(value uint16) string {
 	return string([]byte{byte((value>>10)&0x1F + 0x40), byte((value>>5)&0x1F + 0x40), byte(value&0x1F + 0x40)})
 }
@@ -1468,6 +1554,7 @@ func getSerialNumber(st []byte, isIdis bool) int64 {
 	return int64(st[0])<<24 | int64(st[1])<<16 | int64(st[2])<<8 | int64(st[3])
 }
 
+// SystemTitleToString formats a system title according to the selected standard and comment option.
 func SystemTitleToString(standard enums.Standard, st []byte, addComments bool) string {
 	if len(st) != 8 {
 		return buffer.ToHex(st, true)
@@ -1478,22 +1565,25 @@ func SystemTitleToString(standard enums.Standard, st []byte, addComments bool) s
 	if addComments {
 		sb.WriteString(manufacturer)
 		sb.WriteString("\n")
-		sb.WriteString(fmt.Sprintf("%d", serial))
+		fmt.Fprintf(&sb, "%d", serial)
 	} else {
 		sb.WriteString(manufacturer)
-		sb.WriteString(fmt.Sprintf("%d", serial))
+		fmt.Fprintf(&sb, "%d", serial)
 	}
 	return sb.String()
 }
 
+// FromBase64 decodes a base64 string and reports malformed input.
 func FromBase64(value string) ([]byte, error) {
 	return base64.StdEncoding.DecodeString(value)
 }
 
+// ToBase64 encodes octets using standard base64.
 func ToBase64(value []byte) string {
 	return base64.StdEncoding.EncodeToString(value)
 }
 
+// Contains reports whether the supplied collection contains the selected value.
 func Contains[T comparable](slice []T, value T) bool {
 	for _, v := range slice {
 		if v == value {
@@ -1503,6 +1593,7 @@ func Contains[T comparable](slice []T, value T) bool {
 	return false
 }
 
+// InsertAt inserts a value into the supplied slice at the requested position.
 func InsertAt[T any](slice []T, index int, value T) ([]T, error) {
 	if index < 0 || index > len(slice) {
 		return nil, gxcommon.ErrArgumentOutOfRange
@@ -1525,6 +1616,7 @@ func Remove[T comparable](slice []T, value T) []T {
 	return slice
 }
 
+// AnyToDouble converts a supported numeric value to float64 and rejects unsupported types.
 func AnyToDouble(value any) float64 {
 	switch v := value.(type) {
 	case float64:
@@ -1637,7 +1729,7 @@ func Decrypt(kek []byte, input []byte) ([]byte, error) {
 		}
 	}
 	if !bytes.Equal(a, rfc3394IV) {
-		return nil, errors.New("AES key wrapping failed.")
+		return nil, errors.New("aES key wrapping failed")
 	}
 	return block, nil
 }

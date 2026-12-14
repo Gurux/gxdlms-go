@@ -38,7 +38,7 @@ import (
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 // ---------------------------------------------------------------------------
 
-// IGXDLMSBase corresponds to Gurux.DLMS.Objects.IGXDLMSBase.
+// IGXDLMSClient provides client operations used by COSEM objects.
 type IGXDLMSClient interface {
 	Settings() *settings.GXDLMSSettings
 

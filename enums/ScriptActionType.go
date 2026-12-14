@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// ScriptActionType represents the script action type.
 type ScriptActionType int
 
 const (

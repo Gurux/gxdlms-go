@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
@@ -45,14 +38,13 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSUtilityTables
+// GXDLMSUtilityTables represents the corresponding COSEM account or register interface.
 type GXDLMSUtilityTables struct {
 	GXDLMSObject
-	// Table Id.
+	// TableId table Id.
 	TableId uint16
 
-	// Contents of the table
+	// Buffer contents of the table
 	Buffer []byte
 }
 
@@ -61,8 +53,9 @@ func (g *GXDLMSUtilityTables) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes supported server actions and reports protocol errors.
 func (g *GXDLMSUtilityTables) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	return nil, errors.New("Invoke method is not supported in GXDLMSUtilityTables object.")
+	return nil, errors.New("invoke method is not supported in GXDLMSUtilityTables object")
 }
 
 // GetAttributeIndexToRead returns the collection of attributes to read.
@@ -98,12 +91,12 @@ func (g *GXDLMSUtilityTables) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSUtilityTables) GetNames() []string {
-	return []string{"Logical Name", "Table Id", "Length", "Buffer"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterTableId", "CosemAccountRegisterLength", "CosemAccountRegisterBuffer")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSUtilityTables) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(g.Base())
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -154,25 +147,39 @@ func (g *GXDLMSUtilityTables) GetValue(settings *settings.GXDLMSSettings, e *int
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSUtilityTables) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSUtilityTables) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSUtilityTables) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
+		return cosemSetLogicalName(g.Base(), e)
 	case 2:
-		g.TableId = e.Value.(uint16)
+		v, err := cosemUint(e.Value, 16)
+		if err != nil {
+			return err
+		}
+		g.TableId = uint16(v)
 	case 3:
 	case 4:
-		if v, ok := e.Value.(string); ok {
-			g.Buffer = types.HexToBytes(v)
+		var v []byte
+		var err error
+		if text, ok := e.Value.(string); ok {
+			v, err = internal.HexToBytes(text)
 		} else {
-			g.Buffer = e.Value.([]byte)
+			v, err = cosemBytes(e.Value)
 		}
+		if err != nil {
+			return err
+		}
+		g.Buffer = v
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
 	return nil
 }
@@ -224,7 +231,7 @@ func (g *GXDLMSUtilityTables) PostLoad(reader *GXXmlReader) error {
 
 // GetValues returns an array containing the object's current attribute values.
 func (g *GXDLMSUtilityTables) GetValues() []any {
-	return []any{g.LogicalName(), g.TableId, uint16(len(g.Buffer)), g.Buffer}
+	return []any{g.LogicalName(), g.TableId, uint32(len(g.Buffer)), g.Buffer}
 }
 
 // GetDataType returns the device data type of selected attribute index.
@@ -268,3 +275,6 @@ func NewGXDLMSUtilityTables(ln string, sn int16) (*GXDLMSUtilityTables, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSUtilityTables) GetMaxSupportedVersion() int { return 0 }

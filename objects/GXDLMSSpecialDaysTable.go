@@ -1,42 +1,33 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"errors"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -45,11 +36,10 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSSpecialDaysTable
+// GXDLMSSpecialDaysTable models the COSEM scheduling or network interface.
 type GXDLMSSpecialDaysTable struct {
 	GXDLMSObject
-	// Value of COSEM Data object.
+	// Entries value of COSEM Data object.
 	Entries []GXDLMSSpecialDay
 }
 
@@ -83,12 +73,12 @@ func (g *GXDLMSSpecialDaysTable) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSSpecialDaysTable) GetNames() []string {
-	return []string{"Logical Name", "Entries"}
+	return cosemNames(&g.GXDLMSObject, "AuditSpecialDaysTableAttributeLogicalName", "AuditSpecialDaysTableAttributeEntries")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSSpecialDaysTable) GetMethodNames() []string {
-	return []string{"Insert", "Delete"}
+	return cosemNames(&g.GXDLMSObject, "AuditSpecialDaysTableMethodInsert", "AuditSpecialDaysTableMethodDelete")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -133,7 +123,9 @@ func (g *GXDLMSSpecialDaysTable) GetValue(settings *settings.GXDLMSSettings, e *
 			}
 		} else {
 			cnt := len(g.Entries)
-			types.SetObjectCount(cnt, data)
+			if err := types.SetObjectCount(cnt, data); err != nil {
+				return nil, err
+			}
 			if cnt != 0 {
 				for _, it := range g.Entries {
 					err = data.SetUint8(uint8(enums.DataTypeStructure))
@@ -148,7 +140,7 @@ func (g *GXDLMSSpecialDaysTable) GetValue(settings *settings.GXDLMSSettings, e *
 					if err != nil {
 						return nil, err
 					}
-					if settings.Standard == enums.StandardSaudiArabia {
+					if settings != nil && settings.Standard == enums.StandardSaudiArabia {
 						err = internal.SetData(settings, data, enums.DataTypeDate, it.Date)
 					} else {
 						err = internal.SetData(settings, data, enums.DataTypeOctetString, it.Date)
@@ -163,7 +155,8 @@ func (g *GXDLMSSpecialDaysTable) GetValue(settings *settings.GXDLMSSettings, e *
 				}
 			}
 		}
-		return data, nil
+		e.ByteArray = true
+		return data.Array(), nil
 	}
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
@@ -176,42 +169,34 @@ func (g *GXDLMSSpecialDaysTable) GetValue(settings *settings.GXDLMSSettings, e *
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSSpecialDaysTable) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
+func (g *GXDLMSSpecialDaysTable) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
 	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		g.Entries = nil
-		if e.Value != nil {
-			items := []GXDLMSSpecialDay{}
-			for _, tmp := range e.Value.(types.GXArray) {
-				item := tmp.(types.GXStructure)
-				it := GXDLMSSpecialDay{}
-				it.Index = item[0].(uint16)
-				if v, ok := item[1].(types.GXDate); ok {
-					it.Date = v
-				} else if v, ok := item[1].([]byte); ok {
-					ret, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDate)
-					if err != nil {
-						return err
-					}
-					it.Date = ret.(types.GXDate)
-				} else {
-					return errors.New("Invalid date.")
-				}
-				it.DayId = item[2].(byte)
-				items = append(items, it)
-			}
-			g.Entries = items
-		}
-	} else {
-		e.Error = enums.ErrorCodeReadWriteDenied
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
 	}
-	return err
+	if e.Index != 2 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	rows, err := cosemArray(e.Value)
+	if err != nil {
+		return err
+	}
+	items := make([]GXDLMSSpecialDay, 0, len(rows))
+	for _, row := range rows {
+		it, err := specialDayDecode(settings, row)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+		items = append(items, it)
+	}
+	g.Entries = items
+	return nil
 }
 
 // Invoke returns the invokes method.
@@ -223,39 +208,36 @@ func (g *GXDLMSSpecialDaysTable) SetValue(settings *settings.GXDLMSSettings, e *
 func (g *GXDLMSSpecialDaysTable) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	if e.Index != 1 && e.Index != 2 {
 		e.Error = enums.ErrorCodeReadWriteDenied
-	} else {
-		items := []GXDLMSSpecialDay{}
-		if len(g.Entries) != 0 {
-			items = append(items, g.Entries...)
-		}
-		if e.Index == 1 {
-			item := e.Parameters.(types.GXStructure)
-			it := GXDLMSSpecialDay{}
-			it.Index = item[0].(uint16)
-			ret, err := internal.ChangeTypeFromByteArray(settings, item[1].([]byte), enums.DataTypeDate)
-			if err != nil {
-				return nil, err
-			}
-			it.Date = ret.(types.GXDate)
-			it.DayId = item[2].(byte)
-			for _, item2 := range items {
-				if item2.Index == it.Index {
-					internal.Remove(items, item2)
-					break
-				}
-			}
-			items = append(items, it)
-		} else if e.Index == 2 {
-			index := e.Parameters.(uint16)
-			for _, item := range items {
-				if item.Index == index {
-					internal.Remove(items, item)
-					break
-				}
-			}
-		}
-		g.Entries = items
+		return nil, nil
 	}
+	var index uint16
+	var entry GXDLMSSpecialDay
+	if e.Index == 1 {
+		it, err := specialDayDecode(settings, e.Parameters)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
+		}
+		entry = it
+		index = it.Index
+	} else {
+		n, err := cosemUint(e.Parameters, 16)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
+		}
+		index = uint16(n)
+	}
+	items := make([]GXDLMSSpecialDay, 0, len(g.Entries)+1)
+	for _, it := range g.Entries {
+		if it.Index != index {
+			items = append(items, it)
+		}
+	}
+	if e.Index == 1 {
+		items = append(items, entry)
+	}
+	g.Entries = items
 	return nil, nil
 }
 
@@ -293,7 +275,9 @@ func (g *GXDLMSSpecialDaysTable) Load(reader *GXXmlReader) error {
 			}
 			list = append(list, it)
 		}
-		reader.ReadEndElement("Entries")
+		if err := reader.ReadEndElement("Entries"); err != nil {
+			return err
+		}
 	}
 	g.Entries = list
 	return err
@@ -307,9 +291,13 @@ func (g *GXDLMSSpecialDaysTable) Load(reader *GXXmlReader) error {
 func (g *GXDLMSSpecialDaysTable) Save(writer *GXXmlWriter) error {
 	var err error
 	if g.Entries != nil {
-		writer.WriteStartElement("Entries")
+		if err := writer.WriteStartElement("Entries"); err != nil {
+			return err
+		}
 		for _, it := range g.Entries {
-			writer.WriteStartElement("Entry")
+			if err := writer.WriteStartElement("Entry"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Index", it.Index)
 			if err != nil {
 				return err
@@ -322,9 +310,13 @@ func (g *GXDLMSSpecialDaysTable) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -401,7 +393,7 @@ func (g *GXDLMSSpecialDaysTable) GetDataType(index int) (enums.DataType, error) 
 // NewGXDLMSSpecialDaysTable creates a new special days table object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSSpecialDaysTable(ln string, sn int16) (*GXDLMSSpecialDaysTable, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -415,3 +407,36 @@ func NewGXDLMSSpecialDaysTable(ln string, sn int16) (*GXDLMSSpecialDaysTable, er
 		},
 	}, nil
 }
+
+// specialDayDecode validates a complete indexed date and profile identifier.
+func specialDayDecode(s *settings.GXDLMSSettings, value any) (GXDLMSSpecialDay, error) {
+	var result GXDLMSSpecialDay
+	a, err := cosemStructure(value, 3)
+	if err != nil {
+		return result, err
+	}
+	index, err := cosemUint(a[0], 16)
+	if err != nil {
+		return result, err
+	}
+	v, err := internal.Convert(a[1], enums.DataTypeDate)
+	if err != nil {
+		return result, err
+	}
+	date, ok := v.(types.GXDate)
+	if !ok {
+		if p, yes := v.(*types.GXDate); yes && p != nil {
+			date = *p
+		} else {
+			return result, errLPWANInvalidValue
+		}
+	}
+	id, err := cosemUint(a[2], 8)
+	if err != nil {
+		return result, err
+	}
+	return GXDLMSSpecialDay{Index: uint16(index), Date: date, DayId: uint8(id)}, nil
+}
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSSpecialDaysTable) GetMaxSupportedVersion() int { return 0 }

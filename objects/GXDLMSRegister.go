@@ -1,36 +1,29 @@
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
 
 package objects
 
@@ -46,17 +39,15 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-//
-//	https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSRegister
+// GXDLMSRegister represents the corresponding COSEM account or register interface.
 type GXDLMSRegister struct {
 	GXDLMSObject
 	scaler int8
 
-	// Unit of COSEM Register object.
+	// Unit unit of COSEM Register object.
 	Unit enums.Unit
 
-	// Value of COSEM Register object.
+	// Value value of COSEM Register object.
 	Value any
 }
 
@@ -111,12 +102,12 @@ func (g *GXDLMSRegister) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the returns names of attribute indexes.
 func (g *GXDLMSRegister) GetNames() []string {
-	return []string{"Logical Name", "Value", "Scaler and Unit"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterValue", "CosemAccountRegisterScalerandUnit")
 }
 
 // GetMethodNames returns the returns names of method indexes.
 func (g *GXDLMSRegister) GetMethodNames() []string {
-	return []string{"Reset"}
+	return cosemNames(g.Base(), "CosemAccountRegisterReset")
 }
 
 // GetAttributeCount returns the returns amount of attributes.
@@ -142,7 +133,7 @@ func (g *GXDLMSRegister) GetValue(settings *settings.GXDLMSSettings,
 	}
 	if e.Index == 2 {
 		// If client set new value.
-		if !settings.IsServer() && g.scaler != 1 && g.Value != nil {
+		if (settings == nil || !settings.IsServer()) && g.scaler != 0 && g.Value != nil {
 			dt, _ := g.Base().GetDataType(2)
 			if dt == enums.DataTypeNone && g.Value != nil {
 				dt, _ = internal.GetDLMSDataType(reflect.TypeOf(g.Value))
@@ -188,38 +179,34 @@ func (g *GXDLMSRegister) GetValue(settings *settings.GXDLMSSettings,
 // SetValue returns the set value of given attribute.
 // settings: DLMS settings.
 // e: Set parameters.
-func (g *GXDLMSRegister) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSRegister) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
+		return cosemSetLogicalName(g.Base(), e)
 	case 2:
-		if g.scaler != 1 && e.Value != nil && !e.User {
-			if settings != nil && settings.IsServer() {
-				g.Value = e.Value
-			} else {
-				g.Value = internal.AnyToDouble(e.Value) * g.Scaler()
+		v := e.Value
+		if !e.User && (conf == nil || !conf.IsServer()) {
+			v, err = registerScaledValue(v, g.Scaler())
+			if err != nil {
+				break
 			}
-		} else {
-			g.Value = e.Value
 		}
+		g.Value = v
 	case 3:
-		if e.Value == nil {
-			g.scaler = 1
-			g.Unit = enums.UnitNone
-		} else {
-			arr := e.Value.(types.GXStructure)
-			if len(arr) == 2 {
-				g.scaler = arr[0].(int8)
-				g.Unit = enums.Unit((arr[1].(types.GXEnum).Value))
-			}
+		var exponent int8
+		var unit enums.Unit
+		exponent, unit, err = registerScalerUnit(e.Value)
+		if err == nil {
+			g.scaler = exponent
+			g.Unit = unit
 		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
 }
@@ -249,24 +236,30 @@ func (g *GXDLMSRegister) Load(reader *GXXmlReader) error {
 		return err
 	}
 	g.Unit = enums.Unit(v)
-	ret, err := reader.ReadElementContentAsInt("Scaler", 1)
+	ret, err := reader.ReadElementContentAsDouble("Scaler", 1)
 	if err != nil {
 		return err
 	}
-	g.scaler = int8(ret)
+	g.SetScaler(ret)
 	g.Value, err = reader.ReadElementContentAsObject("Value", nil, g, 2)
 	return err
 }
 
 // Save returns the save object content to XML.writer: XML writer.
 func (g *GXDLMSRegister) Save(writer *GXXmlWriter) error {
-	writer.WriteElementStringInt("Unit", int(g.Unit))
-	writer.WriteElementStringInt("Scaler", int(g.scaler))
+	if err := writer.WriteElementStringInt("Unit", int(g.Unit)); err != nil {
+		return err
+	}
+	if err := writer.WriteElementStringDouble("Scaler", g.Scaler(), 1); err != nil {
+		return err
+	}
 	dt, err := g.GetDataType(2)
 	if err != nil {
 		return err
 	}
-	writer.WriteElementObject("Value", g.Value, dt, g.GetUIDataType(2))
+	if err := writer.WriteElementObject("Value", g.Value, dt, g.GetUIDataType(2)); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -290,7 +283,7 @@ func (g *GXDLMSRegister) Reset(client IGXDLMSClient) ([][]byte, error) {
 //	Returns:
 //	    Collection of COSEM object values.
 func (g *GXDLMSRegister) GetValues() []any {
-	return []any{g.LogicalName(), g.Value, types.GXStructure{g.Scaler, g.Unit}}
+	return []any{g.LogicalName(), g.Value, types.GXStructure{g.Scaler(), g.Unit}}
 }
 
 // IsRead returns the is attribute read.
@@ -340,3 +333,6 @@ func (g *GXDLMSRegister) GetDataType(index int) (enums.DataType, error) {
 func (g *GXDLMSRegister) GetUIDataType(index int) enums.DataType {
 	return g.Base().GetUIDataType(index)
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSRegister) GetMaxSupportedVersion() int { return 0 }

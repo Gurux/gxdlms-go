@@ -1,4 +1,30 @@
-﻿package dlms
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
+//
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -697,7 +723,7 @@ func simpleValueOfErrorCode(value string) (enums.ErrorCode, error) {
 		v = enums.ErrorCodeNoLongGetOrReadInProgress
 	} else if strings.EqualFold("NoLongSetOrWriteInProgress", value) {
 		v = enums.ErrorCodeNoLongSetOrWriteInProgress
-	} else if strings.EqualFold("Ok", value) {
+	} else if strings.EqualFold("Ok", value) || strings.EqualFold("Success", value) {
 		v = enums.ErrorCodeOk
 	} else if strings.EqualFold("OtherReason", value) {
 		v = enums.ErrorCodeOtherReason
@@ -746,20 +772,6 @@ func simpleReleaseResponseReasonToString(value constants.ReleaseResponseReason) 
 	return str, nil
 }
 
-func simplevalueOfReleaseResponseReason(value string) (constants.ReleaseResponseReason, error) {
-	var ret constants.ReleaseResponseReason
-	if strings.EqualFold(value, "Normal") {
-		ret = constants.ReleaseResponseReasonNormal
-	} else if strings.EqualFold(value, "NotFinished") {
-		ret = constants.ReleaseResponseReasonNotFinished
-	} else if strings.EqualFold(value, "UserDefined") {
-		ret = constants.ReleaseResponseReasonUserDefined
-	} else {
-		return 0, gxcommon.ErrInvalidArgument
-	}
-	return ret, nil
-}
-
 func simpleReleaseRequestReasonToString(value constants.ReleaseRequestReason) (string, error) {
 	var str string
 	switch value {
@@ -773,20 +785,6 @@ func simpleReleaseRequestReasonToString(value constants.ReleaseRequestReason) (s
 		return "", gxcommon.ErrInvalidArgument
 	}
 	return str, nil
-}
-
-func simplevalueOfReleaseRequestReason(value string) (constants.ReleaseRequestReason, error) {
-	var ret constants.ReleaseRequestReason
-	if strings.EqualFold(value, "Normal") {
-		ret = constants.ReleaseRequestReasonNormal
-	} else if strings.EqualFold(value, "Urgent") {
-		ret = constants.ReleaseRequestReasonUrgent
-	} else if strings.EqualFold(value, "UserDefined") {
-		ret = constants.ReleaseRequestReasonUserDefined
-	} else {
-		return 0, gxcommon.ErrInvalidArgument
-	}
-	return ret, nil
 }
 
 // simpleStateErrorToString returns the gets state error description.
@@ -845,10 +843,10 @@ func simpleExceptionServiceErrorToString(error enums.ExceptionServiceError) (str
 //
 //	State error enum value.
 func simplevalueofStateError(value string) (enums.ExceptionStateError, error) {
-	if "ServiceNotAllowed" == value {
+	if value == "ServiceNotAllowed" {
 		return enums.ExceptionStateErrorServiceNotAllowed, nil
 	}
-	if "ServiceUnknown" == value {
+	if value == "ServiceUnknown" {
 		return enums.ExceptionStateErrorServiceUnknown, nil
 	}
 	return 0, gxcommon.ErrInvalidArgument

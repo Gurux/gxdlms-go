@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -36,6 +36,7 @@
 
 import "github.com/Gurux/gxdlms-go/types"
 
+// GXDLMSCaptureObject represents the capture object.
 type GXDLMSCaptureObject struct {
 	// Attribute Index of DLMS object in the profile generic table.
 	AttributeIndex int

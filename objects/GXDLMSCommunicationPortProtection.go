@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -43,7 +36,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Represents a DLMS/COSEM Communication Port Protection object that manages access control and lockout mechanisms
+// GXDLMSCommunicationPortProtection manages access control and lockout mechanisms
 // for a communication port based on failed authentication attempts.
 // This class provides configuration and status information for communication port protection,
 // including lockout timing, allowed failed attempts, and the current protection status. It is typically used in
@@ -51,36 +44,37 @@ import (
 // configurable number of failed attempts. The protection behavior can be customized using properties such as
 // ProtectionMode, AllowedFailedAttempts, and SteepnessFactor. The associated port is referenced via the Port
 // property.
+// GXDLMSCommunicationPortProtection represents the corresponding COSEM communication interface.
 // Online help:
 // https://www.gurux.fi/Gurux.internal.Objects.GXDLMSCommunicationPortProtection
 type GXDLMSCommunicationPortProtection struct {
 	GXDLMSObject
-	// Controls the protection mode.
+	// ProtectionMode controls the protection mode.
 	ProtectionMode enums.ProtectionMode
 
-	// Number of allowed failed communication attempts before port is disabled.
+	// AllowedFailedAttempts number of allowed failed communication attempts before port is disabled.
 	AllowedFailedAttempts uint16
 
-	// The lockout time.
+	// InitialLockoutTime the lockout time.
 	InitialLockoutTime uint32
 
-	// Holds a factor that controls how the lockout time is increased with
+	// SteepnessFactor holds a factor that controls how the lockout time is increased with
 	// each failed attempt.
 	SteepnessFactor uint8
 
-	// The lockout time.
+	// MaxLockoutTime the lockout time.
 	MaxLockoutTime uint32
 
-	// The communication port being protected
+	// Port the communication port being protected
 	Port IGXDLMSBase
 
-	// Current protection status.
+	// ProtectionStatus current protection status.
 	ProtectionStatus enums.ProtectionStatus
 
-	// Failed attempts.
+	// FailedAttempts failed attempts.
 	FailedAttempts uint32
 
-	// Total failed attempts.
+	// CumulativeFailedAttempts total failed attempts.
 	CumulativeFailedAttempts uint32
 }
 
@@ -164,12 +158,12 @@ func (g *GXDLMSCommunicationPortProtection) GetAttributeIndexToRead(all bool) []
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSCommunicationPortProtection) GetNames() []string {
-	return []string{"Logical Name", "Protection mode", "Allowed failed attempts", "Initial lockout time", "Steepness factor", "Max lockout time", "Port", "Protection status", "Failed attempts", "Cumulative failed attempts"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemProtectionmode", "CosemAllowedfailedattempts", "CosemInitiallockouttime", "CosemSteepnessfactor", "CosemMaxlockouttime", "CosemPort", "CosemProtectionstatus", "CosemFailedattempts", "CosemCumulativefailedattempts")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSCommunicationPortProtection) GetMethodNames() []string {
-	return []string{"Reset"}
+	return cosemNames(&g.GXDLMSObject, "CosemReset")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -380,7 +374,9 @@ func (g *GXDLMSCommunicationPortProtection) Save(writer *GXXmlWriter) error {
 		return err
 	}
 	if g.Port == nil {
-		writer.WriteElementString("Port", "")
+		if err := writer.WriteElementString("Port", ""); err != nil {
+			return err
+		}
 	} else {
 		err = writer.WriteElementString("Port", g.Port.Base().LogicalName())
 		if err != nil {
@@ -475,7 +471,7 @@ func (g *GXDLMSCommunicationPortProtection) GetDataType(index int) (enums.DataTy
 // NewGXDLMSCommunicationPortProtection creates a new communication port protection object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSCommunicationPortProtection(ln string, sn int16) (*GXDLMSCommunicationPortProtection, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -487,5 +483,9 @@ func NewGXDLMSCommunicationPortProtection(ln string, sn int16) (*GXDLMSCommunica
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		ProtectionMode: enums.ProtectionModeLockedOnFailedAttempts, SteepnessFactor: 1, ProtectionStatus: enums.ProtectionStatusUnlocked,
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSCommunicationPortProtection) GetMaxSupportedVersion() int { return 0 }

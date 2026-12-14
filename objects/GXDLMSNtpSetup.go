@@ -1,10 +1,36 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
 	"reflect"
 	"sort"
 
-	"github.com/Gurux/gxcommon-go"
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -16,12 +42,18 @@ import (
 // GXDLMSNtpSetup contains NTP setup parameters used for time synchronization.
 type GXDLMSNtpSetup struct {
 	GXDLMSObject
-	Activated      bool
-	ServerAddress  string
-	Port           uint16
+	// Activated stores the activated protocol value.
+	Activated bool
+	// ServerAddress stores the server address protocol value.
+	ServerAddress string
+	// Port stores the port protocol value.
+	Port uint16
+	// Authentication stores the authentication protocol value.
 	Authentication enums.NtpAuthenticationMethod
-	Keys           map[uint32][]byte
-	ClientKey      []byte
+	// Keys stores the keys protocol value.
+	Keys map[uint32][]byte
+	// ClientKey stores the client key protocol value.
+	ClientKey []byte
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -29,6 +61,7 @@ func (g *GXDLMSNtpSetup) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// GetUIDataType returns the attribute presentation type.
 func (g *GXDLMSNtpSetup) GetUIDataType(index int) enums.DataType {
 	if index == 3 {
 		return enums.DataTypeString
@@ -36,6 +69,7 @@ func (g *GXDLMSNtpSetup) GetUIDataType(index int) enums.DataType {
 	return g.Base().GetUIDataType(index)
 }
 
+// Invoke executes supported server actions.
 func (g *GXDLMSNtpSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	switch e.Index {
 	case 1:
@@ -56,7 +90,10 @@ func (g *GXDLMSNtpSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.V
 			e.Error = enums.ErrorCodeInconsistentClass
 			return nil, nil
 		}
-		g.Keys[id] = key
+		if g.Keys == nil {
+			g.Keys = make(map[uint32][]byte)
+		}
+		g.Keys[id] = append([]byte(nil), key...)
 	case 3:
 		id, err := toUint32(e.Parameters)
 		if err != nil {
@@ -70,6 +107,7 @@ func (g *GXDLMSNtpSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.V
 	return nil, nil
 }
 
+// GetAttributeIndexToRead returns readable attributes needing refresh.
 func (g *GXDLMSNtpSetup) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -83,18 +121,23 @@ func (g *GXDLMSNtpSetup) GetAttributeIndexToRead(all bool) []int {
 	return a
 }
 
+// GetNames returns localized attribute names.
 func (g *GXDLMSNtpSetup) GetNames() []string {
-	return []string{"Logical Name", "Activated", "ServerAddress", "Port", "Authentication", "Keys", "ClientKey"}
+	return cosemNames(&g.GXDLMSObject, "AuditNtpSetupAttributeLogicalName", "AuditNtpSetupAttributeActivated", "AuditNtpSetupAttributeServerAddress", "AuditNtpSetupAttributePort", "AuditNtpSetupAttributeAuthentication", "AuditNtpSetupAttributeKeys", "AuditNtpSetupAttributeClientKey")
 }
 
+// GetMethodNames returns localized action names.
 func (g *GXDLMSNtpSetup) GetMethodNames() []string {
-	return []string{"Synchronize", "Add authentication key", "Delete authentication key"}
+	return cosemNames(&g.GXDLMSObject, "AuditNtpSetupMethodSynchronize", "AuditNtpSetupMethodAddauthenticationkey", "AuditNtpSetupMethodDeleteauthenticationkey")
 }
 
+// GetAttributeCount returns the supported attribute count.
 func (g *GXDLMSNtpSetup) GetAttributeCount() int { return 7 }
 
+// GetMethodCount returns the supported method count.
 func (g *GXDLMSNtpSetup) GetMethodCount() int { return 3 }
 
+// GetDataType returns the protocol attribute type.
 func (g *GXDLMSNtpSetup) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -116,6 +159,7 @@ func (g *GXDLMSNtpSetup) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
+// GetValue reads a protocol attribute.
 func (g *GXDLMSNtpSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	switch e.Index {
 	case 1:
@@ -138,7 +182,9 @@ func (g *GXDLMSNtpSetup) GetValue(settings *settings.GXDLMSSettings, e *internal
 			keys = append(keys, k)
 		}
 		sort.Slice(keys, func(i, j int) bool { return keys[i] < keys[j] })
-		types.SetObjectCount(len(keys), bb)
+		if err := types.SetObjectCount(len(keys), bb); err != nil {
+			return nil, err
+		}
 		for _, id := range keys {
 			key := g.Keys[id]
 			if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
@@ -156,7 +202,9 @@ func (g *GXDLMSNtpSetup) GetValue(settings *settings.GXDLMSSettings, e *internal
 			if err := bb.SetUint8(uint8(enums.DataTypeOctetString)); err != nil {
 				return nil, err
 			}
-			types.SetObjectCount(len(key), bb)
+			if err := types.SetObjectCount(len(key), bb); err != nil {
+				return nil, err
+			}
 			if err := bb.Set(key); err != nil {
 				return nil, err
 			}
@@ -170,66 +218,93 @@ func (g *GXDLMSNtpSetup) GetValue(settings *settings.GXDLMSSettings, e *internal
 	}
 }
 
-func (g *GXDLMSNtpSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+// SetValue validates and assigns an attribute.
+func (g *GXDLMSNtpSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
 	var err error
 	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		return g.SetLogicalName(ln)
 	case 2:
-		g.Activated, err = toBool(e.Value)
+		var v bool
+		v, err = lpwanDecode[bool](e.Value)
+		if err == nil {
+			g.Activated = v
+		}
 	case 3:
 		switch v := e.Value.(type) {
 		case nil:
 			g.ServerAddress = ""
-		case []byte:
-			g.ServerAddress = string(v)
 		case string:
 			g.ServerAddress = v
+		case []byte:
+			g.ServerAddress = string(v)
 		default:
-			g.ServerAddress = ""
+			err = errLPWANInvalidValue
 		}
-	case 4:
-		g.Port, err = toUint16(e.Value)
-	case 5:
-		g.Authentication = enums.NtpAuthenticationMethod(e.Value.(types.GXEnum).Value)
-	case 6:
-		g.Keys = map[uint32][]byte{}
-		if e.Value != nil {
-			tmp, ok := e.Value.(types.GXArray)
-			if !ok {
-				return gxcommon.ErrInvalidArgument
+	case 4, 5:
+		bits := 8
+		if e.Index == 4 {
+			bits = 16
+		}
+		var n uint64
+		n, err = cosemUint(e.Value, bits)
+		if err == nil {
+			if e.Index == 4 {
+				g.Port = uint16(n)
+			} else {
+				g.Authentication = enums.NtpAuthenticationMethod(n)
 			}
-			for _, row := range tmp {
-				s, ok := row.(types.GXStructure)
-				if !ok || len(s) < 2 {
-					continue
+		}
+	case 6:
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		keys := make(map[uint32][]byte, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				a, x := cosemStructure(row, 2)
+				if x != nil {
+					err = x
+					break
 				}
-				id, err := toUint32(s[0])
-				if err != nil {
-					return err
+				id, x := cosemUint(a[0], 32)
+				if x != nil {
+					err = x
+					break
 				}
-				if key, ok := s[1].([]byte); ok {
-					g.Keys[id] = key
+				key, x := cosemBytes(a[1])
+				if x != nil {
+					err = x
+					break
 				}
+				keys[uint32(id)] = key
+			}
+			if err == nil {
+				g.Keys = keys
 			}
 		}
 	case 7:
-		if e.Value == nil {
-			g.ClientKey = nil
-		} else if v, ok := e.Value.([]byte); ok {
-			g.ClientKey = v
+		var key []byte
+		key, err = cosemBytes(e.Value)
+		if err == nil {
+			g.ClientKey = key
 		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
 }
 
+// Load restores the C# XML state.
 func (g *GXDLMSNtpSetup) Load(reader *GXXmlReader) error {
 	var err error
 	activated, err := reader.ReadElementContentAsInt("Activated", 1)
@@ -286,6 +361,7 @@ func (g *GXDLMSNtpSetup) Load(reader *GXXmlReader) error {
 	return nil
 }
 
+// Save persists the C# XML state.
 func (g *GXDLMSNtpSetup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementStringBool("Activated", g.Activated); err != nil {
 		return err
@@ -327,8 +403,10 @@ func (g *GXDLMSNtpSetup) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("ClientKey", types.ToHex(g.ClientKey, false))
 }
 
+// PostLoad resolves loaded object references.
 func (g *GXDLMSNtpSetup) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns attributes in normative order.
 func (g *GXDLMSNtpSetup) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -364,7 +442,9 @@ func (g *GXDLMSNtpSetup) AddAuthenticationKey(client IGXDLMSClient, id uint32, k
 	if err := bb.SetUint8(uint8(enums.DataTypeOctetString)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(key), bb)
+	if err := types.SetObjectCount(len(key), bb); err != nil {
+		return nil, err
+	}
 	if err := bb.Set(key); err != nil {
 		return nil, err
 	}
@@ -376,6 +456,7 @@ func (g *GXDLMSNtpSetup) DeleteAuthenticationKey(client IGXDLMSClient, id uint32
 	return client.Method(g, 3, id, enums.DataTypeUint32)
 }
 
+// GetDataTypeByValue infers the protocol type of an authentication-key value.
 func (g *GXDLMSNtpSetup) GetDataTypeByValue(value any) (enums.DataType, error) {
 	if value == nil {
 		return enums.DataTypeNone, nil
@@ -398,3 +479,6 @@ func NewGXDLMSNtpSetup(ln string, sn int16) (*GXDLMSNtpSetup, error) {
 		Keys: map[uint32][]byte{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSNtpSetup) GetMaxSupportedVersion() int { return 0 }

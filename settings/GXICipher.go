@@ -1,4 +1,4 @@
-﻿package settings
+package settings
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXICipher provides cipher settings and key management for DLMS messages.
 type GXICipher interface {
 	// Used security level.
 	Security() enums.Security

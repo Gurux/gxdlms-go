@@ -1,8 +1,33 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
-	"fmt"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -11,92 +36,44 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSMBusPortSetup
+// GXDLMSMBusPortSetup models the COSEM M-Bus interface.
 type GXDLMSMBusPortSetup struct {
 	GXDLMSObject
 
-	// Reference to M-Bus communication port setup object.
+	// ProfileSelection reference to M-Bus communication port setup object.
 	ProfileSelection string
 
-	// Communication status of the M-Bus node.
+	// PortCommunicationStatus communication status of the M-Bus node.
 	PortCommunicationStatus enums.MBusPortCommunicationState
 
-	// M-Bus data header type.
+	// DataHeaderType m-Bus data header type.
 	DataHeaderType enums.MBusDataHeaderType
 
-	// The primary address of the M-Bus slave device.
+	// PrimaryAddress the primary address of the M-Bus slave device.
 	PrimaryAddress uint8
 
-	// Identification Number element of the data header.
+	// IdentificationNumber identification Number element of the data header.
 	IdentificationNumber uint32
 
-	// Manufacturer Identification element.
+	// ManufacturerID manufacturer Identification element.
 	ManufacturerID uint16
 
-	// M-Bus version.
+	// MBusVersion m-Bus version.
 	MBusVersion uint8
 
-	// Device type.
+	// DeviceType device type.
 	DeviceType enums.MBusDeviceType
 
-	// Max PDU size.
+	// MaxPduSize max PDU size.
 	MaxPduSize uint16
 
-	// Listening windows.
+	// ListeningWindow listening windows.
 	ListeningWindow []types.GXKeyValuePair[types.GXDateTime, types.GXDateTime]
 }
 
 // Base returns the base GXDLMSObject of the object.
 func (g *GXDLMSMBusPortSetup) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
-}
-
-func mbusPortToUInt32(value any) (uint32, error) {
-	switch v := value.(type) {
-	case uint8:
-		return uint32(v), nil
-	case uint16:
-		return uint32(v), nil
-	case uint32:
-		return v, nil
-	case uint64:
-		return uint32(v), nil
-	case int8:
-		return uint32(v), nil
-	case int16:
-		return uint32(v), nil
-	case int32:
-		return uint32(v), nil
-	case int:
-		return uint32(v), nil
-	case types.GXEnum:
-		return uint32(v.Value), nil
-	default:
-		return 0, fmt.Errorf("invalid integer type: %T", value)
-	}
-}
-
-func mbusPortAsArray(value any) (types.GXArray, error) {
-	switch v := value.(type) {
-	case types.GXArray:
-		return v, nil
-	case []any:
-		return types.GXArray(v), nil
-	default:
-		return nil, fmt.Errorf("invalid array type: %T", value)
-	}
-}
-
-func mbusPortAsStructure(value any) (types.GXStructure, error) {
-	switch v := value.(type) {
-	case types.GXStructure:
-		return v, nil
-	case []any:
-		return types.GXStructure(v), nil
-	default:
-		return nil, fmt.Errorf("invalid structure type: %T", value)
-	}
 }
 
 // Invoke invokes method.
@@ -146,24 +123,12 @@ func (g *GXDLMSMBusPortSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSMBusPortSetup) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"Profile selection",
-		"Port communication status",
-		"Data header type",
-		"Primary address",
-		"Identification number",
-		"Manufacturer Id",
-		"MBus version",
-		"Device type",
-		"Max PDU size",
-		"Listening window",
-	}
+	return cosemNames(&g.GXDLMSObject, "AuditMBusPortSetupAttributeLogicalName", "AuditMBusPortSetupAttributeProfileselection", "AuditMBusPortSetupAttributePortcommunicationstatus", "AuditMBusPortSetupAttributeDataheadertype", "AuditMBusPortSetupAttributePrimaryaddress", "AuditMBusPortSetupAttributeIdentificationnumber", "AuditMBusPortSetupAttributeManufacturerId", "AuditMBusPortSetupAttributeMBusversion", "AuditMBusPortSetupAttributeDevicetype", "AuditMBusPortSetupAttributeMaxPDUsize", "AuditMBusPortSetupAttributeListeningwindow")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSMBusPortSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -262,107 +227,82 @@ func (g *GXDLMSMBusPortSetup) GetValue(settings *settings.GXDLMSSettings, e *int
 
 // SetValue sets value of given attribute.
 func (g *GXDLMSMBusPortSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	var err error
 	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		return g.SetLogicalName(ln)
 	case 2:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
+		var ln string
+		ln, err = helpers.ToLogicalName(e.Value)
+		if err == nil {
+			g.ProfileSelection = ln
 		}
-		g.ProfileSelection = ln
-	case 3:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
+	case 3, 4, 5, 6, 7, 8, 9, 10:
+		bits := 8
+		switch e.Index {
+		case 6:
+			bits = 32
+		case 7, 10:
+			bits = 16
 		}
-		g.PortCommunicationStatus = enums.MBusPortCommunicationState(v)
-	case 4:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
+		var n uint64
+		n, err = cosemUint(e.Value, bits)
+		if err == nil {
+			switch e.Index {
+			case 3:
+				g.PortCommunicationStatus = enums.MBusPortCommunicationState(n)
+			case 4:
+				g.DataHeaderType = enums.MBusDataHeaderType(n)
+			case 5:
+				g.PrimaryAddress = uint8(n)
+			case 6:
+				g.IdentificationNumber = uint32(n)
+			case 7:
+				g.ManufacturerID = uint16(n)
+			case 8:
+				g.MBusVersion = uint8(n)
+			case 9:
+				g.DeviceType = enums.MBusDeviceType(n)
+			case 10:
+				g.MaxPduSize = uint16(n)
+			}
 		}
-		g.DataHeaderType = enums.MBusDataHeaderType(v)
-	case 5:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		g.PrimaryAddress = uint8(v)
-	case 6:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		g.IdentificationNumber = v
-	case 7:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		g.ManufacturerID = uint16(v)
-	case 8:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		g.MBusVersion = uint8(v)
-	case 9:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		g.DeviceType = enums.MBusDeviceType(v)
-	case 10:
-		v, err := mbusPortToUInt32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		g.MaxPduSize = uint16(v)
 	case 11:
-		g.ListeningWindow = g.ListeningWindow[:0]
-		if e.Value == nil {
-			return nil
-		}
-		arr, err := mbusPortAsArray(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		for _, tmp := range arr {
-			item, err := mbusPortAsStructure(tmp)
-			if err != nil {
-				e.Error = enums.ErrorCodeReadWriteDenied
-				return err
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		windows := make([]types.GXKeyValuePair[types.GXDateTime, types.GXDateTime], 0, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				a, x := cosemStructure(row, 2)
+				if x != nil {
+					err = x
+					break
+				}
+				start, x := calendarDateTime(settings, a[0])
+				if x != nil {
+					err = x
+					break
+				}
+				end, x := calendarDateTime(settings, a[1])
+				if x != nil {
+					err = x
+					break
+				}
+				windows = append(windows, types.GXKeyValuePair[types.GXDateTime, types.GXDateTime]{Key: start, Value: end})
 			}
-			startAny, err := internal.ChangeTypeFromByteArray(settings, item[0].([]byte), enums.DataTypeDateTime)
-			if err != nil {
-				return err
+			if err == nil {
+				g.ListeningWindow = windows
 			}
-			endAny, err := internal.ChangeTypeFromByteArray(settings, item[1].([]byte), enums.DataTypeDateTime)
-			if err != nil {
-				return err
-			}
-			g.ListeningWindow = append(g.ListeningWindow, *types.NewGXKeyValuePair(startAny.(types.GXDateTime), endAny.(types.GXDateTime)))
 		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
 	}
-	return nil
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
 }
 
 // Load loads object content from XML.
@@ -427,7 +367,9 @@ func (g *GXDLMSMBusPortSetup) Load(reader *GXXmlReader) error {
 			}
 			g.ListeningWindow = append(g.ListeningWindow, *types.NewGXKeyValuePair(start, end))
 		}
-		reader.ReadEndElement("ListeningWindow")
+		if err := reader.ReadEndElement("ListeningWindow"); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -461,20 +403,28 @@ func (g *GXDLMSMBusPortSetup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("MaxPduSize", g.MaxPduSize); err != nil {
 		return err
 	}
-	writer.WriteStartElement("ListeningWindow")
+	if err := writer.WriteStartElement("ListeningWindow"); err != nil {
+		return err
+	}
 	if g.ListeningWindow != nil {
 		for _, it := range g.ListeningWindow {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			if err := writer.WriteElementString("Start", it.Key); err != nil {
 				return err
 			}
 			if err := writer.WriteElementString("End", it.Value); err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -514,3 +464,6 @@ func NewGXDLMSMBusPortSetup(ln string, sn int16) (*GXDLMSMBusPortSetup, error) {
 		ListeningWindow: make([]types.GXKeyValuePair[types.GXDateTime, types.GXDateTime], 0),
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented M-Bus interface version.
+func (g *GXDLMSMBusPortSetup) GetMaxSupportedVersion() int { return 0 }

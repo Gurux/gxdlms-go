@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -42,27 +35,26 @@ import (
 	"github.com/Gurux/gxdlms-go/settings"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTcpUdpSetup
+// GXDLMSTcpUdpSetup represents the corresponding COSEM communication interface.
 type GXDLMSTcpUdpSetup struct {
 	GXDLMSObject
-	// TCP/UDP port number on which the physical device is
+	// Port tCP/UDP port number on which the physical device is
 	// listening for the DLMS/COSEM application.
 	Port uint16
 
-	// References an IP setup object by its logical name. The referenced object
+	// IPReference references an IP setup object by its logical name. The referenced object
 	// contains information about the IP Address settings of the IP layer
 	// supporting the TCP-UDP layer.
 	IPReference string
 
-	// TCP can indicate the maximum receive segment size to its partner.
+	// MaximumSegmentSize tCP can indicate the maximum receive segment size to its partner.
 	MaximumSegmentSize uint16
 
-	// The maximum number of simultaneous connections the COSEM
+	// MaximumSimultaneousConnections the maximum number of simultaneous connections the COSEM
 	// TCP/UDP based transport layer is able to support.
 	MaximumSimultaneousConnections uint8
 
-	// Defines the time, expressed in seconds over which, if no frame is
+	// InactivityTimeout defines the time, expressed in seconds over which, if no frame is
 	// received from the COSEM client, the inactive TCP connection shall be aborted.
 	// When this value is set to 0, this means that the inactivity_time_out is
 	// not operational. In other words, a TCP connection, once established,
@@ -127,15 +119,12 @@ func (g *GXDLMSTcpUdpSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSTcpUdpSetup) GetNames() []string {
-	return []string{"Logical Name", "Port",
-		"IP Reference", "Maximum Segment Size",
-		"Maximum Simultaneous Connections",
-		"Inactivity Timeout"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPort", "CosemIPReference", "CosemMaximumSegmentSize", "CosemMaximumSimultaneousConnections", "CosemInactivityTimeout")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSTcpUdpSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -164,19 +153,20 @@ func (g *GXDLMSTcpUdpSetup) GetMethodCount() int {
 //
 //	Value of the attribute index.
 func (g *GXDLMSTcpUdpSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
-	if e.Index == 1 {
+	switch e.Index {
+	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
-	} else if e.Index == 2 {
+	case 2:
 		return g.Port, nil
-	} else if e.Index == 3 {
+	case 3:
 		return helpers.LogicalNameToBytes(g.IPReference)
-	} else if e.Index == 4 {
+	case 4:
 		return g.MaximumSegmentSize, nil
-	} else if e.Index == 5 {
+	case 5:
 		return g.MaximumSimultaneousConnections, nil
-	} else if e.Index == 6 {
+	case 6:
 		return g.InactivityTimeout, nil
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return nil, nil
@@ -189,32 +179,43 @@ func (g *GXDLMSTcpUdpSetup) GetValue(settings *settings.GXDLMSSettings, e *inter
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSTcpUdpSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
+func (g *GXDLMSTcpUdpSetup) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index == 3 {
 		ln, err := helpers.ToLogicalName(e.Value)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		g.Port = e.Value.(uint16)
-	} else if e.Index == 3 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
 			return err
 		}
 		g.IPReference = ln
-	} else if e.Index == 4 {
-		g.MaximumSegmentSize = e.Value.(uint16)
-	} else if e.Index == 5 {
-		g.MaximumSimultaneousConnections = e.Value.(uint8)
-	} else if e.Index == 6 {
-		g.InactivityTimeout = e.Value.(uint16)
-	} else {
-		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil
 	}
-	return err
+	if e.Index < 2 || e.Index > 6 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	bits := 16
+	if e.Index == 5 {
+		bits = 8
+	}
+	v, err := cosemUint(e.Value, bits)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	switch e.Index {
+	case 2:
+		g.Port = uint16(v)
+	case 4:
+		g.MaximumSegmentSize = uint16(v)
+	case 5:
+		g.MaximumSimultaneousConnections = uint8(v)
+	case 6:
+		g.InactivityTimeout = uint16(v)
+	}
+	return nil
 }
 
 // Load returns the load object content from XML.
@@ -301,19 +302,20 @@ func (g *GXDLMSTcpUdpSetup) GetValues() []any {
 //	Device data type of the object.
 func (g *GXDLMSTcpUdpSetup) GetDataType(index int) (enums.DataType, error) {
 	var ret enums.DataType
-	if index == 1 {
+	switch index {
+	case 1:
 		ret = enums.DataTypeOctetString
-	} else if index == 2 {
+	case 2:
 		ret = enums.DataTypeUint16
-	} else if index == 3 {
+	case 3:
 		ret = enums.DataTypeOctetString
-	} else if index == 4 {
+	case 4:
 		ret = enums.DataTypeUint16
-	} else if index == 5 {
+	case 5:
 		ret = enums.DataTypeUint8
-	} else if index == 6 {
+	case 6:
 		ret = enums.DataTypeUint16
-	} else {
+	default:
 		return 0, dlmserrors.ErrInvalidAttributeIndex
 	}
 	return ret, nil
@@ -322,7 +324,7 @@ func (g *GXDLMSTcpUdpSetup) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSTcpUdpSetup creates a new TcpUdp setup object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSTcpUdpSetup(ln string, sn int16) (*GXDLMSTcpUdpSetup, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -334,5 +336,9 @@ func NewGXDLMSTcpUdpSetup(ln string, sn int16) (*GXDLMSTcpUdpSetup, error) {
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		Port: 4059, MaximumSegmentSize: 576, InactivityTimeout: 180,
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSTcpUdpSetup) GetMaxSupportedVersion() int { return 0 }

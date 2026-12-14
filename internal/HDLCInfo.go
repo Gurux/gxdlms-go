@@ -1,4 +1,4 @@
-﻿package internal
+package internal
 
 //
 // --------------------------------------------------------------------------
@@ -41,9 +41,10 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Reserved for internal use.
+// HDLCInfo reserved for internal use.
 type HDLCInfo int
 
+// Values for HDLCInfo.
 const (
 	HDLCInfoMaxInfoTX    HDLCInfo = 0x5
 	HDLCInfoMaxInfoRX    HDLCInfo = 0x6

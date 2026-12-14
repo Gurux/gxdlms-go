@@ -40,7 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
-// GetString converts the given X509Name value into its string representation.
+// X509NameToString converts the given X509Name value into its string representation.
 func X509NameToString(value enums.X509Name) (string, error) {
 	var ret string
 	switch value {
@@ -107,12 +107,12 @@ func X509NameToString(value enums.X509Name) (string, error) {
 	case enums.X509NameUID:
 		ret = "0.9.2342.19200300.100.1.1"
 	default:
-		return "", fmt.Errorf("Invalid X509Name. %s", value)
+		return "", fmt.Errorf("invalid X509Name. %s", value)
 	}
 	return ret, nil
 }
 
-// FromString converts the given string into an X509Name value.
+// X509NameFromString converts the given string into an X509Name value.
 func X509NameFromString(value string) enums.X509Name {
 	var ret enums.X509Name
 	switch value {

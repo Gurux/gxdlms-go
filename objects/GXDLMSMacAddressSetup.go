@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
@@ -46,11 +39,10 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSMacAddressSetup
+// GXDLMSMacAddressSetup represents the corresponding COSEM communication interface.
 type GXDLMSMacAddressSetup struct {
 	GXDLMSObject
-	// Value of COSEM Data object.
+	// MacAddress value of COSEM Data object.
 	MacAddress string
 }
 
@@ -76,7 +68,7 @@ func (g *GXDLMSMacAddressSetup) GetAttributeIndexToRead(all bool) []int {
 		attributes = append(attributes, 1)
 	}
 	// MacAddress
-	if all || !g.CanRead(2) {
+	if all || !g.IsRead(2) {
 		attributes = append(attributes, 2)
 	}
 	return attributes
@@ -84,12 +76,12 @@ func (g *GXDLMSMacAddressSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSMacAddressSetup) GetNames() []string {
-	return []string{"Logical Name", "MAC Address"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemMACAddress")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSMacAddressSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -172,7 +164,7 @@ func (g *GXDLMSMacAddressSetup) SetValue(settings *settings.GXDLMSSettings, e *i
 //	settings: DLMS settings.
 //	e: Invoke parameters.
 func (g *GXDLMSMacAddressSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	return nil, errors.New("Invoke method is not supported in GXDLMSMacAddressSetup object.")
+	return nil, errors.New("invoke method is not supported in GXDLMSMacAddressSetup object")
 }
 
 // Load returns the load object content from XML.
@@ -252,3 +244,6 @@ func NewGXDLMSMacAddressSetup(ln string, sn int16) (*GXDLMSMacAddressSetup, erro
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSMacAddressSetup) GetMaxSupportedVersion() int { return 0 }

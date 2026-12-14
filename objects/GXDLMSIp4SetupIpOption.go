@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -40,6 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
+// GXDLMSIp4SetupIpOption describes an IPv4 option.
 type GXDLMSIp4SetupIpOption struct {
 	type_ enums.IP4SetupIPOptionType
 
@@ -48,10 +49,12 @@ type GXDLMSIp4SetupIpOption struct {
 	Data []byte
 }
 
+// Type returns the type.
 func (g *GXDLMSIp4SetupIpOption) Type() enums.IP4SetupIPOptionType {
 	return g.type_
 }
 
+// SetType sets type.
 func (g *GXDLMSIp4SetupIpOption) SetType(value enums.IP4SetupIPOptionType) error {
 	switch value {
 	case enums.IP4SetupIPOptionTypeSecurity:
@@ -60,7 +63,7 @@ func (g *GXDLMSIp4SetupIpOption) SetType(value enums.IP4SetupIPOptionType) error
 	case enums.IP4SetupIPOptionTypeRecordRoute:
 	case enums.IP4SetupIPOptionTypeInternetTimestamp:
 	default:
-		return errors.New("Invalid Ip4 setup IP option type.")
+		return errors.New("invalid Ip4 setup IP option type")
 	}
 	g.type_ = value
 	return nil

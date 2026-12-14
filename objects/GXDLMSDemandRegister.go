@@ -1,43 +1,36 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"errors"
 	"math"
 	"reflect"
+	"time"
 
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
@@ -48,22 +41,21 @@ import (
 	"golang.org/x/text/language"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.types.Objects.GXDLMSDemandRegister
+// GXDLMSDemandRegister represents the corresponding COSEM account or register interface.
 type GXDLMSDemandRegister struct {
 	GXDLMSObject
 	scaler int8
 
-	// Current average value of COSEM Data object.
+	// CurrentAverageValue current average value of COSEM Data object.
 	CurrentAverageValue any
 
-	// Last average value of COSEM Data object.
+	// LastAverageValue last average value of COSEM Data object.
 	LastAverageValue any
 
-	// Unit of COSEM Register object.
+	// Unit unit of COSEM Register object.
 	Unit enums.Unit
 
-	// Provides Demand register specific status information.
+	// Status provides Demand register specific status information.
 	Status any
 
 	// Capture time of COSEM Register object.
@@ -72,11 +64,11 @@ type GXDLMSDemandRegister struct {
 	// Current start time of COSEM Register object.
 	StartTimeCurrent *types.GXDateTime
 
-	// Period is the interval between two successive updates of the Last Average Value.
+	// Period period is the interval between two successive updates of the Last Average Value.
 	// (NumberOfPeriods * Period is the denominator for the calculation of the demand).
 	Period uint32
 
-	// The number of periods used to calculate the LastAverageValue.
+	// NumberOfPeriods the number of periods used to calculate the LastAverageValue.
 	// NumberOfPeriods >= 1 NumberOfPeriods > 1 indicates that the LastAverageValue represents �sliding demand�.
 	// NumberOfPeriods = 1 indicates that the LastAverageValue represents "block demand".
 	// The behaviour of the meter after writing a new value to this attribute shall be
@@ -152,12 +144,12 @@ func (g *GXDLMSDemandRegister) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSDemandRegister) GetNames() []string {
-	return []string{"Logical Name", "Current Average Value", "Last Average Value", "Scaler and Unit", "Status", "Capture Time", "Start Time Current", "Period", "Number Of Periods"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterCurrentAverageValue", "CosemAccountRegisterLastAverageValue", "CosemAccountRegisterScalerandUnit", "CosemAccountRegisterStatus", "CosemAccountRegisterCaptureTime", "CosemAccountRegisterStartTimeCurrent", "CosemAccountRegisterPeriod", "CosemAccountRegisterNumberOfPeriods")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSDemandRegister) GetMethodNames() []string {
-	return []string{"Reset", "Next period"}
+	return cosemNames(g.Base(), "CosemAccountRegisterReset", "CosemAccountRegisterNextperiod")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -184,11 +176,12 @@ func (g *GXDLMSDemandRegister) GetValue(settings *settings.GXDLMSSettings,
 	e *internal.ValueEventArgs) (any, error) {
 	var ret any
 	var err error
-	if e.Index == 1 {
+	switch e.Index {
+	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
-	} else if e.Index == 2 {
+	case 2:
 		// If client set new value.
-		if !settings.IsServer() && g.scaler != 1 && g.CurrentAverageValue != nil {
+		if (settings == nil || !settings.IsServer()) && g.scaler != 0 && g.CurrentAverageValue != nil {
 			dt, _ := g.Base().GetDataType(2)
 			if dt == enums.DataTypeNone {
 				dt, _ = internal.GetDLMSDataType(reflect.TypeOf(g.CurrentAverageValue))
@@ -197,16 +190,16 @@ func (g *GXDLMSDemandRegister) GetValue(settings *settings.GXDLMSSettings,
 					dt = enums.DataTypeNone
 				}
 			}
-			tmp := internal.AnyToDouble(e.Value) / g.Scaler()
+			tmp := internal.AnyToDouble(g.CurrentAverageValue) / g.Scaler()
 			if dt != enums.DataTypeNone {
-				//TODO: tmp = Convert.ChangeType(tmp, gXCommon.GetDataType(dt))
+				return internal.Convert(tmp, dt)
 			}
 			return tmp, nil
 		}
 		ret = g.CurrentAverageValue
-	} else if e.Index == 3 {
+	case 3:
 		//If client set new value.
-		if !settings.IsServer() && g.Scaler() != 1 && g.LastAverageValue != nil {
+		if (settings == nil || !settings.IsServer()) && g.Scaler() != 1 && g.LastAverageValue != nil {
 			dt, _ := g.Base().GetDataType(3)
 			if dt == enums.DataTypeNone && g.LastAverageValue != nil {
 				dt, _ = internal.GetDLMSDataType(reflect.TypeOf(g.LastAverageValue))
@@ -222,7 +215,7 @@ func (g *GXDLMSDemandRegister) GetValue(settings *settings.GXDLMSSettings,
 		} else {
 			ret = g.LastAverageValue
 		}
-	} else if e.Index == 4 {
+	case 4:
 		var err error
 		e.ByteArray = true
 		data := types.NewGXByteBuffer()
@@ -243,17 +236,25 @@ func (g *GXDLMSDemandRegister) GetValue(settings *settings.GXDLMSSettings,
 			return nil, err
 		}
 		ret = data.Array()
-	} else if e.Index == 5 {
+	case 5:
 		ret = g.Status
-	} else if e.Index == 6 {
-		ret = g.CaptureTime
-	} else if e.Index == 7 {
-		ret = g.StartTimeCurrent
-	} else if e.Index == 8 {
+	case 6:
+		if g.CaptureTime == nil {
+			ret = []byte{}
+		} else {
+			ret = *g.CaptureTime
+		}
+	case 7:
+		if g.StartTimeCurrent == nil {
+			ret = []byte{}
+		} else {
+			ret = *g.StartTimeCurrent
+		}
+	case 8:
 		ret = g.Period
-	} else if e.Index == 9 {
+	case 9:
 		ret = g.NumberOfPeriods
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return ret, err
@@ -266,96 +267,69 @@ func (g *GXDLMSDemandRegister) GetValue(settings *settings.GXDLMSSettings,
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSDemandRegister) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSDemandRegister) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
+		return cosemSetLogicalName(g.Base(), e)
 	case 2:
-		if g.scaler != 1 && e.Value != nil && !e.User {
-			if settings.IsServer() {
-				g.CurrentAverageValue = e.Value
-			} else {
-				g.CurrentAverageValue = internal.AnyToDouble(e.Value) * g.Scaler()
-			}
-		} else {
-			g.CurrentAverageValue = e.Value
-		}
-	case 3:
-		if g.scaler != 1 && e.Value != nil && !e.User {
-			ret, err := internal.GetDLMSDataType(reflect.TypeOf(e.Value))
+		v := e.Value
+		if !e.User && (conf == nil || !conf.IsServer()) {
+			v, err = registerScaledValue(v, g.Scaler())
 			if err != nil {
-				return err
+				break
 			}
-			g.Base().SetDataType(int(e.Index), ret)
-			if settings.IsServer() {
-				g.LastAverageValue = e.Value
-			} else {
-				g.LastAverageValue = internal.AnyToDouble(e.Value) * g.Scaler()
-			}
-		} else {
-			g.LastAverageValue = e.Value
 		}
-	case 4:
-		if e.Value == nil {
-			g.scaler = 1
-			g.Unit = enums.UnitNone
-		} else {
-			arr := e.Value.(types.GXStructure)
-			if len(arr) == 2 {
-				g.scaler = arr[0].(int8)
-				g.Unit = enums.Unit((arr[1].(types.GXEnum).Value))
-			} else {
-				return errors.New("setValue failed. Invalid scaler unit value.")
+		g.CurrentAverageValue = v
+	case 3:
+		v := e.Value
+		if !e.User && (conf == nil || !conf.IsServer()) {
+			v, err = registerScaledValue(v, g.Scaler())
+			if err != nil {
+				break
 			}
+		}
+		g.LastAverageValue = v
+	case 4:
+		var exponent int8
+		var unit enums.Unit
+		exponent, unit, err = registerScalerUnit(e.Value)
+		if err == nil {
+			g.scaler = exponent
+			g.Unit = unit
 		}
 	case 5:
 		g.Status = e.Value
-	case 6:
-		if e.Value == nil {
-			g.CaptureTime = nil
-		} else {
-			if v, ok := e.Value.([]byte); ok {
-				e.Value, err = internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-			} else if _, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(e.Value.(string), nil)
+	case 6, 7:
+		var dt types.GXDateTime
+		dt, err = registerAccountDate(conf, e.Value)
+		if err == nil {
+			if e.Index == 6 {
+				g.CaptureTime = &dt
+			} else {
+				g.StartTimeCurrent = &dt
 			}
-			if err != nil {
-				return err
-			}
-			ret := e.Value.(types.GXDateTime)
-			g.CaptureTime = &ret
-		}
-	case 7:
-		if e.Value == nil {
-			g.StartTimeCurrent = nil
-		} else {
-			if _, ok := e.Value.([]byte); ok {
-				e.Value, err = internal.ChangeTypeFromByteArray(settings, e.Value.([]byte), enums.DataTypeDateTime)
-				if err != nil {
-					return err
-				}
-			} else if _, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(e.Value.(string), nil)
-				if err != nil {
-					return err
-				}
-			}
-			ret := e.Value.(types.GXDateTime)
-			g.StartTimeCurrent = &ret
 		}
 	case 8:
-		g.Period = e.Value.(uint32)
+		var v uint64
+		v, err = cosemUint(e.Value, 32)
+		if err == nil {
+			g.Period = uint32(v)
+		}
 	case 9:
-		g.NumberOfPeriods = e.Value.(uint16)
+		var v uint64
+		v, err = cosemUint(e.Value, 16)
+		if err == nil {
+			g.NumberOfPeriods = uint16(v)
+		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
 	}
-	return nil
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
 }
 
 // Invoke returns the invokes method.
@@ -370,14 +344,14 @@ func (g *GXDLMSDemandRegister) Invoke(settings *settings.GXDLMSSettings, e *inte
 	case 1:
 		g.CurrentAverageValue = nil
 		g.LastAverageValue = nil
-		g.CaptureTime = nil
-		g.StartTimeCurrent = nil
+		g.CaptureTime = types.NewGXDateTimeFromTime(time.Now())
+		g.StartTimeCurrent = g.CaptureTime
 
 	case 2:
 		g.LastAverageValue = g.CurrentAverageValue
 		g.CurrentAverageValue = nil
-		g.CaptureTime = nil
-		g.StartTimeCurrent = nil
+		g.CaptureTime = types.NewGXDateTimeFromTime(time.Now())
+		g.StartTimeCurrent = g.CaptureTime
 
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
@@ -400,12 +374,12 @@ func (g *GXDLMSDemandRegister) Load(reader *GXXmlReader) error {
 	if err != nil {
 		return err
 	}
-	ret, err := reader.ReadElementContentAsInt("Scaler", 1)
+	multiplier, err := reader.ReadElementContentAsDouble("Scaler", 1)
 	if err != nil {
 		return err
 	}
-	g.scaler = int8(ret)
-	ret, err = reader.ReadElementContentAsInt("Unit", 0)
+	g.SetScaler(multiplier)
+	ret, err := reader.ReadElementContentAsInt("Unit", 0)
 	if err != nil {
 		return err
 	}
@@ -473,7 +447,7 @@ func (g *GXDLMSDemandRegister) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	err = writer.WriteElementString("Scaler", g.scaler)
+	err = writer.WriteElementStringDouble("Scaler", g.Scaler(), 1)
 	if err != nil {
 		return err
 	}
@@ -489,11 +463,11 @@ func (g *GXDLMSDemandRegister) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	err = writer.WriteElementString("CaptureTime", g.CaptureTime)
+	err = registerAccountWriteDate(writer, "CaptureTime", g.CaptureTime)
 	if err != nil {
 		return err
 	}
-	err = writer.WriteElementString("StartTimeCurrent", g.StartTimeCurrent)
+	err = registerAccountWriteDate(writer, "StartTimeCurrent", g.StartTimeCurrent)
 	if err != nil {
 		return err
 	}
@@ -535,7 +509,7 @@ func (g *GXDLMSDemandRegister) IsRead(index int) bool {
 
 // GetValues returns an array containing the object's current attribute values.
 func (g *GXDLMSDemandRegister) GetValues() []any {
-	return []any{g.LogicalName(), g.CurrentAverageValue, g.LastAverageValue, types.GXStructure{g.Scaler, g.Unit},
+	return []any{g.LogicalName(), g.CurrentAverageValue, g.LastAverageValue, types.GXStructure{g.Scaler(), g.Unit},
 		g.Status, g.CaptureTime, g.StartTimeCurrent, g.Period, g.NumberOfPeriods,
 	}
 }
@@ -663,3 +637,6 @@ func NewGXDLMSDemandRegister(ln string, sn int16) (*GXDLMSDemandRegister, error)
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSDemandRegister) GetMaxSupportedVersion() int { return 0 }

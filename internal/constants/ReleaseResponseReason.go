@@ -1,4 +1,4 @@
-﻿package constants
+package constants
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// RequestTypes enumerates the replies of the server to a client's request,
+// ReleaseResponseReason enumerates the replies of the server to a client's request,
 // indicating the request type.
 type ReleaseResponseReason int
 

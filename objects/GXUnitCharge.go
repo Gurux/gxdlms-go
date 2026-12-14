@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -34,7 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// Online help:
+// GXUnitCharge defines the commodity and tariffs for a unit charge.
 // https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 type GXUnitCharge struct {
 	// Charge per unit scaling.

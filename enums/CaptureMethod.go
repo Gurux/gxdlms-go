@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// CaptureMethod represents the capture method.
 type CaptureMethod int
 
 const (
@@ -84,7 +85,7 @@ func (g CaptureMethod) String() string {
 // AllCaptureMethod returns a slice containing all defined CaptureMethod values.
 func AllCaptureMethod() []CaptureMethod {
 	return []CaptureMethod{
-	CaptureMethodInvoke,
-	CaptureMethodImplicit,
+		CaptureMethodInvoke,
+		CaptureMethodImplicit,
 	}
 }

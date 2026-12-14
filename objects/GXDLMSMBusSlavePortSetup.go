@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -40,25 +33,23 @@ import (
 	"github.com/Gurux/gxdlms-go/internal"
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 	"github.com/Gurux/gxdlms-go/settings"
-	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Model and configure communication channels.
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSMBusSlavePortSetup
+// GXDLMSMBusSlavePortSetup configures the M-Bus slave communication channel.
+// GXDLMSMBusSlavePortSetup models the COSEM M-Bus interface.
 type GXDLMSMBusSlavePortSetup struct {
 	GXDLMSObject
-	// Defines the baud rate for the opening sequence.
+	// DefaultBaud defines the baud rate for the opening sequence.
 	DefaultBaud enums.BaudRate
 
-	// Defines the baud rate for the opening sequence.
+	// AvailableBaud defines the baud rate for the opening sequence.
 	AvailableBaud enums.BaudRate
 
-	// Defines whether or not the device has been assigned an address
+	// AddressState defines whether or not the device has been assigned an address
 	// since last power up of the device.
 	AddressState enums.AddressState
 
-	// The currently assigned device address.
+	// BusAddress the currently assigned device address.
 	BusAddress uint8
 }
 
@@ -115,12 +106,12 @@ func (g *GXDLMSMBusSlavePortSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSMBusSlavePortSetup) GetNames() []string {
-	return []string{"Logical Name", "Default Baud Rate", "Available Baud rate", "Address State", "Bus Address"}
+	return cosemNames(&g.GXDLMSObject, "AuditMBusSlavePortSetupAttributeLogicalName", "AuditMBusSlavePortSetupAttributeDefaultBaudRate", "AuditMBusSlavePortSetupAttributeAvailableBaudrate", "AuditMBusSlavePortSetupAttributeAddressState", "AuditMBusSlavePortSetupAttributeBusAddress")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSMBusSlavePortSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -180,40 +171,30 @@ func (g *GXDLMSMBusSlavePortSetup) GetValue(settings *settings.GXDLMSSettings, e
 //	e: Set parameters.
 func (g *GXDLMSMBusSlavePortSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index < 2 || e.Index > 5 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	var n uint64
+	var err error
+	if e.Value != nil {
+		n, err = cosemUint(e.Value, 8)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		err = g.SetLogicalName(ln)
-		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
 			return err
 		}
-	} else if e.Index == 2 {
-		if e.Value == nil {
-			g.DefaultBaud = enums.BaudRate300
-		} else {
-			g.DefaultBaud = enums.BaudRate(e.Value.(types.GXEnum).Value)
-		}
-	} else if e.Index == 3 {
-		if e.Value == nil {
-			g.AvailableBaud = enums.BaudRate300
-		} else {
-			g.AvailableBaud = enums.BaudRate(e.Value.(types.GXEnum).Value)
-		}
-	} else if e.Index == 4 {
-		if e.Value == nil {
-			g.AddressState = enums.AddressStateNone
-		} else {
-			g.AddressState = enums.AddressState(e.Value.(types.GXEnum).Value)
-		}
-	} else if e.Index == 5 {
-		if e.Value == nil {
-			g.BusAddress = 0
-		} else {
-			g.BusAddress = e.Value.(uint8)
-		}
-	} else {
-		e.Error = enums.ErrorCodeReadWriteDenied
+	}
+	switch e.Index {
+	case 2:
+		g.DefaultBaud = enums.BaudRate(n)
+	case 3:
+		g.AvailableBaud = enums.BaudRate(n)
+	case 4:
+		g.AddressState = enums.AddressState(n)
+	case 5:
+		g.BusAddress = uint8(n)
 	}
 	return nil
 }
@@ -328,3 +309,6 @@ func NewGXDLMSMBusSlavePortSetup(ln string, sn int16) (*GXDLMSMBusSlavePortSetup
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented M-Bus interface version.
+func (g *GXDLMSMBusSlavePortSetup) GetMaxSupportedVersion() int { return 0 }

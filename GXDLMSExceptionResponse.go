@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -40,7 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
-// DLMS specific exception response.
+// GXDLMSExceptionResponse describes a DLMS exception response.
 // https://www.gurux.fi/Gurux.DLMS.ErrorCodes
 type GXDLMSExceptionResponse struct {
 	exceptionStateError   enums.ExceptionStateError
@@ -49,12 +49,17 @@ type GXDLMSExceptionResponse struct {
 	message               string
 }
 
+// ExceptionStateError returns the exception state error.
 func (g *GXDLMSExceptionResponse) ExceptionStateError() enums.ExceptionStateError {
 	return g.exceptionStateError
 }
+
+// ExceptionServiceError returns the exception service error.
 func (g *GXDLMSExceptionResponse) ExceptionServiceError() enums.ExceptionServiceError {
 	return g.exceptionServiceError
 }
+
+// Value returns the value.
 func (g *GXDLMSExceptionResponse) Value() any {
 	return g.value
 }
@@ -87,6 +92,7 @@ func getServiceError(serviceError enums.ExceptionServiceError, value *any) strin
 	return ""
 }
 
+// NewGXDLMSExceptionResponse creates a DLMS exception response.
 func NewGXDLMSExceptionResponse(stateError enums.ExceptionStateError, type_ enums.ExceptionServiceError, value any) *GXDLMSExceptionResponse {
 	return &GXDLMSExceptionResponse{
 		exceptionStateError:   stateError,

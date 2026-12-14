@@ -100,7 +100,7 @@ func HashAlgorithmToString(value enums.HashAlgorithm) (string, error) {
 	case enums.HashAlgorithmSpecifiedEcdsa:
 		return "1.2.840.10045.4.3", nil
 	default:
-		return "", fmt.Errorf("Invalid HashAlgorithm. %s", value)
+		return "", fmt.Errorf("invalid HashAlgorithm. %s", value)
 	}
 }
 

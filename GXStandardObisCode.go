@@ -34,7 +34,7 @@ package dlms
 
 import "strings"
 
-// OBIS Code class is used to find out default descrition to OBIS Code.
+// GXStandardObisCode describes an OBIS code and its applicable interfaces.
 type GXStandardObisCode struct {
 	// OBIS code.
 	OBIS []string
@@ -53,19 +53,21 @@ type GXStandardObisCode struct {
 }
 
 // String produces convert to string.
-//             Returns:
+//
+//	Returns:
 func (g *GXStandardObisCode) String() string {
 	return strings.Join(g.OBIS, ".") + " " + g.Description
 }
 
 // NewGXStandardObisCode creates new OBIS code object.
-//             Parameters:
-//                 obis:      OBIS code.
-//				   desc:      OBIS code description.
-//                 interfaces:Interfaces that are using this OBIS code.
-//                 dataType:  Standard data types.
-//             Returns:
-//                 New OBIS code object.
+//
+//	            Parameters:
+//	                obis:      OBIS code.
+//					   desc:      OBIS code description.
+//	                interfaces:Interfaces that are using this OBIS code.
+//	                dataType:  Standard data types.
+//	            Returns:
+//	                New OBIS code object.
 func NewGXStandardObisCode(obis []string, desc string, interfaces string, dataType string) *GXStandardObisCode {
 	return &GXStandardObisCode{
 		OBIS:        obis,

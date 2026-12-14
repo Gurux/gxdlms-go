@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -22,6 +49,7 @@ func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	if e.Index == 1 {
 		g.CrcIncorrectCount, g.CrcFailedCount, g.TxDropCount, g.RxDropCount = 0, 0, 0, 0
@@ -31,6 +59,7 @@ func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) Invoke(settings *settings.GX
 	return nil, nil
 }
 
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetAttributeIndexToRead(all bool) []int {
 	var attributes []int
 	if all || g.LogicalName() == "" {
@@ -51,16 +80,23 @@ func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetAttributeIndexToRead(all 
 	return attributes
 }
 
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetNames() []string {
-	return []string{"Logical Name", "CrcIncorrectCount", "CrcFailedCount", "TxDropCount", "RxDropCount"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyCrcIncorrectCount", "CosemPlcLegacyCrcFailedCount", "CosemPlcLegacyTxDropCount", "CosemPlcLegacyRxDropCount")
 }
 
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetMethodNames() []string {
-	return []string{"Reset"}
+	return cosemNames(&g.GXDLMSObject, "CosemPlcLegacyReset")
 }
-func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetAttributeCount() int { return 5 }
-func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetMethodCount() int    { return 1 }
 
+// GetAttributeCount returns the number of attributes in class version zero.
+func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetAttributeCount() int { return 5 }
+
+// GetMethodCount returns the number of actions in class version zero.
+func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetMethodCount() int { return 1 }
+
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -72,7 +108,11 @@ func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetDataType(index int) (enum
 	}
 }
 
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -90,7 +130,7 @@ func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetValue(settings *settings.
 	}
 }
 
-func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -101,37 +141,39 @@ func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) SetValue(settings *settings.
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.CrcIncorrectCount, err = toUint16(e.Value)
+		g.CrcIncorrectCount, err = plcU16(e.Value)
 	case 3:
-		g.CrcFailedCount, err = toUint16(e.Value)
+		g.CrcFailedCount, err = plcU16(e.Value)
 	case 4:
-		g.TxDropCount, err = toUint16(e.Value)
+		g.TxDropCount, err = plcU16(e.Value)
 	case 5:
-		g.RxDropCount, err = toUint16(e.Value)
+		g.RxDropCount, err = plcU16(e.Value)
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
 }
 
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) Load(reader *GXXmlReader) error {
 	var err error
-	g.CrcIncorrectCount, err = reader.ReadElementContentAsUInt16("CrcIncorrectCount", 0)
+	g.CrcIncorrectCount, err = plcLegacyReadU16(reader, "CrcIncorrectCount", 0)
 	if err != nil {
 		return err
 	}
-	g.CrcFailedCount, err = reader.ReadElementContentAsUInt16("CrcFailedCount", 0)
+	g.CrcFailedCount, err = plcLegacyReadU16(reader, "CrcFailedCount", 0)
 	if err != nil {
 		return err
 	}
-	g.TxDropCount, err = reader.ReadElementContentAsUInt16("TxDropCount", 0)
+	g.TxDropCount, err = plcLegacyReadU16(reader, "TxDropCount", 0)
 	if err != nil {
 		return err
 	}
-	g.RxDropCount, err = reader.ReadElementContentAsUInt16("RxDropCount", 0)
+	g.RxDropCount, err = plcLegacyReadU16(reader, "RxDropCount", 0)
 	return err
 }
 
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("CrcIncorrectCount", g.CrcIncorrectCount); err != nil {
 		return err
@@ -145,15 +187,37 @@ func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) Save(writer *GXXmlWriter) er
 	return writer.WriteElementString("RxDropCount", g.RxDropCount)
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetValues() []any {
 	return []any{g.LogicalName(), g.CrcIncorrectCount, g.CrcFailedCount, g.TxDropCount, g.RxDropCount}
 }
 
+// NewGXDLMSPrimeNbOfdmPlcPhysicalLayerCounters validates the logical name and creates the reference class defaults.
 func NewGXDLMSPrimeNbOfdmPlcPhysicalLayerCounters(ln string, sn int16) (*GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters, error) {
 	if err := ValidateLogicalName(ln); err != nil {
 		return nil, err
 	}
 	return &GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters{GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypePrimeNbOfdmPlcPhysicalLayerCounters, logicalName: ln, ShortName: sn}}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSPrimeNbOfdmPlcPhysicalLayerCounters) GetMaxSupportedVersion() int { return 0 }

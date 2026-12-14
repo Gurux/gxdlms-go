@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Defines asked crypto key.
+// CryptoKeyType defines asked crypto key.
 type CryptoKeyType int
 
 const (
@@ -97,9 +97,9 @@ func (g CryptoKeyType) String() string {
 // AllCryptoKeyType returns a slice containing all defined CryptoKeyType values.
 func AllCryptoKeyType() []CryptoKeyType {
 	return []CryptoKeyType{
-	CryptoKeyTypeEcdsa,
-	CryptoKeyTypeBlockCipher,
-	CryptoKeyTypeAuthentication,
-	CryptoKeyTypeBroadcast,
+		CryptoKeyTypeEcdsa,
+		CryptoKeyTypeBlockCipher,
+		CryptoKeyTypeAuthentication,
+		CryptoKeyTypeBroadcast,
 	}
 }

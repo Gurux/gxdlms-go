@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 import "github.com/Gurux/gxdlms-go/enums"
 
@@ -36,7 +36,7 @@ import "github.com/Gurux/gxdlms-go/enums"
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// Compact data and push object restriction values.
+// GXDLMSRestriction compact data and push object restriction values.
 type GXDLMSRestriction struct {
 	// Restriction type.
 	Type enums.RestrictionType

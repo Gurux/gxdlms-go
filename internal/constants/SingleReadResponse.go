@@ -1,4 +1,4 @@
-﻿package constants
+package constants
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Enumerates single read response types.
+// SingleReadResponse enumerates the single read response values.
 type SingleReadResponse int
 
 const (

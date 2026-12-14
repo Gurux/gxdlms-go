@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -45,6 +45,7 @@ import (
 type PlcDestinationAddress int
 
 const (
+	// PlcDestinationAddressAllPhysical returns the plc destination address all physical.
 	PlcDestinationAddressAllPhysical PlcDestinationAddress = 0xFFF
 )
 

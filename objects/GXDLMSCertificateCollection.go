@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -39,7 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Certificate info.
+// GXDLMSCertificateCollection certificate info.
 type GXDLMSCertificateCollection []*GXDLMSCertificateInfo
 
 // Clear removes all certificates from the collection.

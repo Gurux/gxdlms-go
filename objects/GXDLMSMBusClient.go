@@ -1,41 +1,35 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"reflect"
+	"strconv"
 
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
@@ -45,40 +39,50 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Use this class to setup M-Bus slave devices and to exchange data with them.
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSMBusClient
+// GXDLMSMBusClient configures M-Bus slave devices and exchanges their data.
+// GXDLMSMBusClient models the COSEM M-Bus interface.
 type GXDLMSMBusClient struct {
 	GXDLMSObject
-	// Provides reference to an M-Bus master port setup object, used to configure
+	// MBusPortReference provides reference to an M-Bus master port setup object, used to configure
 	// an M-Bus port, each interface allowing to exchange data with one or more
 	// M-Bus slave devices
 	MBusPortReference string
 
+	// CaptureDefinition stores the capture definition value reported by this interface.
 	CaptureDefinition []types.GXKeyValuePair[string, string]
 
+	// CapturePeriod stores the capture period value reported by this interface.
 	CapturePeriod uint32
 
+	// PrimaryAddress stores the primary address value reported by this interface.
 	PrimaryAddress uint8
 
+	// IdentificationNumber stores the identification number value reported by this interface.
 	IdentificationNumber uint32
 
+	// ManufacturerID stores the manufacturer id value reported by this interface.
 	ManufacturerID uint16
 
-	// Carries the Version element of the data header as specified in
+	// DataHeaderVersion carries the Version element of the data header as specified in
 	// EN 13757-3 sub-clause 5.6.
 	DataHeaderVersion uint8
 
+	// DeviceType stores the device type value reported by this interface.
 	DeviceType enums.MBusDeviceType
 
+	// AccessNumber stores the access number value reported by this interface.
 	AccessNumber uint8
 
+	// Status stores the status value reported by this interface.
 	Status uint8
 
+	// Alarm stores the alarm value reported by this interface.
 	Alarm uint8
 
+	// Configuration stores the configuration value reported by this interface.
 	Configuration uint16
 
+	// EncryptionKeyStatus stores the encryption key status value reported by this interface.
 	EncryptionKeyStatus enums.MBusEncryptionKeyStatus
 }
 
@@ -174,14 +178,14 @@ func (g *GXDLMSMBusClient) GetAttributeIndexToRead(all bool) []int {
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSMBusClient) GetNames() []string {
 	if g.Version == 0 {
-		return []string{"Logical Name", "MBus Port Reference", "Capture Definition", "Capture Period", "Primary Address", "Identification Number", "Manufacturer ID", "Version", "Device Type", "Access Number", "Status", "Alarm"}
+		return cosemNames(&g.GXDLMSObject, "AuditMBusClientAttributeLogicalName", "AuditMBusClientAttributeMBusPortReference", "AuditMBusClientAttributeCaptureDefinition", "AuditMBusClientAttributeCapturePeriod", "AuditMBusClientAttributePrimaryAddress", "AuditMBusClientAttributeIdentificationNumber", "AuditMBusClientAttributeManufacturerID", "AuditMBusClientAttributeVersion", "AuditMBusClientAttributeDeviceType", "AuditMBusClientAttributeAccessNumber", "AuditMBusClientAttributeStatus", "AuditMBusClientAttributeAlarm")
 	}
-	return []string{"Logical Name", "MBus Port Reference", "Capture Definition", "Capture Period", "Primary Address", "Identification Number", "Manufacturer ID", "Version", "Device Type", "Access Number", "Status", "Alarm", "Configuration", "Encryption Key Status"}
+	return cosemNames(&g.GXDLMSObject, "AuditMBusClientAttributeLogicalName", "AuditMBusClientAttributeMBusPortReference", "AuditMBusClientAttributeCaptureDefinition", "AuditMBusClientAttributeCapturePeriod", "AuditMBusClientAttributePrimaryAddress", "AuditMBusClientAttributeIdentificationNumber", "AuditMBusClientAttributeManufacturerID", "AuditMBusClientAttributeVersion", "AuditMBusClientAttributeDeviceType", "AuditMBusClientAttributeAccessNumber", "AuditMBusClientAttributeStatus", "AuditMBusClientAttributeAlarm", "AuditMBusClientAttributeConfiguration", "AuditMBusClientAttributeEncryptionKeyStatus")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSMBusClient) GetMethodNames() []string {
-	return []string{"Slave install", "Slave deinstall", "Capture", "Reset alarm", "Synchronize clock", "Data send", "Set encryption key", "Transfer key"}
+	return cosemNames(&g.GXDLMSObject, "AuditMBusClientMethodSlaveinstall", "AuditMBusClientMethodSlavedeinstall", "AuditMBusClientMethodCapture", "AuditMBusClientMethodResetalarm", "AuditMBusClientMethodSynchronizeclock", "AuditMBusClientMethodDatasend", "AuditMBusClientMethodSetencryptionkey", "AuditMBusClientMethodTransferkey")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -239,7 +243,13 @@ func (g *GXDLMSMBusClient) GetValue(settings *settings.GXDLMSSettings, e *intern
 			if err != nil {
 				return nil, err
 			}
-			err = internal.SetData(settings, buff, enums.DataTypeUint8, it.Key)
+			err = func() error {
+				n, err := strconv.ParseUint(it.Key, 10, 8)
+				if err != nil {
+					return err
+				}
+				return internal.SetData(settings, buff, enums.DataTypeUint8, uint8(n))
+			}()
 			if err != nil {
 				return nil, err
 			}
@@ -297,58 +307,105 @@ func (g *GXDLMSMBusClient) GetValue(settings *settings.GXDLMSSettings, e *intern
 //	settings: DLMS settings.
 //	e: Set parameters.
 func (g *GXDLMSMBusClient) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
 	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	var err error
+	switch e.Index {
+	case 2:
+		var ln string
+		ln, err = helpers.ToLogicalName(e.Value)
+		if err == nil {
+			g.MBusPortReference = ln
 		}
-		err = g.SetLogicalName(ln)
-		if err != nil {
-			return err
-		}
-	} else if e.Index == 2 {
-		g.MBusPortReference, err = helpers.ToLogicalName(e.Value)
-	} else if e.Index == 3 {
-		g.CaptureDefinition = g.CaptureDefinition[:0]
-		if e.Value != nil {
-			for _, tmp := range e.Value.(types.GXArray) {
-				it := tmp.(types.GXStructure)
-				ret, err := internal.ChangeTypeFromByteArray(settings, it[0].([]byte), enums.DataTypeOctetString)
-				if err != nil {
-					return err
+	case 3:
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		items := make([]types.GXKeyValuePair[string, string], 0, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				a, x := cosemStructure(row, 2)
+				if x != nil {
+					err = x
+					break
 				}
-				g.CaptureDefinition = append(g.CaptureDefinition, *types.NewGXKeyValuePair[string, string](string(ret.([]byte)), ret.(string)))
+				var key string
+				switch v := a[0].(type) {
+				case []byte:
+					key = string(v)
+				case string:
+					key = v
+				default:
+					n, x := cosemUint(v, 8)
+					if x != nil {
+						err = x
+						break
+					}
+					key = strconv.FormatUint(n, 10)
+				}
+				if err != nil {
+					break
+				}
+				b, x := cosemBytes(a[1])
+				if x != nil {
+					err = x
+					break
+				}
+				items = append(items, types.GXKeyValuePair[string, string]{Key: key, Value: string(b)})
+			}
+			if err == nil {
+				g.CaptureDefinition = items
 			}
 		}
-	} else if e.Index == 4 {
-		g.CapturePeriod = e.Value.(uint32)
-	} else if e.Index == 5 {
-		g.PrimaryAddress = e.Value.(uint8)
-	} else if e.Index == 6 {
-		g.IdentificationNumber = e.Value.(uint32)
-	} else if e.Index == 7 {
-		g.ManufacturerID = e.Value.(uint16)
-	} else if e.Index == 8 {
-		g.DataHeaderVersion = e.Value.(uint8)
-	} else if e.Index == 9 {
-		g.DeviceType = enums.MBusDeviceType(e.Value.(uint8))
-	} else if e.Index == 10 {
-		g.AccessNumber = e.Value.(uint8)
-	} else if e.Index == 11 {
-		g.Status = e.Value.(uint8)
-	} else if e.Index == 12 {
-		g.Alarm = e.Value.(uint8)
-	} else if g.Version > 0 {
-		if e.Index == 13 {
-			g.Configuration = uint16(e.Value.(int))
-		} else if e.Index == 14 {
-			g.EncryptionKeyStatus = enums.MBusEncryptionKeyStatus(e.Value.(int))
-		} else {
-			e.Error = enums.ErrorCodeReadWriteDenied
+	case 4, 6:
+		var n uint64
+		n, err = cosemUint(e.Value, 32)
+		if err == nil {
+			if e.Index == 4 {
+				g.CapturePeriod = uint32(n)
+			} else {
+				g.IdentificationNumber = uint32(n)
+			}
 		}
-	} else {
+	case 5, 7, 8, 9, 10, 11, 12, 13, 14:
+		if e.Index > 12 && g.Version == 0 {
+			e.Error = enums.ErrorCodeReadWriteDenied
+			return dlmserrors.ErrInvalidAttributeIndex
+		}
+		bits := 8
+		if e.Index == 7 || e.Index == 13 {
+			bits = 16
+		}
+		var n uint64
+		n, err = cosemUint(e.Value, bits)
+		if err == nil {
+			switch e.Index {
+			case 5:
+				g.PrimaryAddress = uint8(n)
+			case 7:
+				g.ManufacturerID = uint16(n)
+			case 8:
+				g.DataHeaderVersion = uint8(n)
+			case 9:
+				g.DeviceType = enums.MBusDeviceType(n)
+			case 10:
+				g.AccessNumber = uint8(n)
+			case 11:
+				g.Status = uint8(n)
+			case 12:
+				g.Alarm = uint8(n)
+			case 13:
+				g.Configuration = uint16(n)
+			case 14:
+				g.EncryptionKeyStatus = enums.MBusEncryptionKeyStatus(n)
+			}
+		}
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
 }
@@ -390,7 +447,9 @@ func (g *GXDLMSMBusClient) Load(reader *GXXmlReader) error {
 				return err
 			}
 		}
-		reader.ReadEndElement("CaptureDefinition")
+		if err := reader.ReadEndElement("CaptureDefinition"); err != nil {
+			return err
+		}
 	}
 	ret, err = reader.ReadElementContentAsInt("CapturePeriod", 0)
 	if err != nil {
@@ -462,22 +521,30 @@ func (g *GXDLMSMBusClient) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("CaptureDefinition")
+	if err := writer.WriteStartElement("CaptureDefinition"); err != nil {
+		return err
+	}
 	if g.CaptureDefinition != nil {
-		for k, v := range g.CaptureDefinition {
-			writer.WriteStartElement("Item")
-			err = writer.WriteElementString("Data", k)
+		for _, pair := range g.CaptureDefinition {
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			err = writer.WriteElementString("Data", pair.Key)
 			if err != nil {
 				return err
 			}
-			err = writer.WriteElementString("Value", v)
+			err = writer.WriteElementString("Value", pair.Value)
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("CapturePeriod", g.CapturePeriod)
 	if err != nil {
 		return err
@@ -623,7 +690,9 @@ func (g *GXDLMSMBusClient) SendData(client IGXDLMSClient, data []GXMBusClientDat
 	if err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(data), bb)
+	if err := types.SetObjectCount(len(data), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range data {
 		err = bb.SetUint8(enums.DataTypeStructure)
 		if err != nil {
@@ -637,7 +706,9 @@ func (g *GXDLMSMBusClient) SendData(client IGXDLMSClient, data []GXMBusClientDat
 		if err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(len(it.DataInformation), bb)
+		if err := types.SetObjectCount(len(it.DataInformation), bb); err != nil {
+			return nil, err
+		}
 		err = bb.Set(it.DataInformation)
 		if err != nil {
 			return nil, err
@@ -646,7 +717,9 @@ func (g *GXDLMSMBusClient) SendData(client IGXDLMSClient, data []GXMBusClientDat
 		if err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(len(it.ValueInformation), bb)
+		if err := types.SetObjectCount(len(it.ValueInformation), bb); err != nil {
+			return nil, err
+		}
 		err = bb.Set(it.ValueInformation)
 		if err != nil {
 			return nil, err
@@ -686,7 +759,9 @@ func (g *GXDLMSMBusClient) SetEncryptionKey(client IGXDLMSClient, encryptionKey 
 			return nil, err
 		}
 	} else {
-		types.SetObjectCount(len(encryptionKey), bb)
+		if err := types.SetObjectCount(len(encryptionKey), bb); err != nil {
+			return nil, err
+		}
 		err = bb.Set(encryptionKey)
 		if err != nil {
 			return nil, err
@@ -717,7 +792,9 @@ func (g *GXDLMSMBusClient) TransferKey(client IGXDLMSClient, encryptionKey []byt
 			return nil, err
 		}
 	} else {
-		types.SetObjectCount(len(encryptionKey), bb)
+		if err := types.SetObjectCount(len(encryptionKey), bb); err != nil {
+			return nil, err
+		}
 		err = bb.Set(encryptionKey)
 		if err != nil {
 			return nil, err
@@ -808,8 +885,12 @@ func NewGXDLMSMBusClient(ln string, sn int16) (*GXDLMSMBusClient, error) {
 	return &GXDLMSMBusClient{
 		GXDLMSObject: GXDLMSObject{
 			objectType:  enums.ObjectTypeMBusClient,
+			Version:     1,
 			logicalName: ln,
 			ShortName:   sn,
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented M-Bus interface version.
+func (g *GXDLMSMBusClient) GetMaxSupportedVersion() int { return 1 }

@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -43,17 +36,16 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSDisconnectControl
+// GXDLMSDisconnectControl represents the corresponding COSEM communication interface.
 type GXDLMSDisconnectControl struct {
 	GXDLMSObject
-	// Output state of COSEM Disconnect Control object.
+	// OutputState output state of COSEM Disconnect Control object.
 	OutputState bool
 
-	// Output state of COSEM Disconnect Control object.
+	// ControlState output state of COSEM Disconnect Control object.
 	ControlState enums.ControlState
 
-	// Control mode of COSEM Disconnect Control object.
+	// ControlMode control mode of COSEM Disconnect Control object.
 	ControlMode enums.ControlMode
 }
 
@@ -106,12 +98,12 @@ func (g *GXDLMSDisconnectControl) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSDisconnectControl) GetNames() []string {
-	return []string{"Logical Name", "Output State", "Control State", "Control Mode"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemOutputState", "CosemControlState", "CosemControlMode")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSDisconnectControl) GetMethodNames() []string {
-	return []string{"Remote disconnect", "Remote reconnect"}
+	return cosemNames(&g.GXDLMSObject, "CosemRemotedisconnect", "CosemRemotereconnect")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -193,12 +185,12 @@ func (g *GXDLMSDisconnectControl) SetValue(settings *settings.GXDLMSSettings, e 
 //	reader: XML reader.
 func (g *GXDLMSDisconnectControl) Load(reader *GXXmlReader) error {
 	var err error
-	ret, err := reader.ReadElementContentAsInt("OutputState", 0)
+	outputState, err := reader.ReadElementContentAsBool("OutputState", false)
 	if err != nil {
 		return err
 	}
-	g.OutputState = ret != 0
-	ret, err = reader.ReadElementContentAsInt("ControlState", 0)
+	g.OutputState = outputState
+	ret, err := reader.ReadElementContentAsInt("ControlState", 0)
 	if err != nil {
 		return err
 	}
@@ -311,6 +303,10 @@ func NewGXDLMSDisconnectControl(ln string, sn int16) (*GXDLMSDisconnectControl, 
 			objectType:  enums.ObjectTypeDisconnectControl,
 			logicalName: ln,
 			ShortName:   sn,
+			Version:     1,
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSDisconnectControl) GetMaxSupportedVersion() int { return 1 }

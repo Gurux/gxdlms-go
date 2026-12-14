@@ -1,8 +1,10 @@
-﻿package dlms
+package dlms
 
 import (
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
+	"github.com/Gurux/gxdlms-go/objects"
+	"github.com/Gurux/gxdlms-go/settings"
 )
 
 //
@@ -39,65 +41,117 @@ import (
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// GXDLMSServer represents the server.
 type GXDLMSServer struct {
-	transaction *gxDLMSLongTransaction
+	HdlcSetup                                                     *objects.GXDLMSHdlcSetup
+	maximumInfoTX, maximumInfoRX                                  uint16
+	RequiredSecurity                                              enums.Security
+	ExpectedClientTitle                                           []byte
+	transaction                                                   *gxDLMSLongTransaction
+	session                                                       serverSession
+	Target                                                        func(int, int) bool
+	Settings                                                      *settings.GXDLMSSettings
+	Objects                                                       objects.GXDLMSObjectCollection
+	AttributeAccess                                               func(*internal.ValueEventArgs) int
+	MethodAccess                                                  func(*internal.ValueEventArgs) int
+	PreRead, PostRead, PreWrite, PostWrite, PreAction, PostAction func([]*internal.ValueEventArgs)
+	FindObject                                                    func(enums.ObjectType, int, string) any
 }
 
-func getServerTransaction(server internal.IGXDLMSServer) *gxDLMSLongTransaction {
-	if server.Transaction() != nil {
-		return server.Transaction().(*gxDLMSLongTransaction)
-	}
-	return nil
-}
-
+// NotifyGetMethodAccess queries the access rights for a method.
 func (g *GXDLMSServer) NotifyGetMethodAccess(args *internal.ValueEventArgs) int {
+	if g.MethodAccess != nil {
+		return g.MethodAccess(args)
+	}
 	return 0
 }
 
+// NotifyGetAttributeAccess queries the access rights for an attribute.
 func (g *GXDLMSServer) NotifyGetAttributeAccess(args *internal.ValueEventArgs) int {
+	if g.AttributeAccess != nil {
+		return g.AttributeAccess(args)
+	}
 	return 0
 }
 
-func (g *GXDLMSServer) NotifyRead(args []*internal.ValueEventArgs) int {
-	return 0
+// NotifyRead calls the read handler.
+func (g *GXDLMSServer) NotifyRead(args []*internal.ValueEventArgs) {
+	if g.PreRead != nil {
+		g.PreRead(args)
+	}
 }
 
-func (g *GXDLMSServer) NotifyPostRead(args []*internal.ValueEventArgs) int {
-	return 0
+// NotifyPostRead calls the post read handler.
+func (g *GXDLMSServer) NotifyPostRead(args []*internal.ValueEventArgs) {
+	if g.PostRead != nil {
+		g.PostRead(args)
+	}
 }
 
-func (g *GXDLMSServer) NotifyPostWrite(args []*internal.ValueEventArgs) int {
-	return 0
+// NotifyPostWrite calls the post write handler.
+func (g *GXDLMSServer) NotifyPostWrite(args []*internal.ValueEventArgs) {
+	if g.PostWrite != nil {
+		g.PostWrite(args)
+	}
 }
-func (g *GXDLMSServer) NotifyWrite(args []*internal.ValueEventArgs) int {
-	return 0
+
+// NotifyWrite calls the write handler.
+func (g *GXDLMSServer) NotifyWrite(args []*internal.ValueEventArgs) {
+	if g.PreWrite != nil {
+		g.PreWrite(args)
+	}
 }
+
+// NotifyFindObject asks the server to resolve an object.
 func (g *GXDLMSServer) NotifyFindObject(objectType enums.ObjectType, sn int, ln string) interface{} {
-	return nil
+	if g.FindObject != nil {
+		return g.FindObject(objectType, sn, ln)
+	}
+	return g.Objects.FindByLN(objectType, ln)
 }
+
+// Items returns the items.
 func (g *GXDLMSServer) Items() interface{} {
-	return nil
+	return &g.Objects
 }
 
-func (g *GXDLMSServer) NotifyPreAction(args []*internal.ValueEventArgs) int {
-	return 0
+// NotifyPreAction calls the pre action handler.
+func (g *GXDLMSServer) NotifyPreAction(args []*internal.ValueEventArgs) {
+	if g.PreAction != nil {
+		g.PreAction(args)
+	}
 }
 
-func (g *GXDLMSServer) NotifyPostAction(args []*internal.ValueEventArgs) int {
-	return 0
+// NotifyPostAction calls the post action handler.
+func (g *GXDLMSServer) NotifyPostAction(args []*internal.ValueEventArgs) {
+	if g.PostAction != nil {
+		g.PostAction(args)
+	}
 }
 
+// NotifyConnected signals that a connection was established.
 func (g *GXDLMSServer) NotifyConnected(connectionInfo *GXDLMSConnectionEventArgs) {
 }
 
+// NotifyInvalidConnection signals a rejected connection.
 func (g *GXDLMSServer) NotifyInvalidConnection(connectionInfo *GXDLMSConnectionEventArgs) {
 }
 
+// Transaction returns the transaction.
 func (g *GXDLMSServer) Transaction() interface{} {
+	if g.transaction == nil {
+		return nil
+	}
 	return g.transaction
 }
+
+// SetTransaction sets transaction.
 func (g *GXDLMSServer) SetTransaction(value interface{}) {
-	g.transaction = value.(*gxDLMSLongTransaction)
+	if value == nil {
+		g.transaction = nil
+	} else {
+		g.transaction = value.(*gxDLMSLongTransaction)
+	}
 }
 
 // GenerateConfirmedServiceError returns the generate confirmed service error.

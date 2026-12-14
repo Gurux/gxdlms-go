@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"fmt"
@@ -46,27 +39,26 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Auto Connect implements data transfer from the device to one or several destinations.
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAutoConnect
+// GXDLMSAutoConnect implements data transfer from the device to one or several destinations.
+// GXDLMSAutoConnect represents the corresponding COSEM communication interface.
 type GXDLMSAutoConnect struct {
 	GXDLMSObject
 	destinationsAsString bool
 
-	// Defines the mode controlling the auto dial functionality concerning the
+	// Mode defines the mode controlling the auto dial functionality concerning the
 	// timing, the message type to be sent and the infrastructure to be used.
 	Mode enums.AutoConnectMode
 
-	// The maximum number of trials in the case of unsuccessful dialling attempts.
+	// Repetitions the maximum number of trials in the case of unsuccessful dialling attempts.
 	Repetitions uint8
 
-	// The time delay, expressed in seconds until an unsuccessful dial attempt can be repeated.
+	// RepetitionDelay the time delay, expressed in seconds until an unsuccessful dial attempt can be repeated.
 	RepetitionDelay uint16
 
-	// Contains the start and end date/time stamp when the window becomes active.
+	// CallingWindow contains the start and end date/time stamp when the window becomes active.
 	CallingWindow []types.GXKeyValuePair[types.GXDateTime, types.GXDateTime]
 
-	// Contains the list of destinations (for example phone numbers, email
+	// Destinations contains the list of destinations (for example phone numbers, email
 	// addresses or their combinations) where the message(s) have to be sent
 	// under certain conditions. The conditions and their link to the elements of
 	// the array are not defined here.
@@ -119,15 +111,15 @@ func (g *GXDLMSAutoConnect) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSAutoConnect) GetNames() []string {
-	return []string{"Logical Name", "Mode", "Repetitions", "Repetition Delay", "Calling Window", "Destinations"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemMode", "CosemRepetitions", "CosemRepetitionDelay", "CosemCallingWindow", "CosemDestinations")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSAutoConnect) GetMethodNames() []string {
 	if g.Version == 0 {
-		return []string{}
+		return cosemNames(&g.GXDLMSObject)
 	}
-	return []string{"Connect"}
+	return cosemNames(&g.GXDLMSObject, "CosemConnect")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -161,15 +153,16 @@ func (g *GXDLMSAutoConnect) GetMethodCount() int {
 func (g *GXDLMSAutoConnect) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	var err error
 	var ret any
-	if e.Index == 1 {
+	switch e.Index {
+	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
-	} else if e.Index == 2 {
+	case 2:
 		ret = uint8(g.Mode)
-	} else if e.Index == 3 {
+	case 3:
 		ret = g.Repetitions
-	} else if e.Index == 4 {
+	case 4:
 		ret = g.RepetitionDelay
-	} else if e.Index == 5 {
+	case 5:
 		cnt := len(g.CallingWindow)
 		data := types.NewGXByteBuffer()
 		err = data.SetUint8(uint8(enums.DataTypeArray))
@@ -201,7 +194,7 @@ func (g *GXDLMSAutoConnect) GetValue(settings *settings.GXDLMSSettings, e *inter
 			}
 		}
 		ret = data.Array()
-	} else if e.Index == 6 {
+	case 6:
 		data := types.NewGXByteBuffer()
 		err = data.SetUint8(uint8(enums.DataTypeArray))
 		if err != nil {
@@ -230,7 +223,7 @@ func (g *GXDLMSAutoConnect) GetValue(settings *settings.GXDLMSSettings, e *inter
 			}
 		}
 		ret = data.Array()
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return ret, nil
@@ -245,19 +238,20 @@ func (g *GXDLMSAutoConnect) GetValue(settings *settings.GXDLMSSettings, e *inter
 //	e: Set parameters.
 func (g *GXDLMSAutoConnect) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
-	if e.Index == 1 {
+	switch e.Index {
+	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
 		if err != nil {
 			e.Error = enums.ErrorCodeReadWriteDenied
 		}
 		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
+	case 2:
 		g.Mode = enums.AutoConnectMode(e.Value.(types.GXEnum).Value)
-	} else if e.Index == 3 {
+	case 3:
 		g.Repetitions = e.Value.(uint8)
-	} else if e.Index == 4 {
+	case 4:
 		g.RepetitionDelay = e.Value.(uint16)
-	} else if e.Index == 5 {
+	case 5:
 		g.CallingWindow = g.CallingWindow[:0]
 		if e.Value != nil {
 			for _, tmp := range e.Value.(types.GXArray) {
@@ -273,7 +267,7 @@ func (g *GXDLMSAutoConnect) SetValue(settings *settings.GXDLMSSettings, e *inter
 				g.CallingWindow = append(g.CallingWindow, *types.NewGXKeyValuePair(start.(types.GXDateTime), end.(types.GXDateTime)))
 			}
 		}
-	} else if e.Index == 6 {
+	case 6:
 		g.Destinations = nil
 		if e.Value != nil {
 			arr := e.Value.(types.GXArray)
@@ -294,7 +288,7 @@ func (g *GXDLMSAutoConnect) SetValue(settings *settings.GXDLMSSettings, e *inter
 			}
 			g.Destinations = items
 		}
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
@@ -354,7 +348,9 @@ func (g *GXDLMSAutoConnect) Load(reader *GXXmlReader) error {
 			}
 			g.CallingWindow = append(g.CallingWindow, *types.NewGXKeyValuePair(start, end))
 		}
-		reader.ReadEndElement("CallingWindow")
+		if err := reader.ReadEndElement("CallingWindow"); err != nil {
+			return err
+		}
 	}
 	ret2, err := reader.ReadElementContentAsString("Destinations", "")
 	if err != nil {
@@ -382,18 +378,32 @@ func (g *GXDLMSAutoConnect) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("CallingWindow")
+	if err := writer.WriteStartElement("CallingWindow"); err != nil {
+		return err
+	}
 	if g.CallingWindow != nil {
 		for _, it := range g.CallingWindow {
-			writer.WriteStartElement("Item")
-			writer.WriteElementString("Start", it.Key)
-			writer.WriteElementString("End", it.Value)
-			writer.WriteEndElement()
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Start", it.Key); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("End", it.Value); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	if g.Destinations != nil {
-		writer.WriteElementString("Destinations", strings.Join(g.Destinations, ";"))
+		if err := writer.WriteElementString("Destinations", strings.Join(g.Destinations, ";")); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -422,20 +432,21 @@ func (g *GXDLMSAutoConnect) GetValues() []any {
 //
 //	Device data type of the object.
 func (g *GXDLMSAutoConnect) GetDataType(index int) (enums.DataType, error) {
-	ret := enums.DataTypeNone
-	if index == 1 {
+	var ret enums.DataType
+	switch index {
+	case 1:
 		ret = enums.DataTypeOctetString
-	} else if index == 2 {
+	case 2:
 		ret = enums.DataTypeEnum
-	} else if index == 3 {
+	case 3:
 		ret = enums.DataTypeUint8
-	} else if index == 4 {
+	case 4:
 		ret = enums.DataTypeUint16
-	} else if index == 5 {
+	case 5:
 		ret = enums.DataTypeArray
-	} else if index == 6 {
+	case 6:
 		ret = enums.DataTypeArray
-	} else {
+	default:
 		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
 	}
 	return ret, nil
@@ -457,7 +468,7 @@ func (g *GXDLMSAutoConnect) Connect(client IGXDLMSClient) ([][]byte, error) {
 // NewGXDLMSAutoConnect creates a new auto connect object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSAutoConnect(ln string, sn int16) (*GXDLMSAutoConnect, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -468,6 +479,11 @@ func NewGXDLMSAutoConnect(ln string, sn int16) (*GXDLMSAutoConnect, error) {
 			objectType:  enums.ObjectTypeAutoConnect,
 			logicalName: ln,
 			ShortName:   sn,
+			Version:     2,
 		},
+		CallingWindow: []types.GXKeyValuePair[types.GXDateTime, types.GXDateTime]{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSAutoConnect) GetMaxSupportedVersion() int { return 2 }

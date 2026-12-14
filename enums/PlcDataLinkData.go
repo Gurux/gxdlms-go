@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -45,6 +45,7 @@ import (
 type PlcDataLinkData int
 
 const (
+	// PlcDataLinkDataRequest returns the plc data link data request.
 	PlcDataLinkDataRequest PlcDataLinkData = 0x90
 )
 

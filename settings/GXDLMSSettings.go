@@ -1,40 +1,33 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
+//
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
 package settings
 
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
-
 import (
+	"bytes"
 	"crypto/ecdsa"
 	"errors"
 	"log"
@@ -52,6 +45,8 @@ const (
 
 // GXDLMSSettings includes DLMS communication
 type GXDLMSSettings struct {
+	ServerRXSequence, ServerTXSequence uint8
+	HDLCSequenceError                  int
 	// gbtWindowSize is the General Block Transfer window size.
 	gbtWindowSize uint8
 
@@ -261,6 +256,8 @@ type GXDLMSSettings struct {
 
 	// CryptoHandler is called to encrypt or decrypt the data using external Hardware Security Module.
 	CryptoHandler CryptoEventHandler
+	// KeyHandler resolves missing asymmetric keys. Callback errors leave the key unresolved.
+	KeyHandler KeyEventHandler
 
 	//CustomObject is the event invoked when custom manufacturer object is created.
 	CustomObject ObjectCreateEventHandler
@@ -301,6 +298,7 @@ func getInitialConformance(useLogicalNameReferencing bool) enums.Conformance {
 // NewGXDLMSSettingsWithParams creates a new DLMS settings instance with specified parameters.
 func NewGXDLMSSettingsWithParams(server bool, ln bool, interfaceType enums.InterfaceType, objects any) *GXDLMSSettings {
 	s := &GXDLMSSettings{
+		CompressionOptions: *compression.NewGXCompressionOptions(),
 		InterfaceType:      interfaceType,
 		UseCustomChallenge: false,
 		StartingBlockIndex: 1,
@@ -319,11 +317,11 @@ func NewGXDLMSSettingsWithParams(server bool, ln bool, interfaceType enums.Inter
 		challengeSize:      16,
 	}
 	switch interfaceType {
-	case enums.InterfaceTypeHDLC, enums.InterfaceTypeHdlcWithModeE:
+	case enums.InterfaceTypeHDLC, enums.InterfaceTypeHdlcWithModeE, enums.InterfaceTypePlcHdlc:
 		s.Hdlc = NewGXHdlcSettings()
 	case enums.InterfaceTypePlc:
 		s.Plc = &GXPlcSettings{}
-	case enums.InterfaceTypeWirelessMBus:
+	case enums.InterfaceTypeWirelessMBus, enums.InterfaceTypeWiredMBus:
 		s.MBus = &GXMBusSettings{}
 	case enums.InterfaceTypePDU:
 		s.Pdu = &GXPduSettings{}
@@ -361,7 +359,7 @@ func (s *GXDLMSSettings) SourceSystemTitle() []byte {
 // SetSourceSystemTitle sets the source system title.
 func (s *GXDLMSSettings) SetSourceSystemTitle(value []byte) {
 	if s.Cipher != nil {
-		s.Cipher.SetRecipientSystemTitle(value)
+		_ = s.Cipher.SetRecipientSystemTitle(value)
 	}
 	s.sourceSystemTitle = value
 }
@@ -416,6 +414,9 @@ func IncreaseSendSequence(value uint8) uint8 {
 
 // ResetFrameSequence resets frame sequence.
 func (s *GXDLMSSettings) ResetFrameSequence() {
+	s.ServerRXSequence = 0
+	s.ServerTXSequence = 0
+	s.HDLCSequenceError = 0
 	if s.isServer {
 		s.SenderFrame = 0x1E
 		s.ReceiverFrame = 0xEE
@@ -427,6 +428,9 @@ func (s *GXDLMSSettings) ResetFrameSequence() {
 
 // CheckFrame checks if the frame is valid.
 func (s *GXDLMSSettings) CheckFrame(frame uint8, xml interface{}) bool {
+	if s.isServer && xml == nil {
+		return s.checkServerFrame(frame)
+	}
 	// If notify
 	if frame == 0x13 {
 		return true
@@ -510,6 +514,11 @@ func (s *GXDLMSSettings) CheckFrame(frame uint8, xml interface{}) bool {
 
 // NextSend generates I-frame.
 func (s *GXDLMSSettings) NextSend(first bool) uint8 {
+	if s.isServer {
+		s.SenderFrame = 0x10 | s.ServerRXSequence<<5 | s.ServerTXSequence<<1
+		s.ServerTXSequence = (s.ServerTXSequence + 1) & 7
+		return s.SenderFrame
+	}
 	if first {
 		s.SenderFrame = IncreaseReceiverSequence(IncreaseSendSequence(s.SenderFrame))
 	} else {
@@ -520,12 +529,20 @@ func (s *GXDLMSSettings) NextSend(first bool) uint8 {
 
 // ReceiverReady generates Receiver Ready S-frame.
 func (s *GXDLMSSettings) ReceiverReady() uint8 {
+	if s.isServer {
+		s.SenderFrame = 0x11 | s.ServerRXSequence<<5
+		return s.SenderFrame
+	}
 	s.SenderFrame = IncreaseReceiverSequence(s.SenderFrame) | 1
 	return s.SenderFrame & 0xF1
 }
 
 // KeepAlive generates Keep Alive S-frame.
 func (s *GXDLMSSettings) KeepAlive() uint8 {
+	if s.isServer {
+		s.SenderFrame = 0x11 | s.ServerRXSequence<<5
+		return s.SenderFrame
+	}
 	s.SenderFrame = s.SenderFrame | 1
 	return s.SenderFrame & 0xF1
 }
@@ -605,6 +622,7 @@ func (s *GXDLMSSettings) AssignedAssociation() any {
 
 // SetAssignedAssociation sets the assigned association for the server.
 func (s *GXDLMSSettings) SetAssignedAssociation(value any) {
+	s.assignedAssociation = value
 	/*
 		if ln, ok := s.assignedAssociation.(*objects.GXDLMSAssociationLogicalName); ok {
 			ln.AssociationStatus = enums.AssociationStatusNonAssociated
@@ -708,10 +726,10 @@ func (s *GXDLMSSettings) CopyTo(target *GXDLMSSettings) {
 	// TODO: Copy Objects when implemented
 	// target.Objects.Clear()
 	// target.Objects.AddRange(s.Objects)
-	target.Hdlc.SetMaxInfoRX(s.Hdlc.MaxInfoRX())
-	target.Hdlc.SetMaxInfoTX(s.Hdlc.MaxInfoTX())
-	target.Hdlc.SetWindowSizeRX(s.Hdlc.WindowSizeRX())
-	target.Hdlc.SetWindowSizeTX(s.Hdlc.WindowSizeTX())
+	_ = target.Hdlc.SetMaxInfoRX(s.Hdlc.MaxInfoRX())
+	_ = target.Hdlc.SetMaxInfoTX(s.Hdlc.MaxInfoTX())
+	_ = target.Hdlc.SetWindowSizeRX(s.Hdlc.WindowSizeRX())
+	_ = target.Hdlc.SetWindowSizeTX(s.Hdlc.WindowSizeTX())
 	// TODO: Copy Gateway when implemented
 	// if s.Gateway != nil {
 	//     target.Gateway = &GXDLMSGateway{}
@@ -749,21 +767,133 @@ func (s *GXDLMSSettings) UpdateSecuritySettings(systemTitle []byte) {
 
 // Crypt encrypts or decrypts data using external Hardware Security Module.
 func (s *GXDLMSSettings) Crypt(certificateType enums.CertificateType, data []byte, encrypt bool, keyType interface{}) []byte {
-	// TODO: Implement when CryptoNotifier is available
-	// if s.CryptoNotifier != nil {
-	//     // Create args and call crypto notifier
-	// }
-	return nil
+	if s.CryptoHandler == nil {
+		return nil
+	}
+	args := &GXCryptoKeyParameter{CertificateType: certificateType, Encrypt: encrypt}
+	if v, ok := keyType.(enums.CryptoKeyType); ok {
+		args.KeyType = v
+	}
+	if s.Cipher != nil {
+		args.SecuritySuite = s.Cipher.SecuritySuite()
+		args.SecurityPolicy = s.Cipher.SecurityPolicy()
+		args.SystemTitle = append([]byte(nil), s.Cipher.SystemTitle()...)
+		args.RecipientSystemTitle = append([]byte(nil), s.Cipher.RecipientSystemTitle()...)
+		args.InvocationCounter = s.Cipher.InvocationCounter()
+	}
+	if encrypt {
+		args.PlainText = append([]byte(nil), data...)
+	} else {
+		args.Encrypted = append([]byte(nil), data...)
+	}
+	if err := s.CryptoHandler(s, args); err != nil {
+		return nil
+	}
+	if encrypt {
+		return args.Encrypted
+	}
+	return args.PlainText
 }
 
-// GetKey gets the encryption/signing key.
+// GetKey resolves an asymmetric key from configured pairs, certificates or the
+// key callback. Encrypt requests a private key; decrypt requests a public key.
+// A callback error or unavailable key returns nil without caching callback keys.
 func (s *GXDLMSSettings) GetKey(certificateType enums.CertificateType, systemTitle []byte, encrypt bool) interface{} {
-	// TODO: Implement when certificate types and security setup are available
-	// This method retrieves signing or key agreement keys from cipher or security setup
+	if s.Cipher != nil {
+		pair := s.Cipher.SigningKeyPair()
+		if certificateType == enums.CertificateTypeKeyAgreement {
+			pair = s.Cipher.KeyAgreementKeyPair()
+		}
+		if pair != nil {
+			if encrypt && pair.Value != nil {
+				return pair.Value
+			}
+			if !encrypt && pair.Key != nil {
+				return pair.Key
+			}
+		}
+	}
+	usage := enums.KeyUsageDigitalSignature
+	if certificateType == enums.CertificateTypeKeyAgreement {
+		usage = enums.KeyUsageKeyAgreement
+	}
+	for _, pair := range s.Keys {
+		if pair == nil || pair.Value == nil || pair.Value.KeyUsage&usage == 0 {
+			continue
+		}
+		title, err := pair.Value.GetSystemTitle()
+		if err != nil || !bytes.Equal(title, systemTitle) {
+			continue
+		}
+		if encrypt {
+			if pair.Key != nil {
+				return pair.Key.PrivateKey()
+			}
+		} else {
+			return pair.Value.PublicKey
+		}
+	}
+	if s.KeyHandler == nil {
+		return nil
+	}
+	args := &GXCryptoKeyParameter{CertificateType: certificateType, SystemTitle: append([]byte(nil), systemTitle...), Encrypt: encrypt}
+	if s.Cipher != nil {
+		args.SecuritySuite = s.Cipher.SecuritySuite()
+	}
+	if err := s.KeyHandler(s, args); err != nil {
+		return nil
+	}
+	if encrypt {
+		if args.PrivateKey != nil {
+			return args.PrivateKey
+		}
+		return nil
+	}
+	if args.PublicKey != nil {
+		return args.PublicKey
+	}
 	return nil
 }
 
 // IsServer indicates if this is server or client
 func (s *GXDLMSSettings) IsServer() bool {
 	return s.isServer
+}
+
+func (s *GXDLMSSettings) checkServerFrame(frame uint8) bool {
+	s.HDLCSequenceError = 0
+	if frame&3 == 3 {
+		if frame == 0x93 || frame == 0x53 {
+			return true
+		}
+		s.HDLCSequenceError = 4
+		return true
+	}
+	nr := (frame >> 5) & 7
+	if frame&1 == 0 {
+		ns := (frame >> 1) & 7
+		if ns == (s.ServerRXSequence+7)&7 && (nr == s.ServerTXSequence || nr == (s.ServerTXSequence+7)&7) {
+			s.HDLCSequenceError = 1
+			return true
+		}
+		if nr != s.ServerTXSequence {
+			s.HDLCSequenceError = 2
+			return true
+		}
+		if ns != s.ServerRXSequence {
+			s.HDLCSequenceError = 3
+			return true
+		}
+		s.ServerRXSequence = (s.ServerRXSequence + 1) & 7
+		s.ReceiverFrame = frame
+		return true
+	}
+	if frame&0xf != 1 {
+		s.HDLCSequenceError = 4
+		return true
+	}
+	if nr != s.ServerTXSequence {
+		s.HDLCSequenceError = 2
+	}
+	return true
 }

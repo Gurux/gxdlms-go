@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"bytes"
@@ -46,15 +39,14 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSRegisterActivation
+// GXDLMSRegisterActivation represents the corresponding COSEM account or register interface.
 type GXDLMSRegisterActivation struct {
 	GXDLMSObject
-	// Assignment list.
+	// RegisterAssignment assignment list.
 	RegisterAssignment []GXDLMSObjectDefinition
-	// Mask list.
+	// MaskList mask list.
 	MaskList []types.GXKeyValuePair[[]byte, []byte]
-	// Active mask.
+	// ActiveMask active mask.
 	ActiveMask []byte
 }
 
@@ -80,44 +72,41 @@ func (g *GXDLMSRegisterActivation) getMaskIndex(maskName []byte) int {
 //
 //	settings: DLMS settings.
 //	e: Invoke parameters.
-func (g *GXDLMSRegisterActivation) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	var err error
-	if e.Index == 1 {
-		items := []GXDLMSObjectDefinition{}
-		if g.RegisterAssignment != nil {
-			items = append(items, g.RegisterAssignment...)
-		}
-		item := GXDLMSObjectDefinition{}
-		s := e.Parameters.(types.GXStructure)
-		item.objectType = enums.ObjectType(s[0].(int))
-		item.LogicalName, err = helpers.ToLogicalName(s[1].([]byte))
-		if err != nil {
+func (g *GXDLMSRegisterActivation) Invoke(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
+	switch e.Index {
+	case 1:
+		copy := *g
+		args := &internal.ValueEventArgs{Index: 2, Value: types.GXArray{e.Parameters}}
+		if err := copy.SetValue(conf, args); err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
 			return nil, err
 		}
-		items = append(items, item)
-		g.RegisterAssignment = items
-	} else if e.Index == 2 {
-		s := e.Parameters.(types.GXStructure)
-		index := g.getMaskIndex(s[0].([]byte))
-		var index_list []byte
-		for _, b := range s[1].([]any) {
-			index_list = append(index_list, b.(byte))
+		g.RegisterAssignment = append(g.RegisterAssignment, copy.RegisterAssignment[0])
+	case 2:
+		copy := *g
+		args := &internal.ValueEventArgs{Index: 3, Value: types.GXArray{e.Parameters}}
+		if err := copy.SetValue(conf, args); err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
 		}
-		if index == -1 {
-			g.MaskList = append(g.MaskList, *types.NewGXKeyValuePair(s[0].([]byte), index_list))
+		item := copy.MaskList[0]
+		index := g.getMaskIndex(item.Key)
+		if index < 0 {
+			g.MaskList = append(g.MaskList, item)
 		} else {
-			g.MaskList = append(g.MaskList[:index], g.MaskList[index+1:]...)
-			g.MaskList, err = internal.InsertAt(g.MaskList, index, *types.NewGXKeyValuePair(s[0].([]byte), index_list))
-			if err != nil {
-				return nil, err
-			}
+			g.MaskList[index] = item
 		}
-	} else if e.Index == 3 {
-		index := g.getMaskIndex(e.Parameters.([]byte))
-		if index != -1 {
+	case 3:
+		mask, err := cosemBytes(e.Parameters)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
+		}
+		index := g.getMaskIndex(mask)
+		if index >= 0 {
 			g.MaskList = append(g.MaskList[:index], g.MaskList[index+1:]...)
 		}
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return nil, nil
@@ -156,12 +145,12 @@ func (g *GXDLMSRegisterActivation) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSRegisterActivation) GetNames() []string {
-	return []string{"Logical Name", "Register Assignment", "Mask List", "Active Mask"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterRegisterAssignment", "CosemAccountRegisterMaskList", "CosemAccountRegisterActiveMask")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSRegisterActivation) GetMethodNames() []string {
-	return []string{"Add register", "Add mask", "Delete mask"}
+	return cosemNames(g.Base(), "CosemAccountRegisterAddregister", "CosemAccountRegisterAddmask", "CosemAccountRegisterDeletemask")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -206,7 +195,9 @@ func (g *GXDLMSRegisterActivation) GetValue(settings *settings.GXDLMSSettings, e
 				return nil, err
 			}
 		} else {
-			data.SetUint8(byte(len(g.RegisterAssignment)))
+			if err := types.SetObjectCount(len(g.RegisterAssignment), data); err != nil {
+				return nil, err
+			}
 			for _, it := range g.RegisterAssignment {
 				err = data.SetUint8(uint8(enums.DataTypeStructure))
 				if err != nil {
@@ -244,7 +235,7 @@ func (g *GXDLMSRegisterActivation) GetValue(settings *settings.GXDLMSSettings, e
 				return nil, err
 			}
 		} else {
-			err = data.SetUint8(uint8(len(g.MaskList)))
+			err = types.SetObjectCount(len(g.MaskList), data)
 			if err != nil {
 				return nil, err
 			}
@@ -265,7 +256,9 @@ func (g *GXDLMSRegisterActivation) GetValue(settings *settings.GXDLMSSettings, e
 				if err != nil {
 					return nil, err
 				}
-				data.SetUint8(byte(len(it.Value)))
+				if err := types.SetObjectCount(len(it.Value), data); err != nil {
+					return nil, err
+				}
 				for _, b := range it.Value {
 					err = internal.SetData(settings, data, enums.DataTypeUint8, b)
 					if err != nil {
@@ -290,49 +283,78 @@ func (g *GXDLMSRegisterActivation) GetValue(settings *settings.GXDLMSSettings, e
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSRegisterActivation) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
-	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
+func (g *GXDLMSRegisterActivation) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSRegisterActivation) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
+		return cosemSetLogicalName(g.Base(), e)
+	case 2:
+		rows, err := cosemArray(e.Value)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
+			return err
 		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		items := []GXDLMSObjectDefinition{}
-		if e.Value != nil {
-			for _, tmp := range e.Value.(types.GXArray) {
-				it := tmp.(types.GXStructure)
-				item := GXDLMSObjectDefinition{}
-				item.objectType = enums.ObjectType(it[0].(uint16))
-				item.LogicalName, err = helpers.ToLogicalName(it[1].([]byte))
+		items := make([]GXDLMSObjectDefinition, 0, len(rows))
+		for _, row := range rows {
+			f, err := cosemStructure(row, 2)
+			if err != nil {
+				return err
+			}
+			id, err := cosemUint(f[0], 16)
+			if err != nil {
+				return err
+			}
+			ln, err := helpers.ToLogicalName(f[1])
+			if err != nil {
+				return err
+			}
+			items = append(items, GXDLMSObjectDefinition{objectType: enums.ObjectType(id), LogicalName: ln})
+		}
+		g.RegisterAssignment = items
+	case 3:
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		items := make([]types.GXKeyValuePair[[]byte, []byte], 0, len(rows))
+		for _, row := range rows {
+			f, err := cosemStructure(row, 2)
+			if err != nil {
+				return err
+			}
+			mask, err := cosemBytes(f[0])
+			if err != nil {
+				return err
+			}
+			indices, err := cosemArray(f[1])
+			if err != nil {
+				return err
+			}
+			list := make([]byte, len(indices))
+			for i, v := range indices {
+				n, err := cosemUint(v, 8)
 				if err != nil {
 					return err
 				}
-				items = append(items, item)
+				list[i] = byte(n)
 			}
+			items = append(items, types.GXKeyValuePair[[]byte, []byte]{Key: mask, Value: list})
 		}
-		g.RegisterAssignment = items
-	} else if e.Index == 3 {
-		g.MaskList = g.MaskList[:0]
-		if e.Value != nil {
-			for _, tmp := range e.Value.(types.GXArray) {
-				it := tmp.(types.GXStructure)
-				var index_list []byte
-				for _, b := range it[1].(types.GXArray) {
-					index_list = append(index_list, b.(byte))
-				}
-				g.MaskList = append(g.MaskList, *types.NewGXKeyValuePair(it[0].([]byte), index_list))
-			}
+		g.MaskList = items
+	case 4:
+		v, err := cosemBytes(e.Value)
+		if err != nil {
+			return err
 		}
-	} else if e.Index == 4 {
-		if e.Value == nil {
-			g.ActiveMask = nil
-		} else {
-			g.ActiveMask = e.Value.([]byte)
-		}
-	} else {
+		g.ActiveMask = v
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
 	return nil
 }
@@ -368,7 +390,9 @@ func (g *GXDLMSRegisterActivation) Load(reader *GXXmlReader) error {
 			}
 			list = append(list, it)
 		}
-		reader.ReadEndElement("RegisterAssignment")
+		if err := reader.ReadEndElement("RegisterAssignment"); err != nil {
+			return err
+		}
 	}
 	g.RegisterAssignment = list
 	g.MaskList = g.MaskList[:0]
@@ -393,7 +417,9 @@ func (g *GXDLMSRegisterActivation) Load(reader *GXXmlReader) error {
 			i := types.HexToBytes(ret)
 			g.MaskList = append(g.MaskList, *types.NewGXKeyValuePair(mask, i))
 		}
-		reader.ReadEndElement("MaskList")
+		if err := reader.ReadEndElement("MaskList"); err != nil {
+			return err
+		}
 	}
 	ret, err := reader.ReadElementContentAsString("ActiveMask", "")
 	if err != nil {
@@ -410,10 +436,14 @@ func (g *GXDLMSRegisterActivation) Load(reader *GXXmlReader) error {
 //	writer: XML writer.
 func (g *GXDLMSRegisterActivation) Save(writer *GXXmlWriter) error {
 	var err error
-	writer.WriteStartElement("RegisterAssignment")
+	if err := writer.WriteStartElement("RegisterAssignment"); err != nil {
+		return err
+	}
 	if g.RegisterAssignment != nil {
 		for _, it := range g.RegisterAssignment {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("ObjectType", int(it.ObjectType()))
 			if err != nil {
 				return err
@@ -422,14 +452,22 @@ func (g *GXDLMSRegisterActivation) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
-	writer.WriteStartElement("MaskList")
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteStartElement("MaskList"); err != nil {
+		return err
+	}
 	if g.MaskList != nil {
 		for _, v := range g.MaskList {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Mask", types.ToHex(v.Key, false))
 			if err != nil {
 				return err
@@ -439,10 +477,14 @@ func (g *GXDLMSRegisterActivation) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	if g.ActiveMask != nil {
 		err = writer.WriteElementString("ActiveMask", types.ToHex(g.ActiveMask, false))
 		if err != nil {
@@ -531,7 +573,7 @@ func (g *GXDLMSRegisterActivation) AddMask(client IGXDLMSClient, name []byte, in
 	if err != nil {
 		return nil, err
 	}
-	err = bb.SetUint8(uint8(len(indexes)))
+	err = types.SetObjectCount(len(indexes), bb)
 	if err != nil {
 		return nil, err
 	}
@@ -569,15 +611,16 @@ func (g *GXDLMSRegisterActivation) RemoveMask(client IGXDLMSClient, name []byte)
 //	Device data type of the object.
 func (g *GXDLMSRegisterActivation) GetDataType(index int) (enums.DataType, error) {
 	var ret enums.DataType
-	if index == 1 {
+	switch index {
+	case 1:
 		ret = enums.DataTypeOctetString
-	} else if index == 2 {
+	case 2:
 		ret = enums.DataTypeArray
-	} else if index == 3 {
+	case 3:
 		ret = enums.DataTypeArray
-	} else if index == 4 {
+	case 4:
 		ret = enums.DataTypeOctetString
-	} else {
+	default:
 		return 0, dlmserrors.ErrInvalidAttributeIndex
 	}
 	return ret, nil
@@ -598,5 +641,9 @@ func NewGXDLMSRegisterActivation(ln string, sn int16) (*GXDLMSRegisterActivation
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		MaskList: []types.GXKeyValuePair[[]byte, []byte]{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSRegisterActivation) GetMaxSupportedVersion() int { return 0 }

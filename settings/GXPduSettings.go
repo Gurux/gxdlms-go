@@ -1,4 +1,4 @@
-﻿package settings
+package settings
 
 //
 // --------------------------------------------------------------------------
@@ -34,7 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// PDU settings contains settings for PDU without framing.
+// GXPduSettings holds settings for unframed PDUs.
 type GXPduSettings struct {
 	// Time to wait in ms for PDU to fully received.
 	// Because there is no end of the packet or data length app must wait given time to expect PDU to fully received.

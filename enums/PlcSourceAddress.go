@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -44,6 +44,7 @@ import (
 // PlcSourceAddress enumerates PLC source addresses.
 type PlcSourceAddress int
 
+// Values for PlcSourceAddress.
 const (
 	PlcSourceAddressInitiator PlcSourceAddress = 0xC00
 	PlcSourceAddressNew       PlcSourceAddress = 0xFFE

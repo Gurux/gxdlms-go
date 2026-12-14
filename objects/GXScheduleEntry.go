@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -38,7 +38,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Executed scripts.
+// GXScheduleEntry executed scripts.
 type GXScheduleEntry struct {
 	// Schedule entry index.
 	Index uint16

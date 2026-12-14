@@ -47,7 +47,7 @@ var ErrUnknownPduTag = errors.New("invalid pdu tag")
 var ErrPduTooSmall = errors.New("PDU is too small")
 
 // ErrInvalidApplicationContextName is returned when the application context name is invalid.
-var ErrInvalidApplicationContextName = errors.New("Invalid application context name")
+var ErrInvalidApplicationContextName = errors.New("invalid application context name")
 
 // ErrInvalidDLMSVersionNumber is returned when the DLMS version number is invalid.
 var ErrInvalidDLMSVersionNumber = errors.New("invalid DLMS version number")

@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -40,7 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// SN Parameters
+// GXDLMSSNParameters holds parameters for short name referencing.
 type GXDLMSSNParameters struct {
 	// DLMS settings.
 	Settings *settings.GXDLMSSettings
@@ -78,15 +78,15 @@ type GXDLMSSNParameters struct {
 //
 // The arguments mirror the DLMS protocol fields:
 //
-//   settings     - active DLMS settings instance (may be nil for tests).
-//   command      - one of the enums.Command constants describing the
-//                  service (read, write, action, etc.).
-//   count        - number of items being accessed in this command.
-//   commandType  - application layer request type (variableAccess, block
-//                  number, etc.).
-//   attributeDescriptor - optional buffer containing the attribute
-//                  descriptor for variable access commands.
-//   data         - optional payload buffer for write/execute operations.
+//	settings     - active DLMS settings instance (may be nil for tests).
+//	command      - one of the enums.Command constants describing the
+//	               service (read, write, action, etc.).
+//	count        - number of items being accessed in this command.
+//	commandType  - application layer request type (variableAccess, block
+//	               number, etc.).
+//	attributeDescriptor - optional buffer containing the attribute
+//	               descriptor for variable access commands.
+//	data         - optional payload buffer for write/execute operations.
 //
 // Returns a populated *GXDLMSSNParameters ready to be passed to
 // getSnMessages or other helpers.

@@ -1,54 +1,52 @@
-package objects
-
 // --------------------------------------------------------------------------
+// Gurux Ltd
 //
-//	Gurux Ltd
+// Copyright (c) Gurux Ltd.
 //
-// Filename:        $HeadURL$
+// This file is part of Gurux Device Framework.
 //
-// Version:         $Revision$,
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-//	$Date$
-//	$Author$
+// This software is available under either of the following licenses:
 //
-// # Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-// ---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//	DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-// ---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"bufio"
 	"encoding/xml"
 	"fmt"
-	"os"
+	"reflect"
 	"strconv"
 
 	"github.com/Gurux/gxdlms-go/enums"
+	"github.com/Gurux/gxdlms-go/internal"
 	"github.com/Gurux/gxdlms-go/types"
 	"golang.org/x/text/language"
 )
 
+// GXXmlWriter writes typed COSEM object XML to a caller-owned buffered stream. Call Flush to deliver buffered output; the writer does not close the stream.
+//
+// Deprecated: Use [GXXMLWriter].
 type GXXmlWriter struct {
-	enc      *xml.Encoder
-	out      *bufio.Writer
-	file     *os.File
+	enc *xml.Encoder
+	out *bufio.Writer
+
 	settings *GXXmlWriterSettings
 
 	// Simple element stack so we can implement WriteString easily.
@@ -82,11 +80,13 @@ func (x *GXXmlWriter) WriteStartDocument() error {
 	return err
 }
 
+// WriteStartElement opens an element and records it for a matching WriteEndElement call.
 func (x *GXXmlWriter) WriteStartElement(name string) error {
 	x.open = append(x.open, name)
 	return x.enc.EncodeToken(xml.StartElement{Name: xml.Name{Local: name}})
 }
 
+// WriteAttributeString returns an error because attributes must be supplied when opening an element. Use WriteStartElementWithAttrs.
 func (x *GXXmlWriter) WriteAttributeString(name, value string) error {
 	if len(x.open) == 0 {
 		return fmt.Errorf("WriteAttributeString called with no open element")
@@ -96,6 +96,7 @@ func (x *GXXmlWriter) WriteAttributeString(name, value string) error {
 	return fmt.Errorf("use WriteStartElementWithAttrs in Go version (attributes must be known at start)")
 }
 
+// WriteStartElementWithAttrs opens an element with the supplied attributes.
 func (x *GXXmlWriter) WriteStartElementWithAttrs(name string, attrs map[string]string) error {
 	x.open = append(x.open, name)
 	var a []xml.Attr
@@ -105,6 +106,7 @@ func (x *GXXmlWriter) WriteStartElementWithAttrs(name string, attrs map[string]s
 	return x.enc.EncodeToken(xml.StartElement{Name: xml.Name{Local: name}, Attr: a})
 }
 
+// WriteEndElement closes the last opened element and reports an error when none is open.
 func (x *GXXmlWriter) WriteEndElement() error {
 	if len(x.open) == 0 {
 		return fmt.Errorf("WriteEndElement: no open elements")
@@ -114,11 +116,13 @@ func (x *GXXmlWriter) WriteEndElement() error {
 	return x.enc.EncodeToken(xml.EndElement{Name: xml.Name{Local: name}})
 }
 
+// WriteEndDocument flushes XML tokens to the buffered stream; Flush also flushes the underlying buffer.
 func (x *GXXmlWriter) WriteEndDocument() error {
 	// Just flush.
 	return x.enc.Flush()
 }
 
+// Flush delivers XML tokens and buffered output to the caller-owned stream, returning writer errors.
 func (x *GXXmlWriter) Flush() error {
 	if err := x.enc.Flush(); err != nil {
 		return err
@@ -133,6 +137,7 @@ func (x *GXXmlWriter) WriteString(s string) error {
 
 // --- Element string writers (matching C# behavior) ---------------------
 
+// WriteElementStringU64 writes an unsigned decimal element, respecting default-value suppression.
 func (x *GXXmlWriter) WriteElementStringU64(name string, value uint64) error {
 	if !x.ignoreDefaultValues() || value != 0 {
 		return x.writeSimpleElement(name, strconv.FormatUint(value, 10))
@@ -140,10 +145,12 @@ func (x *GXXmlWriter) WriteElementStringU64(name string, value uint64) error {
 	return nil
 }
 
+// WriteElementStringU32 writes an unsigned decimal element, respecting default-value suppression.
 func (x *GXXmlWriter) WriteElementStringU32(name string, value uint32) error {
 	return x.WriteElementStringU64(name, uint64(value))
 }
 
+// WriteElementStringDouble writes an invariant floating-point value and optionally omits the supplied default.
 func (x *GXXmlWriter) WriteElementStringDouble(name string, value float64, defaultValue float64) error {
 	if !x.ignoreDefaultValues() || value != defaultValue {
 		// invariant culture = '.' decimal, Go does that by default.
@@ -152,6 +159,7 @@ func (x *GXXmlWriter) WriteElementStringDouble(name string, value float64, defau
 	return nil
 }
 
+// WriteElementStringInt writes a decimal element, respecting default-value suppression.
 func (x *GXXmlWriter) WriteElementStringInt(name string, value int) error {
 	if !x.ignoreDefaultValues() || value != 0 {
 		return x.writeSimpleElement(name, strconv.Itoa(value))
@@ -159,8 +167,35 @@ func (x *GXXmlWriter) WriteElementStringInt(name string, value int) error {
 	return nil
 }
 
+// WriteElementString writes text or an invariant COSEM date/time element, returning encoding errors.
 func (x *GXXmlWriter) WriteElementString(name string, value any) error {
 	if value != nil {
+		if v, ok := value.(bool); ok {
+			return x.WriteElementStringBool(name, v)
+		}
+		switch v := value.(type) {
+		case *types.GXDateTime:
+			if v != nil {
+				return x.writeSimpleElement(name, v.ToFormatMeterString(&language.AmericanEnglish))
+			}
+			value = nil
+		case *types.GXDate:
+			if v != nil {
+				return x.writeSimpleElement(name, v.ToFormatMeterString(&language.AmericanEnglish))
+			}
+			value = nil
+		case *types.GXTime:
+			if v != nil {
+				return x.writeSimpleElement(name, v.ToFormatMeterString(&language.AmericanEnglish))
+			}
+			value = nil
+		}
+		if value == nil {
+			if x.ignoreDefaultValues() {
+				return nil
+			}
+			return x.writeSimpleElement(name, "")
+		}
 		if v, ok := value.(types.GXDate); ok {
 			return x.writeSimpleElement(name, v.ToFormatMeterString(&language.AmericanEnglish))
 		}
@@ -178,6 +213,7 @@ func (x *GXXmlWriter) WriteElementString(name string, value any) error {
 	return nil
 }
 
+// WriteElementStringBool writes a boolean element, respecting default-value suppression.
 func (x *GXXmlWriter) WriteElementStringBool(name string, value bool) error {
 	if !x.ignoreDefaultValues() || value {
 		if value {
@@ -188,13 +224,14 @@ func (x *GXXmlWriter) WriteElementStringBool(name string, value bool) error {
 	return nil
 }
 
+// WriteElementStringGXDateTime writes a timestamp element with the configured meter-time formatting.
 func (x *GXXmlWriter) WriteElementStringGXDateTime(name string, value *types.GXDateTime) error {
 	if value != nil {
 		var s string
 		if x.useMeterTime() {
-			s = value.ToFormatMeterString(nil)
+			s = value.ToFormatMeterString(&language.AmericanEnglish)
 		} else {
-			s = value.ToFormatString(nil, false)
+			s = value.ToFormatString(&language.AmericanEnglish, false)
 		}
 		return x.writeSimpleElement(name, s)
 	}
@@ -215,13 +252,27 @@ func (x *GXXmlWriter) writeSimpleElement(name, text string) error {
 	return x.enc.EncodeToken(xml.EndElement{Name: start.Name})
 }
 
+// WriteElementObject writes typed scalar or nested container XML. A None type is inferred from nonnil values; typed nil pointers are serialized as null. Unsupported values and output failures return errors.
 func (x *GXXmlWriter) WriteElementObject(name string, value any, dt enums.DataType, uiType enums.DataType) error {
+	if value != nil {
+		v := reflect.ValueOf(value)
+		if v.Kind() == reflect.Pointer && v.IsNil() {
+			value = nil
+		}
+	}
 	if value == nil {
 		if x.ignoreDefaultValues() {
 			return nil
 		}
 		// <name Type="0" />
 		return x.writeEmptyElementWithAttrs(name, map[string]string{"Type": "0"})
+	}
+	if dt == enums.DataTypeNone {
+		var err error
+		dt, err = internal.GetDLMSDataType(reflect.TypeOf(value))
+		if err != nil {
+			return err
+		}
 	}
 
 	attrs := map[string]string{
@@ -257,12 +308,26 @@ func (x *GXXmlWriter) WriteElementObject(name string, value any, dt enums.DataTy
 	} else {
 		var s string
 		switch v := value.(type) {
-		case *types.GXDateTime:
-			if x.useMeterTime() {
-				s = v.ToFormatMeterString(nil)
-			} else {
-				s = v.ToFormatString(nil, false)
+		case types.GXBitString:
+			s = v.String()
+		case *types.GXBitString:
+			if v != nil {
+				s = v.String()
 			}
+		case types.GXEnum:
+			s = strconv.Itoa(int(v.Value))
+		case types.GXDateTime:
+			s = v.ToFormatMeterString(&language.AmericanEnglish)
+		case types.GXDate:
+			s = v.ToFormatMeterString(&language.AmericanEnglish)
+		case *types.GXDate:
+			s = v.ToFormatMeterString(&language.AmericanEnglish)
+		case types.GXTime:
+			s = v.ToFormatMeterString(&language.AmericanEnglish)
+		case *types.GXTime:
+			s = v.ToFormatMeterString(&language.AmericanEnglish)
+		case *types.GXDateTime:
+			s = v.ToFormatMeterString(&language.AmericanEnglish)
 		case []byte:
 			s = types.ToHex(v, false)
 		default:

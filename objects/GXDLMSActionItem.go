@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -35,6 +35,7 @@
 //---------------------------------------------------------------------------
 import "fmt"
 
+// GXDLMSActionItem represents the action item.
 type GXDLMSActionItem struct {
 	// Script logical name.
 	LogicalName string

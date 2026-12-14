@@ -1,51 +1,46 @@
-﻿package settings
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+package settings
 
 import (
+	"encoding/xml"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal/buffer"
 )
 
+// DataTypeOffset returns the data type offset.
 const DataTypeOffset = int(0xFF0000)
 
-// This class is used internally in GXDLMSTranslator to save generated xml.
+// GXDLMSTranslatorStructure builds XML using the selected translator dialect.
 type GXDLMSTranslatorStructure struct {
 	// Is comment added already. Nested comments are not allowed in a XML.
 	comments int
@@ -73,11 +68,12 @@ type GXDLMSTranslatorStructure struct {
 	IgnoreSpaces bool
 }
 
+// OutputType returns the output type.
 func (g *GXDLMSTranslatorStructure) OutputType() enums.TranslatorOutputType {
 	return g.outputType
 }
 
-// Name space is omit.
+// OmitNameSpace reports whether XML namespaces are omitted.
 func (g *GXDLMSTranslatorStructure) OmitNameSpace() bool {
 	return g.omitNameSpace
 }
@@ -105,6 +101,7 @@ func (g *GXDLMSTranslatorStructure) appendSpaces() {
 	}
 }
 
+// GetTag resolves a tag identifier to its XML name.
 func (g *GXDLMSTranslatorStructure) GetTag(tag int) string {
 	if g.outputType == enums.TranslatorOutputTypeSimpleXML || g.omitNameSpace {
 		return g.tags[tag]
@@ -112,6 +109,7 @@ func (g *GXDLMSTranslatorStructure) GetTag(tag int) string {
 	return "x:" + g.tags[tag]
 }
 
+// GetDataType returns the XML tag for a DLMS data type.
 func (g *GXDLMSTranslatorStructure) GetDataType(type_ enums.DataType) string {
 	return g.GetTag(DataTypeOffset + int(type_))
 }
@@ -120,6 +118,7 @@ func (g *GXDLMSTranslatorStructure) String() string {
 	return g.sb.String()
 }
 
+// AppendStringLine appends string line.
 func (g *GXDLMSTranslatorStructure) AppendStringLine(value string) {
 	if g.IgnoreSpaces {
 		g.sb.WriteString(value)
@@ -129,9 +128,12 @@ func (g *GXDLMSTranslatorStructure) AppendStringLine(value string) {
 	}
 }
 
+// AppendLineFromTag appends line from tag.
 func (g *GXDLMSTranslatorStructure) AppendLineFromTag(tag int, name string, value any) {
 	g.AppendLine(g.GetTag(tag), name, value)
 }
+
+// AppendLine appends line.
 func (g *GXDLMSTranslatorStructure) AppendLine(tag string, name string, value any) {
 	g.appendSpaces()
 	g.sb.WriteString("<")
@@ -168,7 +170,7 @@ func (g *GXDLMSTranslatorStructure) AppendLine(tag string, name string, value an
 	} else if _, ok := value.([]int8); ok {
 		g.sb.WriteString(buffer.ToHex(value.([]byte), true))
 	} else {
-		g.sb.WriteString(fmt.Sprint(value))
+		_ = xml.EscapeText(&g.sb, []byte(fmt.Sprint(value)))
 	}
 	if g.outputType == enums.TranslatorOutputTypeSimpleXML {
 		g.sb.WriteString("\" />")
@@ -237,10 +239,12 @@ func (g *GXDLMSTranslatorStructure) AppendComment(comment string) {
 	}
 }
 
+// AppendString appends string.
 func (g *GXDLMSTranslatorStructure) AppendString(value string) {
 	g.sb.WriteString(value)
 }
 
+// Append writes an opening or closing tag.
 func (g *GXDLMSTranslatorStructure) Append(tag int, start bool) {
 	if start {
 		g.sb.WriteString("<")
@@ -251,6 +255,7 @@ func (g *GXDLMSTranslatorStructure) Append(tag int, start bool) {
 	g.sb.WriteString(">")
 }
 
+// AppendStartTag appends start tag.
 func (g *GXDLMSTranslatorStructure) AppendStartTag(tag int, name string, value string, plain bool) {
 	g.appendSpaces()
 	g.sb.WriteString("<")
@@ -270,6 +275,7 @@ func (g *GXDLMSTranslatorStructure) AppendStartTag(tag int, name string, value s
 	g.offset++
 }
 
+// AppendEndTag appends end tag.
 func (g *GXDLMSTranslatorStructure) AppendEndTag(tag int, plain bool) {
 	g.offset--
 	if !plain {
@@ -281,10 +287,12 @@ func (g *GXDLMSTranslatorStructure) AppendEndTag(tag int, plain bool) {
 	g.sb.WriteString("")
 }
 
+// AppendEmptyTag appends empty tag.
 func (g *GXDLMSTranslatorStructure) AppendEmptyTag(tag int) {
 	g.AppendEmptyStringTag(g.tags[tag])
 }
 
+// AppendEmptyStringTag appends empty string tag.
 func (g *GXDLMSTranslatorStructure) AppendEmptyStringTag(tag string) {
 	g.appendSpaces()
 	g.sb.WriteString("<")
@@ -333,12 +341,21 @@ func (g *GXDLMSTranslatorStructure) SetXmlLength(value int) {
 //	Integer value as a string.
 func (g *GXDLMSTranslatorStructure) IntegerToHex(value any, desimals int, forceHex bool) string {
 	if forceHex || (g.showNumericsAsHex && g.outputType == enums.TranslatorOutputTypeSimpleXML) {
+		v := reflect.ValueOf(value)
+		if v.IsValid() && v.Kind() >= reflect.Int && v.Kind() <= reflect.Int64 && v.Int() < 0 && desimals > 0 && desimals <= 16 {
+			n := uint64(v.Int())
+			if desimals < 16 {
+				n &= (uint64(1) << uint(desimals*4)) - 1
+			}
+			return fmt.Sprintf("%0*X", desimals, n)
+		}
 		ret := fmt.Sprintf("%0*X", desimals, value)
 		return ret
 	}
 	return fmt.Sprint(value)
 }
 
+// NewGXDLMSTranslatorStructure creates an XML builder for the selected output format.
 func NewGXDLMSTranslatorStructure(outputType enums.TranslatorOutputType,
 	omitNameSpace bool,
 	numericsAshex bool,

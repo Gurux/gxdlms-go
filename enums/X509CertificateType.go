@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -44,6 +44,7 @@ import (
 // X509CertificateType enumerates all x509 certificate types.
 type X509CertificateType int
 
+// Values for X509CertificateType.
 const (
 	X509CertificateTypeNone X509CertificateType = iota
 	X509CertificateTypeOldAuthorityKeyIdentifier

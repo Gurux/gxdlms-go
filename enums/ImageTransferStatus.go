@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,8 +41,10 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// ImageTransferStatus represents the image transfer status.
 type ImageTransferStatus int
 
+// Values for ImageTransferStatus.
 const (
 	ImageTransferStatusNotInitiated ImageTransferStatus = iota
 	ImageTransferStatusTransferInitiated
@@ -112,13 +114,13 @@ func (g ImageTransferStatus) String() string {
 // AllImageTransferStatus returns a slice containing all defined ImageTransferStatus values.
 func AllImageTransferStatus() []ImageTransferStatus {
 	return []ImageTransferStatus{
-	ImageTransferStatusNotInitiated,
-	ImageTransferStatusTransferInitiated,
-	ImageTransferStatusVerificationInitiated,
-	ImageTransferStatusVerificationSuccessful,
-	ImageTransferStatusVerificationFailed,
-	ImageTransferStatusActivationInitiated,
-	ImageTransferStatusActivationSuccessful,
-	ImageTransferStatusActivationFailed,
+		ImageTransferStatusNotInitiated,
+		ImageTransferStatusTransferInitiated,
+		ImageTransferStatusVerificationInitiated,
+		ImageTransferStatusVerificationSuccessful,
+		ImageTransferStatusVerificationFailed,
+		ImageTransferStatusActivationInitiated,
+		ImageTransferStatusActivationSuccessful,
+		ImageTransferStatusActivationFailed,
 	}
 }

@@ -39,7 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/settings"
 )
 
-// This class is used in DLMS data parsing.
+// GXDataInfo this class is used in DLMS data parsing.
 type GXDataInfo struct {
 	// Last array index.
 	Index int

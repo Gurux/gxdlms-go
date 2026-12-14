@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -36,11 +63,13 @@ func (g *GXDLMSSFSKPhyMacSetup) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSSFSKPhyMacSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
 
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSSFSKPhyMacSetup) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -76,32 +105,21 @@ func (g *GXDLMSSFSKPhyMacSetup) GetAttributeIndexToRead(all bool) []int {
 	return a
 }
 
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSSFSKPhyMacSetup) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"InitiatorElectricalPhase",
-		"DeltaElectricalPhase",
-		"MaxReceivingGain",
-		"MaxTransmittingGain",
-		"SearchInitiatorThreshold",
-		"Frequency",
-		"MacAddress",
-		"MacGroupAddresses",
-		"Repeater",
-		"RepeaterStatus",
-		"MinDeltaCredit",
-		"InitiatorMacAddress",
-		"SynchronizationLocked",
-		"TransmissionSpeed",
-	}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyInitiatorElectricalPhase", "CosemPlcLegacyDeltaElectricalPhase", "CosemPlcLegacyMaxReceivingGain", "CosemPlcLegacyMaxTransmittingGain", "CosemPlcLegacySearchInitiatorThreshold", "CosemPlcLegacyFrequency", "CosemPlcLegacyMacAddress", "CosemPlcLegacyMacGroupAddresses", "CosemPlcLegacyRepeater", "CosemPlcLegacyRepeaterStatus", "CosemPlcLegacyMinDeltaCredit", "CosemPlcLegacyInitiatorMacAddress", "CosemPlcLegacySynchronizationLocked", "CosemPlcLegacyTransmissionSpeed")
 }
 
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSSFSKPhyMacSetup) GetMethodNames() []string { return []string{} }
 
+// GetAttributeCount returns the number of attributes in class version zero.
 func (g *GXDLMSSFSKPhyMacSetup) GetAttributeCount() int { return 15 }
 
+// GetMethodCount returns the number of actions in class version zero.
 func (g *GXDLMSSFSKPhyMacSetup) GetMethodCount() int { return 0 }
 
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSSFSKPhyMacSetup) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -123,7 +141,11 @@ func (g *GXDLMSSFSKPhyMacSetup) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSSFSKPhyMacSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -159,7 +181,9 @@ func (g *GXDLMSSFSKPhyMacSetup) GetValue(settings *settings.GXDLMSSettings, e *i
 		if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(len(g.MacGroupAddresses), bb)
+		if err := types.SetObjectCount(len(g.MacGroupAddresses), bb); err != nil {
+			return nil, err
+		}
 		for _, it := range g.MacGroupAddresses {
 			if err := internal.SetData(settings, bb, enums.DataTypeUint16, it); err != nil {
 				return nil, err
@@ -184,7 +208,7 @@ func (g *GXDLMSSFSKPhyMacSetup) GetValue(settings *settings.GXDLMSSettings, e *i
 	}
 }
 
-func (g *GXDLMSSFSKPhyMacSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSSFSKPhyMacSetup) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -195,86 +219,86 @@ func (g *GXDLMSSFSKPhyMacSetup) SetValue(settings *settings.GXDLMSSettings, e *i
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		v, err := toEnum(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.InitiatorElectricalPhase = enums.InitiatorElectricalPhase(v)
 	case 3:
-		v, err := toEnum(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.DeltaElectricalPhase = enums.DeltaElectricalPhase(v)
 	case 4:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MaxReceivingGain = v
 	case 5:
-		g.MaxTransmittingGain, err = toUint8(e.Value)
+		g.MaxTransmittingGain, err = plcU8(e.Value)
 	case 6:
-		g.SearchInitiatorThreshold, err = toUint8(e.Value)
+		g.SearchInitiatorThreshold, err = plcU8(e.Value)
 	case 7:
 		if e.Value == nil {
 			g.MarkFrequency = 0
 			g.SpaceFrequency = 0
 			return nil
 		}
-		tmp := e.Value.(types.GXStructure)
-		if len(tmp) < 2 {
+		tmp, parseErr := cosemStructure(e.Value, 2)
+		if parseErr != nil {
 			return fmt.Errorf("invalid frequency structure: %T", e.Value)
 		}
-		mark, err := toUint32(tmp[0])
+		mark, err := plcU32(tmp[0])
 		if err != nil {
 			return err
 		}
-		space, err := toUint32(tmp[1])
+		space, err := plcU32(tmp[1])
 		if err != nil {
 			return err
 		}
 		g.MarkFrequency = mark
 		g.SpaceFrequency = space
 	case 8:
-		g.MacAddress, err = toUint16(e.Value)
+		g.MacAddress, err = plcU16(e.Value)
 	case 9:
 		if e.Value == nil {
 			g.MacGroupAddresses = nil
 			return nil
 		}
-		tmp, ok := e.Value.(types.GXArray)
-		if !ok {
+		tmp, parseErr := cosemArray(e.Value)
+		if parseErr != nil {
 			return fmt.Errorf("invalid mac group addresses: %T", e.Value)
 		}
 		g.MacGroupAddresses = make([]uint16, 0, len(tmp))
 		for _, it := range tmp {
-			v, err := toUint16(it)
+			v, err := plcU16(it)
 			if err != nil {
 				return err
 			}
 			g.MacGroupAddresses = append(g.MacGroupAddresses, v)
 		}
 	case 10:
-		v, err := toEnum(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.Repeater = enums.Repeater(v)
 	case 11:
-		g.RepeaterStatus, err = toBool(e.Value)
+		g.RepeaterStatus, err = plcBool(e.Value)
 	case 12:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MinDeltaCredit = v
 	case 13:
-		g.InitiatorMacAddress, err = toUint16(e.Value)
+		g.InitiatorMacAddress, err = plcU16(e.Value)
 	case 14:
-		g.SynchronizationLocked, err = toBool(e.Value)
+		g.SynchronizationLocked, err = plcBool(e.Value)
 	case 15:
-		v, err := toEnum(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
@@ -285,40 +309,41 @@ func (g *GXDLMSSFSKPhyMacSetup) SetValue(settings *settings.GXDLMSSettings, e *i
 	return err
 }
 
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSSFSKPhyMacSetup) Load(reader *GXXmlReader) error {
 	var ret int
 	var err error
-	ret, err = reader.ReadElementContentAsInt("InitiatorElectricalPhase", 0)
+	ret, err = plcLegacyReadEnum(reader, "InitiatorElectricalPhase", 0)
 	if err != nil {
 		return err
 	}
 	g.InitiatorElectricalPhase = enums.InitiatorElectricalPhase(ret)
-	ret, err = reader.ReadElementContentAsInt("DeltaElectricalPhase", 0)
+	ret, err = plcLegacyReadEnum(reader, "DeltaElectricalPhase", 0)
 	if err != nil {
 		return err
 	}
 	g.DeltaElectricalPhase = enums.DeltaElectricalPhase(ret)
-	g.MaxReceivingGain, err = reader.ReadElementContentAsUInt8("MaxReceivingGain", 0)
+	g.MaxReceivingGain, err = plcLegacyReadU8(reader, "MaxReceivingGain", 0)
 	if err != nil {
 		return err
 	}
-	g.MaxTransmittingGain, err = reader.ReadElementContentAsUInt8("MaxTransmittingGain", 0)
+	g.MaxTransmittingGain, err = plcLegacyReadU8(reader, "MaxTransmittingGain", 0)
 	if err != nil {
 		return err
 	}
-	g.SearchInitiatorThreshold, err = reader.ReadElementContentAsUInt8("SearchInitiatorThreshold", 0)
+	g.SearchInitiatorThreshold, err = plcLegacyReadU8(reader, "SearchInitiatorThreshold", 0)
 	if err != nil {
 		return err
 	}
-	g.MarkFrequency, err = reader.ReadElementContentAsUInt32("MarkFrequency", 0)
+	g.MarkFrequency, err = plcLegacyReadU32(reader, "MarkFrequency", 0)
 	if err != nil {
 		return err
 	}
-	g.SpaceFrequency, err = reader.ReadElementContentAsUInt32("SpaceFrequency", 0)
+	g.SpaceFrequency, err = plcLegacyReadU32(reader, "SpaceFrequency", 0)
 	if err != nil {
 		return err
 	}
-	g.MacAddress, err = reader.ReadElementContentAsUInt16("MacAddress", 0)
+	g.MacAddress, err = plcLegacyReadU16(reader, "MacAddress", 0)
 	if err != nil {
 		return err
 	}
@@ -336,7 +361,7 @@ func (g *GXDLMSSFSKPhyMacSetup) Load(reader *GXXmlReader) error {
 			if !ok {
 				break
 			}
-			v, err := reader.ReadElementContentAsUInt16("Value", 0)
+			v, err := plcLegacyReadU16(reader, "Value", 0)
 			if err != nil {
 				return err
 			}
@@ -346,7 +371,7 @@ func (g *GXDLMSSFSKPhyMacSetup) Load(reader *GXXmlReader) error {
 			return err
 		}
 	}
-	ret, err = reader.ReadElementContentAsInt("Repeater", 0)
+	ret, err = plcLegacyReadEnum(reader, "Repeater", 0)
 	if err != nil {
 		return err
 	}
@@ -355,11 +380,11 @@ func (g *GXDLMSSFSKPhyMacSetup) Load(reader *GXXmlReader) error {
 	if err != nil {
 		return err
 	}
-	g.MinDeltaCredit, err = reader.ReadElementContentAsUInt8("MinDeltaCredit", 0)
+	g.MinDeltaCredit, err = plcLegacyReadU8(reader, "MinDeltaCredit", 0)
 	if err != nil {
 		return err
 	}
-	g.InitiatorMacAddress, err = reader.ReadElementContentAsUInt16("InitiatorMacAddress", 0)
+	g.InitiatorMacAddress, err = plcLegacyReadU16(reader, "InitiatorMacAddress", 0)
 	if err != nil {
 		return err
 	}
@@ -367,7 +392,7 @@ func (g *GXDLMSSFSKPhyMacSetup) Load(reader *GXXmlReader) error {
 	if err != nil {
 		return err
 	}
-	ret, err = reader.ReadElementContentAsInt("TransmissionSpeed", 0)
+	ret, err = plcLegacyReadEnum(reader, "TransmissionSpeed", 0)
 	if err != nil {
 		return err
 	}
@@ -375,6 +400,7 @@ func (g *GXDLMSSFSKPhyMacSetup) Load(reader *GXXmlReader) error {
 	return nil
 }
 
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSSFSKPhyMacSetup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("InitiatorElectricalPhase", int(g.InitiatorElectricalPhase)); err != nil {
 		return err
@@ -429,8 +455,10 @@ func (g *GXDLMSSFSKPhyMacSetup) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("TransmissionSpeed", int(g.TransmissionSpeed))
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSSFSKPhyMacSetup) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSSFSKPhyMacSetup) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -468,3 +496,22 @@ func NewGXDLMSSFSKPhyMacSetup(ln string, sn int16) (*GXDLMSSFSKPhyMacSetup, erro
 		MacGroupAddresses: make([]uint16, 0),
 	}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSSFSKPhyMacSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSSFSKPhyMacSetup) GetMaxSupportedVersion() int { return 0 }

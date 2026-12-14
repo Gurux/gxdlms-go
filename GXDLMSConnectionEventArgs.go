@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -34,6 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// GXDLMSConnectionEventArgs describes a connection event.
 type GXDLMSConnectionEventArgs struct {
 	// Server ID that client try to use to make connection.
 	ServerAddress int

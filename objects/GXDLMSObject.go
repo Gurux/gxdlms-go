@@ -1,42 +1,35 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
-
 import (
-	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,9 +37,13 @@ import (
 	"github.com/Gurux/gxdlms-go/manufacturersettings"
 )
 
-// GXDLMSObject provides an base class for DLMS COSEM objects.
+// GXDLMSObject provides shared identity, version and access metadata for COSEM
+// objects. Instances and their attribute collections are mutable and require
+// external synchronization when shared across goroutines.
 type GXDLMSObject struct {
-	parent GXDLMSObjectCollection
+
+	// locale is selected by the caller; an empty value uses English.
+	locale string
 
 	// Interface type of the DLMS object.
 	objectType enums.ObjectType
@@ -77,11 +74,14 @@ type GXDLMSObject struct {
 }
 
 func getObjectCollection(objects interface{}) *GXDLMSObjectCollection {
+	if pointer, ok := objects.(*GXDLMSObjectCollection); ok {
+		return pointer
+	}
 	ret := objects.(GXDLMSObjectCollection)
 	return &ret
 }
 
-// Interface type of the DLMS object.
+// ObjectType returns the COSEM interface class identifier.
 func (g *GXDLMSObject) ObjectType() enums.ObjectType {
 	return g.objectType
 }
@@ -111,10 +111,11 @@ func (g *GXDLMSObject) Name() any {
 	return g.logicalName
 }
 
+// GetAttribute returns attribute metadata, creating it with the default access rights when absent.
 func (g *GXDLMSObject) GetAttribute(index int) *manufacturersettings.GXDLMSAttributeSettings {
 	att := g.Attributes.Find(index)
 	if att == nil {
-		att = &manufacturersettings.GXDLMSAttributeSettings{Index: index}
+		att = &manufacturersettings.GXDLMSAttributeSettings{Index: index, Access: enums.AccessModeReadWrite}
 		g.Attributes = append(g.Attributes, att)
 		// LN is read only.
 		if index == 1 {
@@ -133,7 +134,7 @@ func (g *GXDLMSObject) IsRead(index int) bool {
 	if !g.CanRead(index) {
 		return true
 	}
-	return g.GetLastReadTime(index).IsZero()
+	return !g.GetLastReadTime(index).IsZero()
 }
 
 // GetLastReadTime returns the last read time of attribute.
@@ -149,6 +150,9 @@ func (g *GXDLMSObject) GetLastReadTime(attributeIndex int) time.Time {
 // attributeIndex: Attribute index.
 // tm: Read time.
 func (g *GXDLMSObject) SetLastReadTime(attributeIndex int, tm time.Time) {
+	if g.readTimes == nil {
+		g.readTimes = make(map[int]time.Time)
+	}
 	g.readTimes[attributeIndex] = tm
 }
 
@@ -164,15 +168,17 @@ func (g *GXDLMSObject) CanRead(index int) bool {
 		access == enums.AccessModeAuthenticatedReadWrite || g.GetAccess3(index)&enums.AccessMode3Read != 0
 }
 
-// ValidateLogicalName returns the validate logical name.
-// ln: Logical name to validate.
-//
-//	Returns:
-//	    Error if logical name is invalid.
+// ValidateLogicalName checks that ln contains six decimal octets.
+// Invalid input returns ErrInvalidLogicalName.
 func ValidateLogicalName(ln string) error {
 	var items = strings.Split(ln, ".")
 	if len(items) != 6 {
-		return errors.New("Invalid Logical Name.")
+		return ErrInvalidLogicalName
+	}
+	for _, item := range items {
+		if _, err := strconv.ParseUint(item, 10, 8); err != nil {
+			return ErrInvalidLogicalName
+		}
 	}
 	return nil
 }
@@ -318,21 +324,25 @@ func (g *GXDLMSObject) GetValues() (any, error) {
 	panic("GetValues: not implemented")
 }
 
+// SetDataType assigns the protocol data type without changing configured access rights.
 func (g *GXDLMSObject) SetDataType(index int, dt enums.DataType) {
 	var att = g.GetAttribute(index)
 	att.SetType(dt)
 }
 
+// SetUIDataType assigns the presentation type without changing configured access rights.
 func (g *GXDLMSObject) SetUIDataType(index int, dt enums.DataType) {
 	var att = g.GetAttribute(index)
 	att.UIType = dt
 }
 
+// SetStatic marks whether an attribute is static between reads.
 func (g *GXDLMSObject) SetStatic(index int, isStatic bool) {
 	var att = g.GetAttribute(index)
 	att.Static = isStatic
 }
 
+// GetStatic reports whether the selected attribute is marked static.
 func (g *GXDLMSObject) GetStatic(index int) bool {
 	var att = g.GetAttribute(index)
 	return att.Static

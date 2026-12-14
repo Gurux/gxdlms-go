@@ -42,7 +42,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Gurux DLMS/COSEM Transport security (Ciphering) settings.
+// GXCiphering holds the DLMS transport security settings.
 type GXCiphering struct {
 	// Authentication key.
 	authenticationKey []byte
@@ -116,7 +116,7 @@ func (g *GXCiphering) Signing() enums.Signing {
 	return g.signing
 }
 
-// Signing returns the used signing.
+// SetSigning sets the signing mode.
 func (g *GXCiphering) SetSigning(value enums.Signing) error {
 	g.signing = value
 	return nil
@@ -127,7 +127,7 @@ func (g *GXCiphering) SecurityPolicy() enums.SecurityPolicy {
 	return g.securityPolicy
 }
 
-// SecurityPolicy returns the used security policy.
+// SetSecurityPolicy sets the security policy.
 func (g *GXCiphering) SetSecurityPolicy(value enums.SecurityPolicy) error {
 	g.securityPolicy = value
 	return nil
@@ -138,7 +138,7 @@ func (g *GXCiphering) SecuritySuite() enums.SecuritySuite {
 	return g.securitySuite
 }
 
-// SecuritySuite returns the used security suite.
+// SetSecuritySuite selects the security suite.
 func (g *GXCiphering) SetSecuritySuite(value enums.SecuritySuite) error {
 	g.securitySuite = value
 	return nil
@@ -152,7 +152,7 @@ func (g *GXCiphering) TransactionId() []byte {
 // SetTransactionId sets the transaction Id.
 func (g *GXCiphering) SetTransactionId(value []byte) error {
 	if len(value) != 8 && len(value) != 0 {
-		return fmt.Errorf("Invalid Transaction Id.")
+		return fmt.Errorf("invalid Transaction Id")
 	}
 	g.transactionId = value
 	return nil
@@ -175,7 +175,7 @@ func (g *GXCiphering) SetSystemTitle(value []byte) error {
 		value = nil
 	}
 	if len(value) != 8 {
-		return fmt.Errorf("Invalid System Title.")
+		return fmt.Errorf("invalid System Title")
 	}
 	g.systemTitle = value
 	return nil
@@ -192,7 +192,7 @@ func (g *GXCiphering) SetRecipientSystemTitle(value []byte) error {
 		value = nil
 	}
 	if len(value) != 8 && len(value) != 0 {
-		return fmt.Errorf("Invalid System Title.")
+		return fmt.Errorf("invalid System Title")
 	}
 	g.serverSystemTitle = value
 	return nil
@@ -209,7 +209,7 @@ func (g *GXCiphering) SetBlockCipherKey(value []byte) error {
 		value = nil
 	}
 	if len(value) != 16 && len(value) != 32 {
-		return fmt.Errorf("Invalid block cipher key. Block cipher key size is 16 or 32 bytes")
+		return fmt.Errorf("invalid block cipher key. Block cipher key size is 16 or 32 bytes")
 	}
 	g.blockCipherKey = value
 	return nil
@@ -226,7 +226,7 @@ func (g *GXCiphering) SetBroadcastBlockCipherKey(value []byte) error {
 		value = nil
 	}
 	if len(value) != 16 && len(value) != 32 {
-		return fmt.Errorf("Invalid block cipher key. Block cipher key size is 16 or 32 bytes")
+		return fmt.Errorf("invalid block cipher key. Block cipher key size is 16 or 32 bytes")
 	}
 	g.broadcastBlockCipherKey = value
 	return nil
@@ -243,7 +243,7 @@ func (g *GXCiphering) SetAuthenticationKey(value []byte) error {
 		value = nil
 	}
 	if len(value) != 16 && len(value) != 32 {
-		return fmt.Errorf("Invalid authentication key. Authentication key size is 16 or 32 bytes.")
+		return fmt.Errorf("invalid authentication key. Authentication key size is 16 or 32 bytes")
 	}
 	g.authenticationKey = value
 	return nil
@@ -259,8 +259,8 @@ func (g *GXCiphering) SetDedicatedKey(value []byte) error {
 	if len(value) == 0 {
 		value = nil
 	}
-	if len(value) != 16 && len(value) != 32 {
-		return fmt.Errorf("Invalid DedicatedKey Key.")
+	if len(value) != 0 && len(value) != 16 && len(value) != 32 {
+		return fmt.Errorf("invalid DedicatedKey Key")
 	}
 	g.dedicatedKey = value
 	return nil
@@ -281,10 +281,13 @@ func Decrypt(p *settings.AesGcmParameter, data *types.GXByteBuffer) ([]byte, err
 		return nil, err
 	}
 	data.Clear()
-	data.Set(tmp)
+	if err := data.Set(tmp); err != nil {
+		return nil, err
+	}
 	return tmp, nil
 }
 
+// CopyTo copies cipher settings to the target.
 func (g *GXCiphering) CopyTo(target GXCiphering) {
 	target.security = g.security
 	target.securitySuite = g.securitySuite
@@ -334,7 +337,7 @@ func (g *GXCiphering) GenerateGmacPassword(challenge []byte) ([]byte, error) {
 	return bb.Array(), nil
 }
 
-// Available certificates.
+// Certificates available certificates.
 func (g *GXCiphering) Certificates() []types.GXx509Certificate {
 	return g.sertificates
 }
@@ -344,22 +347,22 @@ func (g *GXCiphering) EphemeralKeyPair() *types.GXKeyValuePair[*ecdsa.PublicKey,
 	return g.ephemeralKeyPair
 }
 
-// Invocation counter for sending.
+// InvocationCounter invocation counter for sending.
 func (g *GXCiphering) InvocationCounter() uint32 {
 	return g.invocationCounter
 }
 
-// Public/private key key agreement key pair.
+// KeyAgreementKeyPair holds the keys used for key agreement.
 func (g *GXCiphering) KeyAgreementKeyPair() *types.GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey] {
 	return g.keyAgreementKeyPair
 }
 
-// Used security level.
+// Security used security level.
 func (g *GXCiphering) Security() enums.Security {
 	return g.security
 }
 
-// Ephemeral key pair.
+// SetEphemeralKeyPair ephemeral key pair.
 func (g *GXCiphering) SetEphemeralKeyPair(value *types.GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey]) error {
 	g.ephemeralKeyPair = value
 	return nil
@@ -377,7 +380,7 @@ func (g *GXCiphering) SetSecurity(value enums.Security) error {
 	return nil
 }
 
-// Signing key pair.
+// SetSigningKeyPair signing key pair.
 func (g *GXCiphering) SetSigningKeyPair(value *types.GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey]) error {
 	g.signingKeyPair = value
 	return nil

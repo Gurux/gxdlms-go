@@ -1,42 +1,33 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"errors"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -45,27 +36,34 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSActivityCalendar
+// GXDLMSActivityCalendar models the COSEM scheduling or network interface.
 type GXDLMSActivityCalendar struct {
 	GXDLMSObject
+	// CalendarNameActive stores the calendar name active protocol value.
 	CalendarNameActive string
 
+	// SeasonProfileActive stores the season profile active protocol value.
 	SeasonProfileActive []GXDLMSSeasonProfile
 
+	// WeekProfileTableActive stores the week profile table active protocol value.
 	WeekProfileTableActive []GXDLMSWeekProfile
 
+	// DayProfileTableActive stores the day profile table active protocol value.
 	DayProfileTableActive []GXDLMSDayProfile
 
+	// CalendarNamePassive stores the calendar name passive protocol value.
 	CalendarNamePassive string
 
+	// SeasonProfilePassive stores the season profile passive protocol value.
 	SeasonProfilePassive []GXDLMSSeasonProfile
 
+	// WeekProfileTablePassive stores the week profile table passive protocol value.
 	WeekProfileTablePassive []GXDLMSWeekProfile
 
+	// DayProfileTablePassive stores the day profile table passive protocol value.
 	DayProfileTablePassive []GXDLMSDayProfile
 
-	// Activate Passive Calendar Time.
+	// Time activate Passive Calendar Time.
 	Time types.GXDateTime
 }
 
@@ -131,12 +129,12 @@ func (g *GXDLMSActivityCalendar) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSActivityCalendar) GetNames() []string {
-	return []string{"Logical Name", "Active calendar name", "Active season profile", "Active week profile table", "Active day profile table", "Passive calendar name", "Passive season profile", "Passive week profile table", "Passive day profile table", "Time"}
+	return cosemNames(&g.GXDLMSObject, "AuditActivityCalendarAttributeLogicalName", "AuditActivityCalendarAttributeActivecalendarname", "AuditActivityCalendarAttributeActiveseasonprofile", "AuditActivityCalendarAttributeActiveweekprofiletable", "AuditActivityCalendarAttributeActivedayprofiletable", "AuditActivityCalendarAttributePassivecalendarname", "AuditActivityCalendarAttributePassiveseasonprofile", "AuditActivityCalendarAttributePassiveweekprofiletable", "AuditActivityCalendarAttributePassivedayprofiletable", "AuditActivityCalendarAttributeTime")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSActivityCalendar) GetMethodNames() []string {
-	return []string{"Activate passive calendar"}
+	return cosemNames(&g.GXDLMSObject, "AuditActivityCalendarMethodActivatepassivecalendar")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -154,12 +152,7 @@ func (g *GXDLMSActivityCalendar) GetMethodCount() int {
 }
 
 func (g *GXDLMSActivityCalendar) isSec(settings *settings.GXDLMSSettings) bool {
-	/* TODO:
-	if c, ok := g.Parent.parent.(GXDLMSClient); ok {
-		return c.Standard() == enums.StandardSaudiArabia
-	}
-	*/
-	return false
+	return settings != nil && settings.Standard == enums.StandardSaudiArabia
 }
 
 // GetSeasonProfile returns the get season profile bytes.
@@ -213,9 +206,10 @@ func (g *GXDLMSActivityCalendar) GetSeasonProfile(settings *settings.GXDLMSSetti
 			}
 		}
 	}
-	return data, nil
+	return data.Array(), nil
 }
 
+// GetWeekProfileTable encodes weekly day-profile references in normative order.
 func (g *GXDLMSActivityCalendar) GetWeekProfileTable(settings *settings.GXDLMSSettings, target []GXDLMSWeekProfile) ([]byte, error) {
 	data := types.NewGXByteBuffer()
 	err := data.SetUint8(uint8(enums.DataTypeArray))
@@ -272,6 +266,7 @@ func (g *GXDLMSActivityCalendar) GetWeekProfileTable(settings *settings.GXDLMSSe
 	return data.Array(), nil
 }
 
+// GetDayProfileTable encodes nested day actions with typed time and script-selector fields.
 func (g *GXDLMSActivityCalendar) GetDayProfileTable(settings *settings.GXDLMSSettings, target []GXDLMSDayProfile) ([]byte, error) {
 	data := types.NewGXByteBuffer()
 	err := data.SetUint8(uint8(enums.DataTypeArray))
@@ -358,7 +353,7 @@ func (g *GXDLMSActivityCalendar) GetValue(settings *settings.GXDLMSSettings, e *
 	}
 	if e.Index == 3 {
 		e.ByteArray = true
-		useOctetString := settings.Standard != enums.StandardSaudiArabia
+		useOctetString := settings == nil || settings.Standard != enums.StandardSaudiArabia
 		return g.GetSeasonProfile(settings, g.SeasonProfileActive, useOctetString)
 	}
 	if e.Index == 4 {
@@ -377,7 +372,7 @@ func (g *GXDLMSActivityCalendar) GetValue(settings *settings.GXDLMSSettings, e *
 	}
 	if e.Index == 7 {
 		e.ByteArray = true
-		useOctetString := settings.Standard != enums.StandardSaudiArabia
+		useOctetString := settings == nil || settings.Standard != enums.StandardSaudiArabia
 		return g.GetSeasonProfile(settings, g.SeasonProfilePassive, useOctetString)
 	}
 	if e.Index == 8 {
@@ -395,85 +390,85 @@ func (g *GXDLMSActivityCalendar) GetValue(settings *settings.GXDLMSSettings, e *
 	return nil, nil
 }
 
+// SetSeasonProfile validates season names, start dates, and week references.
 func (g *GXDLMSActivityCalendar) SetSeasonProfile(settings *settings.GXDLMSSettings, value any) ([]GXDLMSSeasonProfile, error) {
-	if value != nil {
-		items := []GXDLMSSeasonProfile{}
-		for _, tmp := range value.(types.GXArray) {
-			item := tmp.(types.GXStructure)
-			it := GXDLMSSeasonProfile{}
-			it.Name = item[0].([]byte)
-			if v, ok := item[1].([]byte); ok {
-				ret, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-				if err != nil {
-					return nil, err
-				}
-				it.Start = ret.(types.GXDateTime)
-			} else if v, ok := item[1].(types.GXDateTime); ok {
-				it.Start = v
-			} else {
-				return nil, errors.New("Invalid date time.")
-			}
-			it.WeekName = item[2].([]byte)
-			items = append(items, it)
-		}
-		return items, nil
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
 	}
-	return nil, nil
-}
-
-func (g *GXDLMSActivityCalendar) SetWeekProfileTable(settings *settings.GXDLMSSettings, value any) ([]GXDLMSWeekProfile, error) {
-	items := []GXDLMSWeekProfile{}
-	if value != nil {
-		for _, tmp := range value.(types.GXArray) {
-			item := tmp.(types.GXStructure)
-			it := GXDLMSWeekProfile{}
-			it.Name = item[0].([]byte)
-			it.Monday = item[1].(uint8)
-			it.Tuesday = item[2].(uint8)
-			it.Wednesday = item[3].(uint8)
-			it.Thursday = item[4].(uint8)
-			it.Friday = item[5].(uint8)
-			it.Saturday = item[6].(uint8)
-			it.Sunday = item[7].(uint8)
-			items = append(items, it)
+	items := make([]GXDLMSSeasonProfile, 0, len(rows))
+	for _, row := range rows {
+		a, err := cosemStructure(row, 3)
+		if err != nil {
+			return nil, err
 		}
+		name, err := cosemBytes(a[0])
+		if err != nil {
+			return nil, err
+		}
+		dt, err := calendarDateTime(settings, a[1])
+		if err != nil {
+			return nil, err
+		}
+		week, err := cosemBytes(a[2])
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, GXDLMSSeasonProfile{Name: name, Start: dt, WeekName: week})
 	}
 	return items, nil
 }
 
+// SetWeekProfileTable validates weekly day-profile references.
+func (g *GXDLMSActivityCalendar) SetWeekProfileTable(settings *settings.GXDLMSSettings, value any) ([]GXDLMSWeekProfile, error) {
+	return lpwanDecode[[]GXDLMSWeekProfile](value)
+}
+
+// SetDayProfileTable validates nested day action structures before returning new records.
 func (g *GXDLMSActivityCalendar) SetDayProfileTable(settings *settings.GXDLMSSettings, value any) ([]GXDLMSDayProfile, error) {
-	var err error
-	items := []GXDLMSDayProfile{}
-	if value != nil {
-		for _, tmp := range value.(types.GXArray) {
-			item := tmp.(types.GXStructure)
-			it := GXDLMSDayProfile{}
-			it.DayID = item[0].(uint8)
-			var actions []GXDLMSDayProfileAction
-			for _, tmp2 := range item[1].(types.GXArray) {
-				it2 := tmp2.(types.GXStructure)
-				ac := GXDLMSDayProfileAction{}
-				if t, ok := it2[0].(types.GXTime); ok {
-					ac.StartTime = t
-				} else if dt, ok := it2[0].(types.GXDateTime); ok {
-					ac.StartTime = *types.NewGXTimeFromDateTime(&dt)
-				} else {
-					ret, err := internal.ChangeTypeFromByteArray(settings, it2[0].([]byte), enums.DataTypeTime)
-					if err != nil {
-						return nil, err
-					}
-					ac.StartTime = ret.(types.GXTime)
-				}
-				ac.ScriptLogicalName, err = helpers.ToLogicalName(it2[1].([]byte))
-				if err != nil {
-					return nil, err
-				}
-				ac.ScriptSelector = it2[2].(uint16)
-				actions = append(actions, ac)
-			}
-			it.DaySchedules = actions
-			items = append(items, it)
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]GXDLMSDayProfile, 0, len(rows))
+	for _, row := range rows {
+		a, err := cosemStructure(row, 2)
+		if err != nil {
+			return nil, err
 		}
+		id, err := cosemUint(a[0], 8)
+		if err != nil {
+			return nil, err
+		}
+		actions, err := cosemArray(a[1])
+		if err != nil {
+			return nil, err
+		}
+		day := GXDLMSDayProfile{DayID: uint8(id)}
+		for _, action := range actions {
+			f, err := cosemStructure(action, 3)
+			if err != nil {
+				return nil, err
+			}
+			v, err := internal.Convert(f[0], enums.DataTypeTime)
+			if err != nil {
+				return nil, err
+			}
+			tm, ok := v.(types.GXTime)
+			if !ok {
+				return nil, errLPWANInvalidValue
+			}
+			ln, err := helpers.ToLogicalName(f[1])
+			if err != nil {
+				return nil, err
+			}
+			selector, err := cosemUint(f[2], 16)
+			if err != nil {
+				return nil, err
+			}
+			day.DaySchedules = append(day.DaySchedules, GXDLMSDayProfileAction{StartTime: tm, ScriptLogicalName: ln, ScriptSelector: uint16(selector)})
+		}
+		items = append(items, day)
 	}
 	return items, nil
 }
@@ -485,15 +480,16 @@ func (g *GXDLMSActivityCalendar) SetDayProfileTable(settings *settings.GXDLMSSet
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSActivityCalendar) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSActivityCalendar) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
-	if e.Index == 1 {
+	switch e.Index {
+	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
 		if err != nil {
 			e.Error = enums.ErrorCodeReadWriteDenied
 		}
 		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
+	case 2:
 		if v, ok := e.Value.([]byte); ok {
 			if g.isSec(settings) || !types.IsAsciiString(v) {
 				g.CalendarNameActive = types.ToHex(v, false)
@@ -503,13 +499,13 @@ func (g *GXDLMSActivityCalendar) SetValue(settings *settings.GXDLMSSettings, e *
 		} else {
 			g.CalendarNameActive = e.Value.(string)
 		}
-	} else if e.Index == 3 {
+	case 3:
 		g.SeasonProfileActive, err = g.SetSeasonProfile(settings, e.Value)
-	} else if e.Index == 4 {
+	case 4:
 		g.WeekProfileTableActive, err = g.SetWeekProfileTable(settings, e.Value)
-	} else if e.Index == 5 {
+	case 5:
 		g.DayProfileTableActive, err = g.SetDayProfileTable(settings, e.Value)
-	} else if e.Index == 6 {
+	case 6:
 		if v, ok := e.Value.([]byte); ok {
 			if g.isSec(settings) || !types.IsAsciiString(v) {
 				g.CalendarNamePassive = types.ToHex(v, false)
@@ -519,13 +515,13 @@ func (g *GXDLMSActivityCalendar) SetValue(settings *settings.GXDLMSSettings, e *
 		} else {
 			g.CalendarNamePassive = e.Value.(string)
 		}
-	} else if e.Index == 7 {
+	case 7:
 		g.SeasonProfilePassive, err = g.SetSeasonProfile(settings, e.Value)
-	} else if e.Index == 8 {
+	case 8:
 		g.WeekProfileTablePassive, err = g.SetWeekProfileTable(settings, e.Value)
-	} else if e.Index == 9 {
+	case 9:
 		g.DayProfileTablePassive, err = g.SetDayProfileTable(settings, e.Value)
-	} else if e.Index == 10 {
+	case 10:
 		if v, ok := e.Value.([]byte); ok {
 			ret, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
 			if err != nil {
@@ -535,7 +531,7 @@ func (g *GXDLMSActivityCalendar) SetValue(settings *settings.GXDLMSSettings, e *
 		} else if v, ok := e.Value.(types.GXDateTime); ok {
 			g.Time = v
 		}
-	} else {
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
@@ -548,10 +544,40 @@ func (g *GXDLMSActivityCalendar) SetValue(settings *settings.GXDLMSSettings, e *
 //	settings: DLMS settings.
 //	e: Invoke parameters.
 func (g *GXDLMSActivityCalendar) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	e.Error = enums.ErrorCodeReadWriteDenied
+	if e.Index != 1 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, nil
+	}
+	if _, err := cosemInt(e.Parameters, 64); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, err
+	}
+	n, _ := cosemInt(e.Parameters, 64)
+	if n != 0 {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, errLPWANInvalidValue
+	}
+	seasons := append([]GXDLMSSeasonProfile(nil), g.SeasonProfilePassive...)
+	for i := range seasons {
+		seasons[i].Name = append([]byte(nil), seasons[i].Name...)
+		seasons[i].WeekName = append([]byte(nil), seasons[i].WeekName...)
+	}
+	weeks := append([]GXDLMSWeekProfile(nil), g.WeekProfileTablePassive...)
+	for i := range weeks {
+		weeks[i].Name = append([]byte(nil), weeks[i].Name...)
+	}
+	days := append([]GXDLMSDayProfile(nil), g.DayProfileTablePassive...)
+	for i := range days {
+		days[i].DaySchedules = append([]GXDLMSDayProfileAction(nil), days[i].DaySchedules...)
+	}
+	g.CalendarNameActive = g.CalendarNamePassive
+	g.SeasonProfileActive = seasons
+	g.WeekProfileTableActive = weeks
+	g.DayProfileTableActive = days
 	return nil, nil
 }
 
+// LoadSeasonProfile restores season names, start dates, and week references from XML.
 func (g *GXDLMSActivityCalendar) LoadSeasonProfile(reader *GXXmlReader, name string) ([]GXDLMSSeasonProfile, error) {
 	var err error
 	list := []GXDLMSSeasonProfile{}
@@ -581,11 +607,14 @@ func (g *GXDLMSActivityCalendar) LoadSeasonProfile(reader *GXXmlReader, name str
 			it.WeekName = types.HexToBytes(ret)
 			list = append(list, it)
 		}
-		reader.ReadEndElement(name)
+		if err := reader.ReadEndElement(name); err != nil {
+			return nil, err
+		}
 	}
 	return list, err
 }
 
+// LoadWeekProfileTable restores week names and weekday profile references from XML.
 func (g *GXDLMSActivityCalendar) LoadWeekProfileTable(reader *GXXmlReader, name string) ([]GXDLMSWeekProfile, error) {
 	var err error
 	list := []GXDLMSWeekProfile{}
@@ -641,11 +670,14 @@ func (g *GXDLMSActivityCalendar) LoadWeekProfileTable(reader *GXXmlReader, name 
 			it.Sunday = uint8(ret)
 			list = append(list, it)
 		}
-		reader.ReadEndElement(name)
+		if err := reader.ReadEndElement(name); err != nil {
+			return nil, err
+		}
 	}
 	return list, err
 }
 
+// LoadDayProfileTable restores populated day actions from XML without losing value records.
 func (g *GXDLMSActivityCalendar) LoadDayProfileTable(reader *GXXmlReader, name string) ([]GXDLMSDayProfile, error) {
 	list := []GXDLMSDayProfile{}
 	if ret, err := reader.IsStartElementNamed(name, true); ret && err == nil {
@@ -664,7 +696,6 @@ func (g *GXDLMSActivityCalendar) LoadDayProfileTable(reader *GXXmlReader, name s
 				return nil, err
 			}
 			it.DayID = uint8(ret)
-			list = append(list, it)
 			var actions []GXDLMSDayProfileAction
 			if ret, err := reader.IsStartElementNamed("Actions", true); ret && err == nil {
 				for {
@@ -676,7 +707,6 @@ func (g *GXDLMSActivityCalendar) LoadDayProfileTable(reader *GXXmlReader, name s
 						break
 					}
 					d := GXDLMSDayProfileAction{}
-					actions = append(actions, d)
 					d.StartTime, err = reader.ReadElementContentAsTime("Start")
 					if err != nil {
 						return nil, err
@@ -690,12 +720,18 @@ func (g *GXDLMSActivityCalendar) LoadDayProfileTable(reader *GXXmlReader, name s
 						return nil, err
 					}
 					d.ScriptSelector = uint16(ret)
+					actions = append(actions, d)
 				}
-				reader.ReadEndElement("Actions")
+				if err := reader.ReadEndElement("Actions"); err != nil {
+					return nil, err
+				}
 			}
 			it.DaySchedules = actions
+			list = append(list, it)
 		}
-		reader.ReadEndElement(name)
+		if err := reader.ReadEndElement(name); err != nil {
+			return nil, err
+		}
 	}
 	return list, nil
 }
@@ -743,34 +779,50 @@ func (g *GXDLMSActivityCalendar) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// SaveSeasonProfile writes season names, start dates, and week references to XML.
 func (g *GXDLMSActivityCalendar) SaveSeasonProfile(writer *GXXmlWriter, list []GXDLMSSeasonProfile, name string) error {
 	var err error
 	if list != nil {
-		writer.WriteStartElement(name)
+		if err := writer.WriteStartElement(name); err != nil {
+			return err
+		}
 		for _, it := range list {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Name", types.ToHex(it.Name, false))
 			if err != nil {
 				return err
 			}
-			writer.WriteElementString("Start", it.Start)
+			if err := writer.WriteElementString("Start", it.Start); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("WeekName", types.ToHex(it.WeekName, false))
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
 
+// SaveWeekProfileTable writes week names and weekday profile references to XML.
 func (g *GXDLMSActivityCalendar) SaveWeekProfileTable(writer *GXXmlWriter, list []GXDLMSWeekProfile, name string) error {
 	var err error
 	if list != nil {
-		writer.WriteStartElement(name)
+		if err := writer.WriteStartElement(name); err != nil {
+			return err
+		}
 		for _, it := range list {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Name", types.ToHex(it.Name, false))
 			if err != nil {
 				return err
@@ -803,35 +855,62 @@ func (g *GXDLMSActivityCalendar) SaveWeekProfileTable(writer *GXXmlWriter, list 
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
 
+// SaveDayProfileTable writes nested day actions and script references to XML.
 func (g *GXDLMSActivityCalendar) SaveDayProfileTable(writer *GXXmlWriter, list []GXDLMSDayProfile, name string) error {
 	var err error
 	if list != nil {
-		writer.WriteStartElement(name)
+		if err := writer.WriteStartElement(name); err != nil {
+			return err
+		}
 		for _, it := range list {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("DayId", it.DayID)
 			if err != nil {
 				return err
 			}
-			writer.WriteStartElement("Actions")
-			for _, d := range it.DaySchedules {
-				writer.WriteStartElement("Action")
-				writer.WriteElementString("Start", d.StartTime)
-				writer.WriteElementString("LN", d.ScriptLogicalName)
-				writer.WriteElementString("Selector", d.ScriptSelector)
-				writer.WriteEndElement()
+			if err := writer.WriteStartElement("Actions"); err != nil {
+				return err
 			}
-			writer.WriteEndElement()
-			writer.WriteEndElement()
+			for _, d := range it.DaySchedules {
+				if err := writer.WriteStartElement("Action"); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("Start", d.StartTime); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("LN", d.ScriptLogicalName); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("Selector", d.ScriptSelector); err != nil {
+					return err
+				}
+				if err := writer.WriteEndElement(); err != nil {
+					return err
+				}
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -846,16 +925,28 @@ func (g *GXDLMSActivityCalendar) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	g.SaveSeasonProfile(writer, g.SeasonProfileActive, "SeasonProfileActive")
-	g.SaveWeekProfileTable(writer, g.WeekProfileTableActive, "WeekProfileTableActive")
-	g.SaveDayProfileTable(writer, g.DayProfileTableActive, "DayProfileTableActive")
+	if err := g.SaveSeasonProfile(writer, g.SeasonProfileActive, "SeasonProfileActive"); err != nil {
+		return err
+	}
+	if err := g.SaveWeekProfileTable(writer, g.WeekProfileTableActive, "WeekProfileTableActive"); err != nil {
+		return err
+	}
+	if err := g.SaveDayProfileTable(writer, g.DayProfileTableActive, "DayProfileTableActive"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("CalendarNamePassive", g.CalendarNamePassive)
 	if err != nil {
 		return err
 	}
-	g.SaveSeasonProfile(writer, g.SeasonProfilePassive, "SeasonProfilePassive")
-	g.SaveWeekProfileTable(writer, g.WeekProfileTablePassive, "WeekProfileTablePassive")
-	g.SaveDayProfileTable(writer, g.DayProfileTablePassive, "DayProfileTablePassive")
+	if err := g.SaveSeasonProfile(writer, g.SeasonProfilePassive, "SeasonProfilePassive"); err != nil {
+		return err
+	}
+	if err := g.SaveWeekProfileTable(writer, g.WeekProfileTablePassive, "WeekProfileTablePassive"); err != nil {
+		return err
+	}
+	if err := g.SaveDayProfileTable(writer, g.DayProfileTablePassive, "DayProfileTablePassive"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("Time", g.Time)
 	if err != nil {
 		return err
@@ -919,32 +1010,33 @@ func (g *GXDLMSActivityCalendar) GetUIDataType(index int) enums.DataType {
 //
 //	Device data type of the object.
 func (g *GXDLMSActivityCalendar) GetDataType(index int) (enums.DataType, error) {
-	ret := enums.DataTypeNone
-	if index == 1 {
+	var ret enums.DataType
+	switch index {
+	case 1:
 		ret = enums.DataTypeOctetString
-	} else if index == 2 {
+	case 2:
 		ret = enums.DataTypeOctetString
-	} else if index == 3 {
+	case 3:
 		ret = enums.DataTypeArray
-	} else if index == 4 {
+	case 4:
 		ret = enums.DataTypeArray
-	} else if index == 5 {
+	case 5:
 		ret = enums.DataTypeArray
-	} else if index == 6 {
+	case 6:
 		ret = enums.DataTypeOctetString
-	} else if index == 7 {
+	case 7:
 		ret = enums.DataTypeArray
-	} else if index == 8 {
+	case 8:
 		ret = enums.DataTypeArray
-	} else if index == 9 {
+	case 9:
 		ret = enums.DataTypeArray
-	} else if index == 10 {
+	case 10:
 		if g.isSec(nil) {
 			ret = enums.DataTypeDateTime
 		} else {
 			ret = enums.DataTypeOctetString
 		}
-	} else {
+	default:
 		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
 	}
 	return ret, nil
@@ -968,3 +1060,63 @@ func NewGXDLMSActivityCalendar(ln string, sn int16) (*GXDLMSActivityCalendar, er
 		},
 	}, nil
 }
+
+// calendarDateTime converts decoded date values without discarding session UTC rules.
+func calendarDateTime(s *settings.GXDLMSSettings, value any) (types.GXDateTime, error) {
+	if b, ok := value.([]byte); ok {
+		v, err := internal.ChangeTypeFromByteArray(s, b, enums.DataTypeDateTime)
+		if err != nil {
+			return types.GXDateTime{}, err
+		}
+		value = v
+	}
+	dt, err := lpwanDecode[*types.GXDateTime](value)
+	if err != nil {
+		return types.GXDateTime{}, err
+	}
+	return *dt, nil
+}
+
+// SetValue validates complete calendar attributes before replacing active or passive state.
+func (g *GXDLMSActivityCalendar) SetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index == 10 {
+		dt, err := calendarDateTime(s, e.Value)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+		g.Time = dt
+		return nil
+	}
+	if e.Index == 2 || e.Index == 6 {
+		switch e.Value.(type) {
+		case string, []byte:
+		default:
+			e.Error = enums.ErrorCodeUnmatchedType
+			return errLPWANInvalidValue
+		}
+	}
+	if e.Index < 2 || e.Index > 10 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	err := next.setValue(s, e)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSActivityCalendar) GetMaxSupportedVersion() int { return 0 }

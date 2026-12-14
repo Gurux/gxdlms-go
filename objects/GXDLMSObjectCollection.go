@@ -1,7 +1,35 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -12,40 +40,8 @@ import (
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 )
 
-//
-// --------------------------------------------------------------------------
-//  Gurux Ltd
-//
-//
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
-//
-// Copyright (c) Gurux Ltd
-//
-//---------------------------------------------------------------------------
-//
-//  DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
-
+// GXDLMSObjectCollection owns an ordered list of COSEM object references.
+// Mutating the collection or its objects requires external synchronization.
 type GXDLMSObjectCollection []IGXDLMSBase
 
 // Clear removes all elements from the collection.
@@ -53,14 +49,17 @@ func (g *GXDLMSObjectCollection) Clear() {
 	*g = (*g)[:0]
 }
 
+// Length returns the number of object references in the collection.
 func (g *GXDLMSObjectCollection) Length() int {
 	return len(*g)
 }
 
+// Add appends an object reference without copying its mutable state.
 func (g *GXDLMSObjectCollection) Add(item IGXDLMSBase) {
 	*g = append(*g, item)
 }
 
+// GetObjects returns references to objects of the selected class in collection order.
 func (g *GXDLMSObjectCollection) GetObjects(objectType enums.ObjectType) GXDLMSObjectCollection {
 	items := GXDLMSObjectCollection{}
 	for _, it := range *g {
@@ -71,6 +70,7 @@ func (g *GXDLMSObjectCollection) GetObjects(objectType enums.ObjectType) GXDLMSO
 	return items
 }
 
+// GetObjects2 returns references matching any of the selected classes, preserving order.
 func (g *GXDLMSObjectCollection) GetObjects2(objectTypes []enums.ObjectType) GXDLMSObjectCollection {
 	items := GXDLMSObjectCollection{}
 	for _, it := range *g {
@@ -128,7 +128,7 @@ func (g *GXDLMSObjectCollection) String() string {
 		if i > 0 {
 			sb.WriteString(", ")
 		}
-		sb.WriteString(fmt.Sprint(it.Base().Name()))
+		fmt.Fprint(&sb, it.Base().Name())
 	}
 	sb.WriteByte(']')
 	return sb.String()
@@ -141,15 +141,19 @@ func (g *GXDLMSObjectCollection) LoadFromFile(filename string) error {
 		return err
 	}
 	reader := bufio.NewReader(f)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	return g.LoadFromStream(reader)
 }
 
 // LoadFromStream returns new collection.
 func (g *GXDLMSObjectCollection) LoadFromStream(stream *bufio.Reader) error {
 	var obj IGXDLMSBase
+	var shortName int16
 	reader := NewGXXmlReaderFromStream(stream)
-	defer reader.Close()
+	if err := reader.Err(); err != nil {
+		return err
+	}
+	defer func() { _ = reader.Close() }()
 	g.Clear()
 	reader.Objects = g
 	var err error
@@ -164,6 +168,8 @@ func (g *GXDLMSObjectCollection) LoadFromStream(stream *bufio.Reader) error {
 					return err
 				}
 			} else if strings.HasPrefix(target, "GXDLMS") {
+				obj = nil
+				shortName = 0
 				str := target[6:]
 				if err := reader.Read(); err != nil {
 					return err
@@ -177,18 +183,22 @@ func (g *GXDLMSObjectCollection) LoadFromStream(stream *bufio.Reader) error {
 				if err != nil {
 					return err
 				}
+				shortName = int16(v)
 				if obj != nil {
-					obj.Base().ShortName = int16(v)
+					obj.Base().ShortName = shortName
 				}
 			} else if strings.EqualFold("LN", target) {
 				s, err := reader.ReadElementContentAsString("LN", "")
 				if err != nil {
 					return err
 				}
-				obj, err = CreateObject(ot, s, 0)
+				obj, err = CreateObject(ot, s, shortName)
 				ot = enums.ObjectTypeNone
 				if err != nil {
 					return err
+				}
+				if obj == nil {
+					return fmt.Errorf("%w: COSEM class %s", errors.ErrUnsupported, target)
 				}
 				obj.Base().Version = 0
 				if obj != nil && s != "" {
@@ -260,7 +270,9 @@ func (g *GXDLMSObjectCollection) LoadFromStream(stream *bufio.Reader) error {
 					for i := 0; i < len(s); i++ {
 						ch := s[i]
 						pos++
-						obj.Base().SetMethodAccess(pos, enums.MethodAccessMode(ch-0x30))
+						if err := obj.Base().SetMethodAccess(pos, enums.MethodAccessMode(ch-0x30)); err != nil {
+							return err
+						}
 					}
 				}
 			} else if strings.EqualFold("MethodAccess3", target) {
@@ -284,6 +296,10 @@ func (g *GXDLMSObjectCollection) LoadFromStream(stream *bufio.Reader) error {
 					return err
 				}
 				obj = nil
+			} else {
+				if err := reader.skipElement(); err != nil {
+					return err
+				}
 			}
 		} else {
 			if err := reader.Read(); err != nil {
@@ -302,16 +318,20 @@ func (g *GXDLMSObjectCollection) LoadFromStream(stream *bufio.Reader) error {
 
 // ----------------- Save methods on collection -----------------
 
+// SaveToFile creates or truncates filename and writes the collection as XML.
+// Filesystem and XML writer errors are returned.
 func (c GXDLMSObjectCollection) SaveToFile(filename string, settings *GXXmlWriterSettings) error {
 	f, err := os.Create(filename)
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	writer := bufio.NewWriter(f)
 	return c.SaveToStream(writer, settings)
 }
 
+// SaveToStream writes every object to the caller-owned stream and flushes XML
+// output. The stream remains open; writer errors are returned to the caller.
 func (c GXDLMSObjectCollection) SaveToStream(stream *bufio.Writer, settings *GXXmlWriterSettings) error {
 	ignoreDescription := settings != nil && settings.IgnoreDescription
 	omitXMLDeclaration := settings != nil && settings.OmitXmlDeclaration
@@ -327,7 +347,7 @@ func (c GXDLMSObjectCollection) SaveToStream(stream *bufio.Writer, settings *GXX
 		}
 	}
 	writer := newGXXmlWriterStream(stream, settings)
-	defer writer.close()
+	defer func() { _ = writer.close() }()
 
 	if !omitXMLDeclaration && !ignoreDescription {
 		if err := writer.WriteStartDocument(); err != nil {
@@ -338,12 +358,7 @@ func (c GXDLMSObjectCollection) SaveToStream(stream *bufio.Writer, settings *GXX
 	if err := writer.WriteStartElement("Objects"); err != nil {
 		return err
 	}
-	count := 0
 	for _, it := range c {
-		count++
-		if count == 200 {
-			break
-		}
 		base, ok := any(it).(IGXDLMSBase)
 		if !ok {
 			fmt.Printf("Type %T does NOT implement IGXDLMSBase\n", it)
@@ -404,7 +419,7 @@ func (c GXDLMSObjectCollection) SaveToStream(stream *bufio.Writer, settings *GXX
 				for pos := 1; pos != base.GetAttributeCount()+1; pos++ {
 					// set highest bit; 4 hex chars
 					value := 0x8000 | int(it.Base().GetAccess3(pos))
-					sb.WriteString(fmt.Sprintf("%04X", value))
+					fmt.Fprintf(&sb, "%04X", value)
 				}
 				if err := writer.WriteElementString("Access3", sb.String()); err != nil {
 					return err
@@ -413,7 +428,7 @@ func (c GXDLMSObjectCollection) SaveToStream(stream *bufio.Writer, settings *GXX
 				sb.Reset()
 				for pos := 1; pos != base.GetMethodCount()+1; pos++ {
 					value := 0x8000 | int(it.Base().GetMethodAccess3(pos))
-					sb.WriteString(fmt.Sprintf("%04X", value))
+					fmt.Fprintf(&sb, "%04X", value)
 				}
 				if err := writer.WriteElementString("MethodAccess3", sb.String()); err != nil {
 					return err

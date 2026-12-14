@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
@@ -46,8 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.types.Objects.GXDLMSClock
+// GXDLMSClock models the device date-time, timezone, and adjustment methods.
 type GXDLMSClock struct {
 	GXDLMSObject
 	// Time of COSEM Clock object.
@@ -59,16 +51,19 @@ type GXDLMSClock struct {
 	// Status of COSEM Clock object.
 	Status enums.ClockStatus
 
+	// Begin stores the begin protocol value.
 	Begin types.GXDateTime
 
+	// End stores the end protocol value.
 	End types.GXDateTime
 
+	// Deviation stores the deviation protocol value.
 	Deviation int8
 
-	// Is summer time enabled.
+	// Enabled is summer time enabled.
 	Enabled bool
 
-	// Clock base of COSEM Clock object.
+	// ClockBase clock base of COSEM Clock object.
 	ClockBase enums.ClockBase
 }
 
@@ -130,12 +125,12 @@ func (g *GXDLMSClock) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSClock) GetNames() []string {
-	return []string{"Logical Name", "Time", "Time Zone", "Status", "Begin", "End", "Deviation", "Enabled", "Clock Base"}
+	return cosemNames(&g.GXDLMSObject, "AuditClockAttributeLogicalName", "AuditClockAttributeTime", "AuditClockAttributeTimeZone", "AuditClockAttributeStatus", "AuditClockAttributeBegin", "AuditClockAttributeEnd", "AuditClockAttributeDeviation", "AuditClockAttributeEnabled", "AuditClockAttributeClockBase")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSClock) GetMethodNames() []string {
-	return []string{"Adjust to quarter", "Adjust to measuring period", "Adjust to minute", "Adjust to preset time", "Preset adjusting time", "Shift time"}
+	return cosemNames(&g.GXDLMSObject, "AuditClockMethodAdjusttoquarter", "AuditClockMethodAdjusttomeasuringperiod", "AuditClockMethodAdjusttominute", "AuditClockMethodAdjusttopresettime", "AuditClockMethodPresetadjustingtime", "AuditClockMethodShifttime")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -197,85 +192,81 @@ func (g *GXDLMSClock) GetValue(settings *settings.GXDLMSSettings, e *internal.Va
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSClock) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
-
-	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
+func (g *GXDLMSClock) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
 		}
-		return g.SetLogicalName(ln)
-	case 2:
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	var err error
+	switch e.Index {
+	case 2, 5, 6:
+		var dt *types.GXDateTime
 		if e.Value == nil {
-			g.Time = types.GXDateTime{}
+			dt = &types.GXDateTime{}
 		} else {
-			if _, ok := e.Value.([]byte); ok {
-				e.Value, err = internal.ChangeTypeFromByteArray(settings, e.Value.([]byte), enums.DataTypeDateTime)
-				if err != nil {
-					e.Error = enums.ErrorCodeReadWriteDenied
-				}
-			} else if _, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(e.Value.(string), nil)
+			value := e.Value
+			if b, ok := value.([]byte); ok {
+				value, err = internal.ChangeTypeFromByteArray(settings, b, enums.DataTypeDateTime)
 			}
-			if _, ok := e.Value.(types.GXDateTime); ok {
-				g.Time = types.GXDateTime(e.Value.(types.GXDateTime))
-			} else if _, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(e.Value.(string), nil)
-			} else {
-				g.Time = types.GXDateTime(e.Value.(types.GXDateTime))
+			if err == nil {
+				dt, err = lpwanDecode[*types.GXDateTime](value)
+			}
+		}
+		if err == nil {
+			switch e.Index {
+			case 2:
+				g.Time = *dt
+			case 5:
+				g.Begin = *dt
+			case 6:
+				g.End = *dt
 			}
 		}
 	case 3:
-		g.TimeZone = e.Value.(int16)
-	case 4:
-		g.Status = enums.ClockStatus(e.Value.(uint8))
-	case 5:
-		if e.Value == nil {
-			g.Begin = types.GXDateTime{}
-		} else {
-			if _, ok := e.Value.([]byte); ok {
-				e.Value, err = internal.ChangeTypeFromByteArray(settings, e.Value.([]byte), enums.DataTypeDateTime)
-				if err != nil {
-					e.Error = enums.ErrorCodeReadWriteDenied
-					return err
-				}
-			} else if _, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(e.Value.(string), nil)
-			}
-			g.Begin = e.Value.(types.GXDateTime)
+		var n int64
+		n, err = cosemInt(e.Value, 16)
+		if err == nil {
+			g.TimeZone = int16(n)
 		}
-	case 6:
-		if e.Value == nil {
-			g.End = types.GXDateTime{}
-		} else {
-			if _, ok := e.Value.([]byte); ok {
-				e.Value, err = internal.ChangeTypeFromByteArray(settings, e.Value.([]byte), enums.DataTypeDateTime)
-				if err != nil {
-					e.Error = enums.ErrorCodeReadWriteDenied
-					return err
-				}
-			} else if _, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(e.Value.(string), nil)
+	case 4, 9:
+		var n uint64
+		n, err = cosemUint(e.Value, 8)
+		if err == nil {
+			if e.Index == 4 {
+				g.Status = enums.ClockStatus(n)
+			} else {
+				g.ClockBase = enums.ClockBase(n)
 			}
-			g.End = e.Value.(types.GXDateTime)
 		}
 	case 7:
-		g.Deviation = e.Value.(int8)
+		var n int64
+		n, err = cosemInt(e.Value, 8)
+		if err == nil {
+			g.Deviation = int8(n)
+		}
 	case 8:
-		g.Enabled = e.Value.(bool)
-		if settings != nil && settings.IsServer() {
-			if g.Enabled {
-				g.Status |= enums.ClockStatusDaylightSavingActive
-			} else {
-				g.Status &= ^enums.ClockStatusDaylightSavingActive
+		var b bool
+		b, err = lpwanDecode[bool](e.Value)
+		if err == nil {
+			g.Enabled = b
+			if settings != nil && settings.IsServer() {
+				if b {
+					g.Status |= enums.ClockStatusDaylightSavingActive
+				} else {
+					g.Status &^= enums.ClockStatusDaylightSavingActive
+				}
 			}
 		}
-	case 9:
-		g.ClockBase = enums.ClockBase(e.Value.(types.GXEnum).Value)
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
 }
@@ -364,11 +355,69 @@ func (g *GXDLMSClock) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementStringInt("ClockBase", int(g.ClockBase))
 }
 
+// Invoke executes supported server actions.
 func (g *GXDLMSClock) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	e.Error = enums.ErrorCodeReadWriteDenied
+	tm := g.Time.Value
+	switch e.Index {
+	case 1:
+		minutes := tm.Minute()
+		rounded := 0
+		switch {
+		case minutes < 8:
+			rounded = 0
+		case minutes < 23:
+			rounded = 15
+		case minutes < 38:
+			rounded = 30
+		case minutes < 53:
+			rounded = 45
+		default:
+			tm = tm.Add(time.Hour)
+		}
+		tm = tm.Add(time.Duration(rounded-tm.Minute()) * time.Minute)
+		tm = tm.Add(-time.Duration(tm.Second())*time.Second - time.Duration(tm.Nanosecond()))
+	case 3:
+		if tm.Second() > 30 {
+			tm = tm.Add(time.Minute)
+		}
+		tm = tm.Add(-time.Duration(tm.Second())*time.Second - time.Duration(tm.Nanosecond()))
+	case 5:
+		a, err := cosemStructure(e.Parameters, 3)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
+		}
+		var dates [3]*types.GXDateTime
+		for i, v := range a {
+			if b, ok := v.([]byte); ok {
+				v, err = internal.ChangeTypeFromByteArray(settings, b, enums.DataTypeDateTime)
+				if err != nil {
+					return nil, err
+				}
+			}
+			dates[i], err = lpwanDecode[*types.GXDateTime](v)
+			if err != nil {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil, err
+			}
+		}
+		tm = dates[0].Value
+	case 6:
+		n, err := cosemInt(e.Parameters, 32)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
+		}
+		tm = tm.Add(time.Duration(n) * time.Second)
+	default:
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, nil
+	}
+	g.Time.Value = tm
 	return nil, nil
 }
 
+// PostLoad resolves loaded object references.
 func (g *GXDLMSClock) PostLoad(reader *GXXmlReader) error {
 	return nil
 }
@@ -396,12 +445,12 @@ func (g *GXDLMSClock) GetValues() []any {
 
 // AdjustToQuarter returns the sets the meter's time to the nearest (+/-) quarter of an hour value (*:00, *:15, *:30, *:45).
 func (g *GXDLMSClock) AdjustToQuarter(client IGXDLMSClient) ([][]byte, error) {
-	return client.Method(g, 1, 0, enums.DataTypeInt8)
+	return client.Method(g, 1, int8(0), enums.DataTypeInt8)
 }
 
 // AdjustToMeasuringPeriod returns the sets the meter's time to the nearest (+/-) starting point of a measuring period.
 func (g *GXDLMSClock) AdjustToMeasuringPeriod(client IGXDLMSClient) ([][]byte, error) {
-	return client.Method(g, 2, 0, enums.DataTypeInt8)
+	return client.Method(g, 2, int8(0), enums.DataTypeInt8)
 }
 
 // AdjustToMinute returns the sets the meter's time to the nearest minute.
@@ -409,14 +458,14 @@ func (g *GXDLMSClock) AdjustToMeasuringPeriod(client IGXDLMSClient) ([][]byte, e
 // If second_counter higher 30 s, so second_counter is set to 0, and
 // minute_counter and all depending clock values are incremented if necessary.
 func (g *GXDLMSClock) AdjustToMinute(client IGXDLMSClient) ([][]byte, error) {
-	return client.Method(g, 3, 0, enums.DataTypeInt8)
+	return client.Method(g, 3, int8(0), enums.DataTypeInt8)
 }
 
 // AdjustToPresetTime returns the this Method is used in conjunction with the preset_adjusting_time
 // Method. If the meter's time lies between validity_interval_start and
 // validity_interval_end, then time is set to preset_time.
 func (g *GXDLMSClock) AdjustToPresetTime(client IGXDLMSClient) ([][]byte, error) {
-	return client.Method(g, 4, 0, enums.DataTypeInt8)
+	return client.Method(g, 4, int8(0), enums.DataTypeInt8)
 }
 
 // PresetAdjustingTime returns the presets the time to a new value (preset_time) and defines a validity_interval within which the new time can be activated.
@@ -431,15 +480,15 @@ func (g *GXDLMSClock) PresetAdjustingTime(client IGXDLMSClient, presetTime *time
 	if err != nil {
 		return nil, err
 	}
-	err = internal.SetData(client.Settings(), &buff, enums.DataTypeOctetString, presetTime)
+	err = internal.SetData(client.Settings(), &buff, enums.DataTypeOctetString, types.NewGXDateTimeFromTime(*presetTime))
 	if err != nil {
 		return nil, err
 	}
-	err = internal.SetData(client.Settings(), &buff, enums.DataTypeOctetString, validityIntervalStart)
+	err = internal.SetData(client.Settings(), &buff, enums.DataTypeOctetString, types.NewGXDateTimeFromTime(*validityIntervalStart))
 	if err != nil {
 		return nil, err
 	}
-	err = internal.SetData(client.Settings(), &buff, enums.DataTypeOctetString, validityIntervalEnd)
+	err = internal.SetData(client.Settings(), &buff, enums.DataTypeOctetString, types.NewGXDateTimeFromTime(*validityIntervalEnd))
 	if err != nil {
 		return nil, err
 	}
@@ -449,9 +498,9 @@ func (g *GXDLMSClock) PresetAdjustingTime(client IGXDLMSClient, presetTime *time
 // ShiftTime returns the shifts the time by n (-900 &lt;= n &lt;= 900) s.
 func (g *GXDLMSClock) ShiftTime(client IGXDLMSClient, time int) ([][]byte, error) {
 	if time < -900 || time > 900 {
-		return nil, errors.New("Invalid shift time.")
+		return nil, errors.New("invalid shift time")
 	}
-	return client.Method(g, 6, time, enums.DataTypeInt16)
+	return client.Method(g, 6, int16(time), enums.DataTypeInt16)
 }
 
 // GetDataType returns the device data type of selected attribute index.
@@ -497,7 +546,7 @@ func (g *GXDLMSClock) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSClock creates a new clock object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSClock(ln string, sn int16) (*GXDLMSClock, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -511,3 +560,6 @@ func NewGXDLMSClock(ln string, sn int16) (*GXDLMSClock, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSClock) GetMaxSupportedVersion() int { return 0 }

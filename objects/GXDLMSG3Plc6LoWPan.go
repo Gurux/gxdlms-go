@@ -1,9 +1,36 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
+	"encoding/hex"
 	"fmt"
 
-	"github.com/Gurux/gxcommon-go"
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -12,6 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSRoutingConfiguration holds the route discovery timers and metric weights.
 type GXDLMSRoutingConfiguration struct {
 	NetTraversalTime       uint8
 	RoutingTableEntryTtl   uint16
@@ -24,6 +52,7 @@ type GXDLMSRoutingConfiguration struct {
 	AddRevLinkCost         uint8
 }
 
+// GXDLMSRoutingTable describes one destination route and its remaining validity.
 type GXDLMSRoutingTable struct {
 	DestinationAddress uint16
 	NextHopAddress     uint16
@@ -33,6 +62,8 @@ type GXDLMSRoutingTable struct {
 	ValidTime          uint16
 }
 
+// GXDLMSContextInformationTable describes an IPv6 compression context.
+// CID is a textual bit string; Context contains the address prefix bytes.
 type GXDLMSContextInformationTable struct {
 	CID           string
 	Context       []byte
@@ -40,6 +71,7 @@ type GXDLMSContextInformationTable struct {
 	ValidLifetime uint16
 }
 
+// GXDLMSBroadcastLogTable identifies a received broadcast until its validity expires.
 type GXDLMSBroadcastLogTable struct {
 	SourceAddress  uint16
 	SequenceNumber uint8
@@ -74,13 +106,19 @@ func (g *GXDLMSG3Plc6LoWPan) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the supported COSEM action and reports invalid access through the event.
 func (g *GXDLMSG3Plc6LoWPan) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
-func (g *GXDLMSG3Plc6LoWPan) GetMethodNames() []string { return []string{} }
-func (g *GXDLMSG3Plc6LoWPan) GetMethodCount() int      { return 0 }
 
+// GetMethodNames returns labels for the actions supported by the selected version.
+func (g *GXDLMSG3Plc6LoWPan) GetMethodNames() []string { return []string{} }
+
+// GetMethodCount returns the number of actions supported by the selected version.
+func (g *GXDLMSG3Plc6LoWPan) GetMethodCount() int { return 0 }
+
+// GetAttributeCount returns the number of attributes supported by the selected version.
 func (g *GXDLMSG3Plc6LoWPan) GetAttributeCount() int {
 	switch g.Version {
 	case 0:
@@ -94,6 +132,7 @@ func (g *GXDLMSG3Plc6LoWPan) GetAttributeCount() int {
 	}
 }
 
+// GetAttributeIndexToRead selects the readable attributes for the current version.
 func (g *GXDLMSG3Plc6LoWPan) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -107,16 +146,17 @@ func (g *GXDLMSG3Plc6LoWPan) GetAttributeIndexToRead(all bool) []int {
 	return a
 }
 
+// GetNames returns the localized attribute labels.
 func (g *GXDLMSG3Plc6LoWPan) GetNames() []string {
-	return []string{
-		"Logical Name", "MaxHops", "WeakLqiValue", "SecurityLevel", "PrefixTable", "RoutingConfiguration",
-		"BroadcastLogTableEntryTtl", "RoutingTable", "ContextInformationTable", "BlacklistTable", "BroadcastLogTable",
-		"GroupTable", "MaxJoinWaitTime", "PathDiscoveryTime", "ActiveKeyIndex", "MetricType", "CoordShortAddress",
-		"DisableDefaultRouting", "DeviceType", "Default coord route enabled", "Destination address", "Low LQI", "High LQI",
-	}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemG3MaxHops", "CosemG3WeakLqiValue", "CosemG3SecurityLevel", "CosemG3PrefixTable", "CosemG3RoutingConfiguration", "CosemG3BroadcastLogTableEntryTtl", "CosemG3RoutingTable", "CosemG3ContextInformationTable", "CosemG3BlacklistTable", "CosemG3BroadcastLogTable", "CosemG3GroupTable", "CosemG3MaxJoinWaitTime", "CosemG3PathDiscoveryTime", "CosemG3ActiveKeyIndex", "CosemG3MetricType", "CosemG3CoordShortAddress", "CosemG3DisableDefaultRouting", "CosemG3DeviceType", "CosemG3Defaultcoordrouteenabled", "CosemG3Destinationaddress", "CosemG3LowLQI", "CosemG3HighLQI")
 }
 
+// GetDataType returns the A-XDR type or ErrInvalidAttributeIndex.
 func (g *GXDLMSG3Plc6LoWPan) GetDataType(index int) (enums.DataType, error) {
+	if index < 1 || index > g.GetAttributeCount() {
+		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
+	}
+
 	switch index {
 	case 1:
 		return enums.DataTypeOctetString, nil
@@ -135,7 +175,13 @@ func (g *GXDLMSG3Plc6LoWPan) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
+// GetValue reads a typed attribute or an encoded composite value.
 func (g *GXDLMSG3Plc6LoWPan) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, dlmserrors.ErrInvalidAttributeIndex
+	}
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -189,7 +235,7 @@ func (g *GXDLMSG3Plc6LoWPan) GetValue(settings *settings.GXDLMSSettings, e *inte
 	}
 }
 
-func (g *GXDLMSG3Plc6LoWPan) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSG3Plc6LoWPan) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -199,17 +245,17 @@ func (g *GXDLMSG3Plc6LoWPan) SetValue(settings *settings.GXDLMSSettings, e *inte
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.MaxHops = e.Value.(uint8)
+		g.MaxHops, err = plcU8(e.Value)
 	case 3:
-		g.WeakLqiValue = e.Value.(uint8)
+		g.WeakLqiValue, err = plcU8(e.Value)
 	case 4:
-		g.SecurityLevel = e.Value.(uint8)
+		g.SecurityLevel, err = plcU8(e.Value)
 	case 5:
 		g.PrefixTable, err = lowpanParseU8Array(e.Value)
 	case 6:
 		g.RoutingConfiguration, err = lowpanParseRoutingConfiguration(e.Value)
 	case 7:
-		g.BroadcastLogTableTtl, err = toUint16(e.Value)
+		g.BroadcastLogTableTtl, err = plcU16(e.Value)
 	case 8:
 		g.RoutingTable, err = lowpanParseRoutingTable(e.Value)
 	case 9:
@@ -221,64 +267,669 @@ func (g *GXDLMSG3Plc6LoWPan) SetValue(settings *settings.GXDLMSSettings, e *inte
 	case 12:
 		g.GroupTable, err = lowpanParseU16Array(e.Value)
 	case 13:
-		g.MaxJoinWaitTime, err = toUint16(e.Value)
+		g.MaxJoinWaitTime, err = plcU16(e.Value)
 	case 14:
-		g.PathDiscoveryTime = e.Value.(uint8)
+		g.PathDiscoveryTime, err = plcU8(e.Value)
 	case 15:
-		g.ActiveKeyIndex = e.Value.(uint8)
+		g.ActiveKeyIndex, err = plcU8(e.Value)
 	case 16:
-		g.MetricType = e.Value.(uint8)
+		g.MetricType, err = plcU8(e.Value)
 	case 17:
-		g.CoordShortAddress, err = toUint16(e.Value)
+		g.CoordShortAddress, err = plcU16(e.Value)
 	case 18:
-		g.DisableDefaultRouting, err = toBool(e.Value)
+		g.DisableDefaultRouting, err = plcBool(e.Value)
 	case 19:
-		g.DeviceType = enums.DeviceType(e.Value.(types.GXEnum).Value)
+		v, err := plcU8(e.Value)
+		if err != nil {
+			return err
+		}
+		g.DeviceType = enums.DeviceType(v)
 	case 20:
-		g.DefaultCoordRoute, err = toBool(e.Value)
+		g.DefaultCoordRoute, err = plcBool(e.Value)
 	case 21:
 		g.DestinationAddress, err = lowpanParseU16Array(e.Value)
 	case 22:
-		g.LowLQI = e.Value.(uint8)
+		g.LowLQI, err = plcU8(e.Value)
 	case 23:
-		g.HighLQI = e.Value.(uint8)
+		g.HighLQI, err = plcU8(e.Value)
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
 }
 
+// Load loads the reference XML representation and propagates parse errors.
 func (g *GXDLMSG3Plc6LoWPan) Load(reader *GXXmlReader) error {
-	var err error
-	g.MaxHops, err = reader.ReadElementContentAsUInt8("MaxHops", 0)
-	if err != nil {
-		return err
+	{
+		v, err := reader.ReadElementContentAsULong("MaxHops", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.MaxHops = uint8(v)
 	}
-	g.WeakLqiValue, err = reader.ReadElementContentAsUInt8("WeakLqiValue", 0)
-	if err != nil {
-		return err
+	{
+		v, err := reader.ReadElementContentAsULong("WeakLqiValue", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.WeakLqiValue = uint8(v)
 	}
-	g.SecurityLevel, err = reader.ReadElementContentAsUInt8("SecurityLevel", 0)
-	if err != nil {
-		return err
+	{
+		v, err := reader.ReadElementContentAsULong("SecurityLevel", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.SecurityLevel = uint8(v)
 	}
-	g.BroadcastLogTableTtl, _ = reader.ReadElementContentAsUInt16("BroadcastLogTableEntryTtl", 0)
-	g.MaxJoinWaitTime, _ = reader.ReadElementContentAsUInt16("MaxJoinWaitTime", 0)
-	g.PathDiscoveryTime, _ = reader.ReadElementContentAsUInt8("PathDiscoveryTime", 0)
-	g.ActiveKeyIndex, _ = reader.ReadElementContentAsUInt8("ActiveKeyIndex", 0)
-	g.MetricType, _ = reader.ReadElementContentAsUInt8("MetricType", 0)
-	g.CoordShortAddress, _ = reader.ReadElementContentAsUInt16("CoordShortAddress", 0)
-	ddr, _ := reader.ReadElementContentAsInt("DisableDefaultRouting", 0)
-	g.DisableDefaultRouting = ddr != 0
-	dt, _ := reader.ReadElementContentAsInt("DeviceType", int(enums.DeviceTypeNotDefined))
-	g.DeviceType = enums.DeviceType(dt)
-	dcr, _ := reader.ReadElementContentAsInt("DefaultCoordRouteEnabled", 0)
-	g.DefaultCoordRoute = dcr != 0
-	g.LowLQI, _ = reader.ReadElementContentAsUInt8("LowLQI", 0)
-	g.HighLQI, _ = reader.ReadElementContentAsUInt8("HighLQI", 0)
+	{
+		g.PrefixTable = make([]uint8, 0)
+		if ok, err := reader.IsStartElementNamed("PrefixTable", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Value", false)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry uint8
+				{
+					v, err := reader.ReadElementContentAsULong("Value", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry = uint8(v)
+				}
+				g.PrefixTable = append(g.PrefixTable, entry)
+			}
+			if err := reader.ReadEndElement("PrefixTable"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		g.RoutingConfiguration = make([]GXDLMSRoutingConfiguration, 0)
+		if ok, err := reader.IsStartElementNamed("RoutingConfiguration", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Item", true)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry GXDLMSRoutingConfiguration
+				{
+					v, err := reader.ReadElementContentAsULong("NetTraversalTime", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.NetTraversalTime = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("RoutingTableEntryTtl", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.RoutingTableEntryTtl = uint16(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("Kr", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Kr = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("Km", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Km = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("Kc", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Kc = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("Kq", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Kq = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("Kh", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Kh = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("Krt", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Krt = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("RreqRetries", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.RreqRetries = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("RreqReqWait", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.RreqReqWait = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("BlacklistTableEntryTtl", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.BlacklistTableEntryTtl = uint16(v)
+				}
+				{
+					v, err := plcReadBool(reader, "UnicastRreqGenEnable", false)
+					if err != nil {
+						return err
+					}
+					entry.UnicastRreqGenEnable = v
+				}
+				{
+					v, err := plcReadBool(reader, "RlcEnabled", false)
+					if err != nil {
+						return err
+					}
+					entry.RlcEnabled = v
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("AddRevLinkCost", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.AddRevLinkCost = uint8(v)
+				}
+				if err := reader.ReadEndElement("Item"); err != nil {
+					return err
+				}
+				g.RoutingConfiguration = append(g.RoutingConfiguration, entry)
+			}
+			if err := reader.ReadEndElement("RoutingConfiguration"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("BroadcastLogTableEntryTtl", 0)
+		if err != nil {
+			return err
+		}
+		if v > 65535 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.BroadcastLogTableTtl = uint16(v)
+	}
+	{
+		g.RoutingTable = make([]GXDLMSRoutingTable, 0)
+		if ok, err := reader.IsStartElementNamed("RoutingTable", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Item", true)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry GXDLMSRoutingTable
+				{
+					v, err := reader.ReadElementContentAsULong("DestinationAddress", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.DestinationAddress = uint16(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("NextHopAddress", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.NextHopAddress = uint16(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("RouteCost", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.RouteCost = uint16(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("HopCount", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.HopCount = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("WeakLinkCount", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.WeakLinkCount = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("ValidTime", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.ValidTime = uint16(v)
+				}
+				if err := reader.ReadEndElement("Item"); err != nil {
+					return err
+				}
+				g.RoutingTable = append(g.RoutingTable, entry)
+			}
+			if err := reader.ReadEndElement("RoutingTable"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		g.ContextInformation = make([]GXDLMSContextInformationTable, 0)
+		if ok, err := reader.IsStartElementNamed("ContextInformationTable", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Item", true)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry GXDLMSContextInformationTable
+				{
+					v, err := reader.ReadElementContentAsString("CID", "")
+					if err != nil {
+						return err
+					}
+					entry.CID = v
+				}
+				{
+					v, err := reader.ReadElementContentAsString("Context", "")
+					if err != nil {
+						return err
+					}
+					b, err := plcHex(v)
+					if err != nil {
+						return err
+					}
+					entry.Context = b
+				}
+				{
+					v, err := plcReadBool(reader, "Compression", false)
+					if err != nil {
+						return err
+					}
+					entry.Compression = v
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("ValidLifetime", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.ValidLifetime = uint16(v)
+				}
+				if err := reader.ReadEndElement("Item"); err != nil {
+					return err
+				}
+				g.ContextInformation = append(g.ContextInformation, entry)
+			}
+			if err := reader.ReadEndElement("ContextInformationTable"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		g.BlacklistTable = make([]types.GXKeyValuePair[uint16, uint16], 0)
+		if ok, err := reader.IsStartElementNamed("BlacklistTable", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Item", true)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry types.GXKeyValuePair[uint16, uint16]
+				{
+					v, err := reader.ReadElementContentAsULong("Key", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Key = uint16(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("Value", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.Value = uint16(v)
+				}
+				if err := reader.ReadEndElement("Item"); err != nil {
+					return err
+				}
+				g.BlacklistTable = append(g.BlacklistTable, entry)
+			}
+			if err := reader.ReadEndElement("BlacklistTable"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		g.BroadcastLogTable = make([]GXDLMSBroadcastLogTable, 0)
+		if ok, err := reader.IsStartElementNamed("BroadcastLogTable", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Item", true)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry GXDLMSBroadcastLogTable
+				{
+					v, err := reader.ReadElementContentAsULong("SourceAddress", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.SourceAddress = uint16(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("SequenceNumber", 0)
+					if err != nil {
+						return err
+					}
+					if v > 255 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.SequenceNumber = uint8(v)
+				}
+				{
+					v, err := reader.ReadElementContentAsULong("ValidTime", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry.ValidTime = uint16(v)
+				}
+				if err := reader.ReadEndElement("Item"); err != nil {
+					return err
+				}
+				g.BroadcastLogTable = append(g.BroadcastLogTable, entry)
+			}
+			if err := reader.ReadEndElement("BroadcastLogTable"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		g.GroupTable = make([]uint16, 0)
+		if ok, err := reader.IsStartElementNamed("GroupTable", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Value", false)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry uint16
+				{
+					v, err := reader.ReadElementContentAsULong("Value", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry = uint16(v)
+				}
+				g.GroupTable = append(g.GroupTable, entry)
+			}
+			if err := reader.ReadEndElement("GroupTable"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("MaxJoinWaitTime", 0)
+		if err != nil {
+			return err
+		}
+		if v > 65535 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.MaxJoinWaitTime = uint16(v)
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("PathDiscoveryTime", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.PathDiscoveryTime = uint8(v)
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("ActiveKeyIndex", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.ActiveKeyIndex = uint8(v)
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("MetricType", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.MetricType = uint8(v)
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("CoordShortAddress", 0)
+		if err != nil {
+			return err
+		}
+		if v > 65535 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.CoordShortAddress = uint16(v)
+	}
+	{
+		v, err := plcReadBool(reader, "DisableDefaultRouting", false)
+		if err != nil {
+			return err
+		}
+		g.DisableDefaultRouting = v
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("DeviceType", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.DeviceType = enums.DeviceType(v)
+	}
+	{
+		v, err := plcReadBool(reader, "DefaultCoordRouteEnabled", false)
+		if err != nil {
+			return err
+		}
+		g.DefaultCoordRoute = v
+	}
+	{
+		g.DestinationAddress = make([]uint16, 0)
+		if ok, err := reader.IsStartElementNamed("DestinationAddress", true); err != nil {
+			return err
+		} else if ok {
+			for {
+				ok, err := reader.IsStartElementNamed("Value", false)
+				if err != nil {
+					return err
+				}
+				if !ok {
+					break
+				}
+				var entry uint16
+				{
+					v, err := reader.ReadElementContentAsULong("Value", 0)
+					if err != nil {
+						return err
+					}
+					if v > 65535 {
+						return fmt.Errorf("invalid PLC XML numeric range")
+					}
+					entry = uint16(v)
+				}
+				g.DestinationAddress = append(g.DestinationAddress, entry)
+			}
+			if err := reader.ReadEndElement("DestinationAddress"); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("LowLQI", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.LowLQI = uint8(v)
+	}
+	{
+		v, err := reader.ReadElementContentAsULong("HighLQI", 0)
+		if err != nil {
+			return err
+		}
+		if v > 255 {
+			return fmt.Errorf("invalid PLC XML numeric range")
+		}
+		g.HighLQI = uint8(v)
+	}
 	return nil
 }
 
+// Save writes the reference XML representation and propagates writer errors.
 func (g *GXDLMSG3Plc6LoWPan) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("MaxHops", g.MaxHops); err != nil {
 		return err
@@ -289,8 +940,201 @@ func (g *GXDLMSG3Plc6LoWPan) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("SecurityLevel", g.SecurityLevel); err != nil {
 		return err
 	}
+	if g.PrefixTable != nil {
+		if err := writer.WriteStartElement("PrefixTable"); err != nil {
+			return err
+		}
+		for _, entry := range g.PrefixTable {
+			if err := writer.WriteElementString("Value", entry); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
+	}
+	if g.RoutingConfiguration != nil {
+		if err := writer.WriteStartElement("RoutingConfiguration"); err != nil {
+			return err
+		}
+		for _, entry := range g.RoutingConfiguration {
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("NetTraversalTime", entry.NetTraversalTime); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("RoutingTableEntryTtl", entry.RoutingTableEntryTtl); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Kr", entry.Kr); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Km", entry.Km); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Kc", entry.Kc); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Kq", entry.Kq); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Kh", entry.Kh); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Krt", entry.Krt); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("RreqRetries", entry.RreqRetries); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("RreqReqWait", entry.RreqReqWait); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("BlacklistTableEntryTtl", entry.BlacklistTableEntryTtl); err != nil {
+				return err
+			}
+			if err := writer.WriteElementStringBool("UnicastRreqGenEnable", entry.UnicastRreqGenEnable); err != nil {
+				return err
+			}
+			if err := writer.WriteElementStringBool("RlcEnabled", entry.RlcEnabled); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("AddRevLinkCost", entry.AddRevLinkCost); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
+	}
 	if err := writer.WriteElementString("BroadcastLogTableEntryTtl", g.BroadcastLogTableTtl); err != nil {
 		return err
+	}
+	if g.RoutingTable != nil {
+		if err := writer.WriteStartElement("RoutingTable"); err != nil {
+			return err
+		}
+		for _, entry := range g.RoutingTable {
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("DestinationAddress", entry.DestinationAddress); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("NextHopAddress", entry.NextHopAddress); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("RouteCost", entry.RouteCost); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("HopCount", entry.HopCount); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("WeakLinkCount", entry.WeakLinkCount); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("ValidTime", entry.ValidTime); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
+	}
+	if g.ContextInformation != nil {
+		if err := writer.WriteStartElement("ContextInformationTable"); err != nil {
+			return err
+		}
+		for _, entry := range g.ContextInformation {
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("CID", entry.CID); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Context", hex.EncodeToString(entry.Context)); err != nil {
+				return err
+			}
+			if err := writer.WriteElementStringBool("Compression", entry.Compression); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("ValidLifetime", entry.ValidLifetime); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
+	}
+	if g.BlacklistTable != nil {
+		if err := writer.WriteStartElement("BlacklistTable"); err != nil {
+			return err
+		}
+		for _, entry := range g.BlacklistTable {
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Key", entry.Key); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Value", entry.Value); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
+	}
+	if g.BroadcastLogTable != nil {
+		if err := writer.WriteStartElement("BroadcastLogTable"); err != nil {
+			return err
+		}
+		for _, entry := range g.BroadcastLogTable {
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("SourceAddress", entry.SourceAddress); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("SequenceNumber", entry.SequenceNumber); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("ValidTime", entry.ValidTime); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
+	}
+	if g.GroupTable != nil {
+		if err := writer.WriteStartElement("GroupTable"); err != nil {
+			return err
+		}
+		for _, entry := range g.GroupTable {
+			if err := writer.WriteElementString("Value", entry); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	if err := writer.WriteElementString("MaxJoinWaitTime", g.MaxJoinWaitTime); err != nil {
 		return err
@@ -310,40 +1154,52 @@ func (g *GXDLMSG3Plc6LoWPan) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementStringBool("DisableDefaultRouting", g.DisableDefaultRouting); err != nil {
 		return err
 	}
-	if err := writer.WriteElementString("DeviceType", int(g.DeviceType)); err != nil {
+	if err := writer.WriteElementString("DeviceType", uint8(g.DeviceType)); err != nil {
 		return err
 	}
 	if err := writer.WriteElementStringBool("DefaultCoordRouteEnabled", g.DefaultCoordRoute); err != nil {
 		return err
 	}
+	if g.DestinationAddress != nil {
+		if err := writer.WriteStartElement("DestinationAddress"); err != nil {
+			return err
+		}
+		for _, entry := range g.DestinationAddress {
+			if err := writer.WriteElementString("Value", entry); err != nil {
+				return err
+			}
+		}
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
+	}
 	if err := writer.WriteElementString("LowLQI", g.LowLQI); err != nil {
 		return err
 	}
-	return writer.WriteElementString("HighLQI", g.HighLQI)
+	if err := writer.WriteElementString("HighLQI", g.HighLQI); err != nil {
+		return err
+	}
+	return nil
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSG3Plc6LoWPan) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the typed attribute values for the selected version.
 func (g *GXDLMSG3Plc6LoWPan) GetValues() []any {
 	return []any{g.LogicalName(), g.MaxHops, g.WeakLqiValue, g.SecurityLevel, g.PrefixTable, g.RoutingConfiguration, g.BroadcastLogTableTtl, g.RoutingTable, g.ContextInformation, g.BlacklistTable, g.BroadcastLogTable, g.GroupTable, g.MaxJoinWaitTime, g.PathDiscoveryTime, g.ActiveKeyIndex, g.MetricType, g.CoordShortAddress, g.DisableDefaultRouting, g.DeviceType, g.DefaultCoordRoute, g.DestinationAddress, g.LowLQI, g.HighLQI}
 }
 
 func lowpanToAnySlice(value any) ([]any, bool) {
-	switch v := value.(type) {
-	case []any:
-		return v, true
-	case types.GXArray:
-		return []any(v), true
-	case types.GXStructure:
-		return []any(v), true
-	default:
-		return nil, false
-	}
+	v, err := cosemArray(value)
+	return v, err == nil
 }
 func lowpanEncodeU8(settings *settings.GXDLMSSettings, v []uint8) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	_ = bb.SetUint8(uint8(enums.DataTypeArray))
-	types.SetObjectCount(len(v), bb)
+	if err := types.SetObjectCount(len(v), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range v {
 		_ = internal.SetData(settings, bb, enums.DataTypeUint8, it)
 	}
@@ -352,7 +1208,9 @@ func lowpanEncodeU8(settings *settings.GXDLMSSettings, v []uint8) ([]byte, error
 func lowpanEncodeU16(settings *settings.GXDLMSSettings, v []uint16) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	_ = bb.SetUint8(uint8(enums.DataTypeArray))
-	types.SetObjectCount(len(v), bb)
+	if err := types.SetObjectCount(len(v), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range v {
 		_ = internal.SetData(settings, bb, enums.DataTypeUint16, it)
 	}
@@ -365,7 +1223,11 @@ func lowpanParseU8Array(value any) ([]uint8, error) {
 	}
 	ret := make([]uint8, 0, len(rows))
 	for _, it := range rows {
-		ret = append(ret, it.(uint8))
+		v, err := plcU8(it)
+		if err != nil {
+			return nil, err
+		}
+		ret = append(ret, v)
 	}
 	return ret, nil
 }
@@ -376,7 +1238,7 @@ func lowpanParseU16Array(value any) ([]uint16, error) {
 	}
 	ret := make([]uint16, 0, len(rows))
 	for _, it := range rows {
-		v, err := toUint16(it)
+		v, err := plcU16(it)
 		if err != nil {
 			return nil, err
 		}
@@ -388,7 +1250,9 @@ func lowpanParseU16Array(value any) ([]uint16, error) {
 func lowpanEncodeRoutingConfiguration(settings *settings.GXDLMSSettings, value []GXDLMSRoutingConfiguration) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	_ = bb.SetUint8(uint8(enums.DataTypeArray))
-	types.SetObjectCount(len(value), bb)
+	if err := types.SetObjectCount(len(value), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range value {
 		_ = bb.SetUint8(uint8(enums.DataTypeStructure))
 		_ = bb.SetUint8(14)
@@ -410,31 +1274,88 @@ func lowpanEncodeRoutingConfiguration(settings *settings.GXDLMSSettings, value [
 	return bb.Array(), nil
 }
 func lowpanParseRoutingConfiguration(value any) ([]GXDLMSRoutingConfiguration, error) {
-	rows, ok := lowpanToAnySlice(value)
-	if !ok {
-		return nil, fmt.Errorf("invalid routing configuration: %T", value)
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
 	}
 	ret := make([]GXDLMSRoutingConfiguration, 0, len(rows))
-	for _, row := range rows {
-		it, ok := lowpanToAnySlice(row)
-		if !ok || len(it) < 14 {
-			continue
+	for _, raw := range rows {
+		row, err := cosemArray(raw)
+		if err != nil || len(row) != 14 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		n0, _ := it[0].(uint8)
-		n1, _ := it[1].(uint32)
-		n2, _ := it[2].(uint8)
-		n3, _ := it[3].(uint8)
-		n4, _ := it[4].(uint8)
-		n5, _ := it[5].(uint8)
-		n6, _ := it[6].(uint8)
-		n7, _ := it[7].(uint8)
-		n8, _ := it[8].(uint8)
-		n9, _ := it[9].(uint8)
-		n10, _ := it[10].(uint32)
-		n11, _ := it[11].(bool)
-		n12, _ := it[12].(bool)
-		n13, _ := it[13].(uint8)
-		ret = append(ret, GXDLMSRoutingConfiguration{NetTraversalTime: n0, RoutingTableEntryTtl: uint16(n1), Kr: n2, Km: n3, Kc: n4, Kq: n5, Kh: n6, Krt: n7, RreqRetries: n8, RreqReqWait: n9, BlacklistTableEntryTtl: uint16(n10), UnicastRreqGenEnable: n11, RlcEnabled: n12, AddRevLinkCost: n13})
+		var entry GXDLMSRoutingConfiguration
+		v0, err := plcU8(row[0])
+		if err != nil {
+			return nil, err
+		}
+		entry.NetTraversalTime = v0
+		v1, err := plcU16(row[1])
+		if err != nil {
+			return nil, err
+		}
+		entry.RoutingTableEntryTtl = v1
+		v2, err := plcU8(row[2])
+		if err != nil {
+			return nil, err
+		}
+		entry.Kr = v2
+		v3, err := plcU8(row[3])
+		if err != nil {
+			return nil, err
+		}
+		entry.Km = v3
+		v4, err := plcU8(row[4])
+		if err != nil {
+			return nil, err
+		}
+		entry.Kc = v4
+		v5, err := plcU8(row[5])
+		if err != nil {
+			return nil, err
+		}
+		entry.Kq = v5
+		v6, err := plcU8(row[6])
+		if err != nil {
+			return nil, err
+		}
+		entry.Kh = v6
+		v7, err := plcU8(row[7])
+		if err != nil {
+			return nil, err
+		}
+		entry.Krt = v7
+		v8, err := plcU8(row[8])
+		if err != nil {
+			return nil, err
+		}
+		entry.RreqRetries = v8
+		v9, err := plcU8(row[9])
+		if err != nil {
+			return nil, err
+		}
+		entry.RreqReqWait = v9
+		v10, err := plcU16(row[10])
+		if err != nil {
+			return nil, err
+		}
+		entry.BlacklistTableEntryTtl = v10
+		v11, err := plcBool(row[11])
+		if err != nil {
+			return nil, err
+		}
+		entry.UnicastRreqGenEnable = v11
+		v12, err := plcBool(row[12])
+		if err != nil {
+			return nil, err
+		}
+		entry.RlcEnabled = v12
+		v13, err := plcU8(row[13])
+		if err != nil {
+			return nil, err
+		}
+		entry.AddRevLinkCost = v13
+		ret = append(ret, entry)
 	}
 	return ret, nil
 }
@@ -442,7 +1363,9 @@ func lowpanParseRoutingConfiguration(value any) ([]GXDLMSRoutingConfiguration, e
 func lowpanEncodeRoutingTable(settings *settings.GXDLMSSettings, value []GXDLMSRoutingTable) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	_ = bb.SetUint8(uint8(enums.DataTypeArray))
-	types.SetObjectCount(len(value), bb)
+	if err := types.SetObjectCount(len(value), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range value {
 		_ = bb.SetUint8(uint8(enums.DataTypeStructure))
 		_ = bb.SetUint8(6)
@@ -456,42 +1379,48 @@ func lowpanEncodeRoutingTable(settings *settings.GXDLMSSettings, value []GXDLMSR
 	return bb.Array(), nil
 }
 func lowpanParseRoutingTable(value any) ([]GXDLMSRoutingTable, error) {
-	rows, ok := lowpanToAnySlice(value)
-	if !ok {
-		return nil, fmt.Errorf("invalid routing table: %T", value)
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
 	}
 	ret := make([]GXDLMSRoutingTable, 0, len(rows))
-	for _, row := range rows {
-		it, ok := lowpanToAnySlice(row)
-		if !ok || len(it) < 6 {
-			return nil, gxcommon.ErrArgumentOutOfRange
+	for _, raw := range rows {
+		row, err := cosemArray(raw)
+		if err != nil || len(row) != 6 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		d, err := toUint16(it[0])
+		var entry GXDLMSRoutingTable
+		v0, err := plcU16(row[0])
 		if err != nil {
 			return nil, err
 		}
-		n, err := toUint16(it[1])
+		entry.DestinationAddress = v0
+		v1, err := plcU16(row[1])
 		if err != nil {
 			return nil, err
 		}
-		c, err := toUint16(it[2])
+		entry.NextHopAddress = v1
+		v2, err := plcU16(row[2])
 		if err != nil {
 			return nil, err
 		}
-		h, err := toUint8(it[3])
+		entry.RouteCost = v2
+		v3, err := plcU8(row[3])
 		if err != nil {
 			return nil, err
 		}
-		w, err := toUint8(it[4])
+		entry.HopCount = v3
+		v4, err := plcU8(row[4])
 		if err != nil {
 			return nil, err
 		}
-		v, err := toUint16(it[5])
+		entry.WeakLinkCount = v4
+		v5, err := plcU16(row[5])
 		if err != nil {
 			return nil, err
 		}
-		ret = append(ret, GXDLMSRoutingTable{DestinationAddress: d, NextHopAddress: n,
-			RouteCost: c, HopCount: h, WeakLinkCount: w, ValidTime: v})
+		entry.ValidTime = v5
+		ret = append(ret, entry)
 	}
 	return ret, nil
 }
@@ -500,8 +1429,16 @@ func lowpanEncodeContextInformation(settings *settings.GXDLMSSettings, value []G
 	var err error
 	bb := types.NewGXByteBuffer()
 	_ = bb.SetUint8(uint8(enums.DataTypeArray))
-	types.SetObjectCount(len(value), bb)
+	if err := types.SetObjectCount(len(value), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range value {
+		if len(it.Context) > 255 {
+			return nil, fmt.Errorf("PLC context length exceeds uint8")
+		}
+		if _, err := plcBitString(it.CID); err != nil {
+			return nil, err
+		}
 		err = bb.SetUint8(uint8(enums.DataTypeStructure))
 		if err != nil {
 			return nil, err
@@ -510,7 +1447,7 @@ func lowpanEncodeContextInformation(settings *settings.GXDLMSSettings, value []G
 		if err != nil {
 			return nil, err
 		}
-		err = internal.SetData(settings, bb, enums.DataTypeOctetString, []byte(it.CID))
+		err = internal.SetData(settings, bb, enums.DataTypeBitString, it.CID)
 		if err != nil {
 			return nil, err
 		}
@@ -534,26 +1471,43 @@ func lowpanEncodeContextInformation(settings *settings.GXDLMSSettings, value []G
 	return bb.Array(), nil
 }
 func lowpanParseContextInfo(value any) ([]GXDLMSContextInformationTable, error) {
-	rows, ok := lowpanToAnySlice(value)
-	if !ok {
-		return nil, fmt.Errorf("invalid context information table: %T", value)
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
 	}
 	ret := make([]GXDLMSContextInformationTable, 0, len(rows))
-	for _, row := range rows {
-		it, ok := lowpanToAnySlice(row)
-		if !ok || len(it) < 5 {
-			continue
+	for _, raw := range rows {
+		row, err := cosemArray(raw)
+		if err != nil || len(row) != 5 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		cid := ""
-		if b, ok := it[0].([]byte); ok {
-			cid = string(b)
-		} else {
-			cid = fmt.Sprint(it[0])
+		var entry GXDLMSContextInformationTable
+		v0, err := plcTextBits(row[0])
+		if err != nil {
+			return nil, err
 		}
-		ctx, _ := it[2].([]byte)
-		comp, _ := toBool(it[3])
-		vl, _ := toUint16(it[4])
-		ret = append(ret, GXDLMSContextInformationTable{CID: cid, Context: ctx, Compression: comp, ValidLifetime: vl})
+		entry.CID = v0
+		v1, err := plcU8(row[1])
+		if err != nil {
+			return nil, err
+		}
+		_ = v1
+		v2, ok := row[2].([]byte)
+		if !ok && row[2] != nil {
+			return nil, fmt.Errorf("invalid context octets")
+		}
+		entry.Context = append([]byte(nil), v2...)
+		v3, err := plcBool(row[3])
+		if err != nil {
+			return nil, err
+		}
+		entry.Compression = v3
+		v4, err := plcU16(row[4])
+		if err != nil {
+			return nil, err
+		}
+		entry.ValidLifetime = v4
+		ret = append(ret, entry)
 	}
 	return ret, nil
 }
@@ -561,7 +1515,9 @@ func lowpanParseContextInfo(value any) ([]GXDLMSContextInformationTable, error) 
 func lowpanEncodeBlacklist(settings *settings.GXDLMSSettings, value []types.GXKeyValuePair[uint16, uint16]) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	_ = bb.SetUint8(uint8(enums.DataTypeArray))
-	types.SetObjectCount(len(value), bb)
+	if err := types.SetObjectCount(len(value), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range value {
 		_ = bb.SetUint8(uint8(enums.DataTypeStructure))
 		_ = bb.SetUint8(2)
@@ -571,19 +1527,28 @@ func lowpanEncodeBlacklist(settings *settings.GXDLMSSettings, value []types.GXKe
 	return bb.Array(), nil
 }
 func lowpanParseBlacklist(value any) ([]types.GXKeyValuePair[uint16, uint16], error) {
-	rows, ok := lowpanToAnySlice(value)
-	if !ok {
-		return nil, fmt.Errorf("invalid blacklist table: %T", value)
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
 	}
 	ret := make([]types.GXKeyValuePair[uint16, uint16], 0, len(rows))
-	for _, row := range rows {
-		it, ok := lowpanToAnySlice(row)
-		if !ok || len(it) < 2 {
-			continue
+	for _, raw := range rows {
+		row, err := cosemArray(raw)
+		if err != nil || len(row) != 2 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		k, _ := toUint16(it[0])
-		v, _ := toUint16(it[1])
-		ret = append(ret, *types.NewGXKeyValuePair(k, v))
+		var entry types.GXKeyValuePair[uint16, uint16]
+		v0, err := plcU16(row[0])
+		if err != nil {
+			return nil, err
+		}
+		entry.Key = v0
+		v1, err := plcU16(row[1])
+		if err != nil {
+			return nil, err
+		}
+		entry.Value = v1
+		ret = append(ret, entry)
 	}
 	return ret, nil
 }
@@ -591,7 +1556,9 @@ func lowpanParseBlacklist(value any) ([]types.GXKeyValuePair[uint16, uint16], er
 func lowpanEncodeBroadcastLog(settings *settings.GXDLMSSettings, value []GXDLMSBroadcastLogTable) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	_ = bb.SetUint8(uint8(enums.DataTypeArray))
-	types.SetObjectCount(len(value), bb)
+	if err := types.SetObjectCount(len(value), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range value {
 		_ = bb.SetUint8(uint8(enums.DataTypeStructure))
 		_ = bb.SetUint8(3)
@@ -602,20 +1569,33 @@ func lowpanEncodeBroadcastLog(settings *settings.GXDLMSSettings, value []GXDLMSB
 	return bb.Array(), nil
 }
 func lowpanParseBroadcastLog(value any) ([]GXDLMSBroadcastLogTable, error) {
-	rows, ok := lowpanToAnySlice(value)
-	if !ok {
-		return nil, fmt.Errorf("invalid broadcast log table: %T", value)
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
 	}
 	ret := make([]GXDLMSBroadcastLogTable, 0, len(rows))
-	for _, row := range rows {
-		it, ok := lowpanToAnySlice(row)
-		if !ok || len(it) < 3 {
-			return nil, gxcommon.ErrArgumentOutOfRange
+	for _, raw := range rows {
+		row, err := cosemArray(raw)
+		if err != nil || len(row) != 3 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		s, _ := toUint16(it[0])
-		q, _ := toUint8(it[1])
-		v, _ := toUint16(it[2])
-		ret = append(ret, GXDLMSBroadcastLogTable{SourceAddress: s, SequenceNumber: q, ValidTime: v})
+		var entry GXDLMSBroadcastLogTable
+		v0, err := plcU16(row[0])
+		if err != nil {
+			return nil, err
+		}
+		entry.SourceAddress = v0
+		v1, err := plcU8(row[1])
+		if err != nil {
+			return nil, err
+		}
+		entry.SequenceNumber = v1
+		v2, err := plcU16(row[2])
+		if err != nil {
+			return nil, err
+		}
+		entry.ValidTime = v2
+		ret = append(ret, entry)
 	}
 	return ret, nil
 }
@@ -634,3 +1614,22 @@ func NewGXDLMSG3Plc6LoWPan(ln string, sn int16) (*GXDLMSG3Plc6LoWPan, error) {
 		DefaultCoordRoute: false, DestinationAddress: []uint16{},
 	}, nil
 }
+
+// SetValue validates the complete decoded value and commits it atomically.
+// Invalid indexes return ErrInvalidAttributeIndex and malformed values set UnmatchedType.
+func (g *GXDLMSG3Plc6LoWPan) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the highest G3 PLC class version implemented.
+func (g *GXDLMSG3Plc6LoWPan) GetMaxSupportedVersion() int { return 3 }

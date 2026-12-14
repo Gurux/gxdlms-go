@@ -1,11 +1,35 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
-	"bytes"
 	"errors"
-	"strings"
 
-	"github.com/Gurux/gxcommon-go"
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -14,17 +38,23 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSImageTransfer
+// GXDLMSImageTransfer models the COSEM scheduling or network interface.
 type GXDLMSImageTransfer struct {
+	storage *imageStorage
 	GXDLMSObject
 
-	ImageBlockSize                   uint32
-	ImageTransferredBlocksStatus     string
+	// ImageBlockSize stores the image block size protocol value.
+	ImageBlockSize uint32
+	// ImageTransferredBlocksStatus stores the image transferred blocks status protocol value.
+	ImageTransferredBlocksStatus string
+	// ImageFirstNotTransferredBlockNum stores the image first not transferred block num protocol value.
 	ImageFirstNotTransferredBlockNum uint32
-	ImageTransferEnabled             bool
-	ImageTransferStatus              enums.ImageTransferStatus
-	ImageActivateInfo                []GXDLMSImageActivateInfo
+	// ImageTransferEnabled stores the image transfer enabled protocol value.
+	ImageTransferEnabled bool
+	// ImageTransferStatus stores the image transfer status protocol value.
+	ImageTransferStatus enums.ImageTransferStatus
+	// ImageActivateInfo stores the image activate info protocol value.
+	ImageActivateInfo []GXDLMSImageActivateInfo
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -33,43 +63,15 @@ func (g *GXDLMSImageTransfer) Base() *GXDLMSObject {
 }
 
 // Invoke invokes object methods.
-func (g *GXDLMSImageTransfer) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	switch e.Index {
-	case 1:
-		params := e.Parameters.(types.GXStructure)
-		if len(params) < 2 {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return nil, nil
-		}
-		identifier := params[0].([]byte)
-		size := params[1].(uint32)
-		g.ImageFirstNotTransferredBlockNum = 0
-		g.ImageTransferStatus = enums.ImageTransferStatusTransferInitiated
-		g.setOrUpdateActivateInfo(identifier, size)
-		g.ImageTransferredBlocksStatus = g.newBlockStatus(size)
-		return nil, nil
-	case 2:
-		params := e.Parameters.(types.GXStructure)
-		if len(params) < 1 {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return nil, nil
-		}
-		index := params[0].(uint32)
-		status := []byte(g.ImageTransferredBlocksStatus)
-		if int(index) < len(status) {
-			status[index] = '1'
-			g.ImageTransferredBlocksStatus = string(status)
-		}
-		g.ImageFirstNotTransferredBlockNum = index + 1
-		return nil, nil
-	case 3:
-		return nil, nil
-	case 4:
-		return nil, nil
-	default:
+func (g *GXDLMSImageTransfer) invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
+	if g.storage == nil {
 		e.Error = enums.ErrorCodeReadWriteDenied
 		return nil, nil
 	}
+	if err := g.storage.invoke(e); err != nil {
+		e.Error = enums.ErrorCodeReadWriteDenied
+	}
+	return nil, nil
 }
 
 // GetAttributeIndexToRead returns collection of attributes to read.
@@ -93,20 +95,12 @@ func (g *GXDLMSImageTransfer) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns names of attribute indexes.
 func (g *GXDLMSImageTransfer) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"Image Block Size",
-		"Image Transferred Blocks Status",
-		"Image FirstNot Transferred Block Number",
-		"Image Transfer Enabled",
-		"Image Transfer Status",
-		"Image Activate Info",
-	}
+	return cosemNames(&g.GXDLMSObject, "AuditImageTransferAttributeLogicalName", "AuditImageTransferAttributeImageBlockSize", "AuditImageTransferAttributeImageTransferredBlocksStatus", "AuditImageTransferAttributeImageFirstNotTransferredBlockNumber", "AuditImageTransferAttributeImageTransferEnabled", "AuditImageTransferAttributeImageTransferStatus", "AuditImageTransferAttributeImageActivateInfo")
 }
 
 // GetMethodNames returns names of method indexes.
 func (g *GXDLMSImageTransfer) GetMethodNames() []string {
-	return []string{"Image transfer initiate", "Image block transfer", "Image verify", "Image activate"}
+	return cosemNames(&g.GXDLMSObject, "AuditImageTransferMethodImagetransferinitiate", "AuditImageTransferMethodImageblocktransfer", "AuditImageTransferMethodImageverify", "AuditImageTransferMethodImageactivate")
 }
 
 // GetAttributeCount returns amount of attributes.
@@ -165,48 +159,102 @@ func (g *GXDLMSImageTransfer) GetValue(settings *settings.GXDLMSSettings, e *int
 }
 
 // SetValue sets value of given attribute.
-func (g *GXDLMSImageTransfer) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSImageTransfer) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
 	var err error
 	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
+	case 2, 4:
+		var n uint64
+		n, err = cosemUint(e.Value, 32)
+		if err == nil {
+			if e.Index == 2 {
+				g.ImageBlockSize = uint32(n)
+			} else {
+				g.ImageFirstNotTransferredBlockNum = uint32(n)
+			}
 		}
-		return g.SetLogicalName(ln)
-	case 2:
-		v, err := toUint32(e.Value)
-		if err != nil {
-			return err
-		}
-		g.ImageBlockSize = v
 	case 3:
-		bs := e.Value.(types.GXBitString)
-		g.ImageTransferredBlocksStatus = bs.String()
-	case 4:
-		v, err := toUint32(e.Value)
-		if err != nil {
-			return err
+		switch v := e.Value.(type) {
+		case string:
+			for _, b := range v {
+				if b != '0' && b != '1' {
+					err = errLPWANInvalidValue
+					break
+				}
+			}
+			if err == nil {
+				g.ImageTransferredBlocksStatus = v
+			}
+		case types.GXBitString:
+			g.ImageTransferredBlocksStatus = v.String()
+		case *types.GXBitString:
+			if v == nil {
+				err = errLPWANInvalidValue
+			} else {
+				g.ImageTransferredBlocksStatus = v.String()
+			}
+		default:
+			err = errLPWANInvalidValue
 		}
-		g.ImageFirstNotTransferredBlockNum = v
 	case 5:
-		v, err := toBool(e.Value)
-		if err != nil {
-			return err
+		var v bool
+		v, err = lpwanDecode[bool](e.Value)
+		if err == nil {
+			g.ImageTransferEnabled = v
 		}
-		g.ImageTransferEnabled = v
 	case 6:
-		g.ImageTransferStatus = enums.ImageTransferStatus(e.Value.(types.GXEnum).Value)
+		var n uint64
+		n, err = cosemUint(e.Value, 8)
+		if err == nil {
+			g.ImageTransferStatus = enums.ImageTransferStatus(n)
+		}
 	case 7:
-		g.ImageActivateInfo, err = parseImageActivateInfo(e.Value.(types.GXArray))
-		if err != nil {
-			return err
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		items := make([]GXDLMSImageActivateInfo, 0, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				a, x := cosemStructure(row, 3)
+				if x != nil {
+					err = x
+					break
+				}
+				size, x := cosemUint(a[0], 32)
+				if x != nil {
+					err = x
+					break
+				}
+				id, x := cosemBytes(a[1])
+				if x != nil {
+					err = x
+					break
+				}
+				sig, x := cosemBytes(a[2])
+				if x != nil {
+					err = x
+					break
+				}
+				items = append(items, GXDLMSImageActivateInfo{Size: uint32(size), Identification: id, Signature: sig})
+			}
+			if err == nil {
+				g.ImageActivateInfo = items
+			}
 		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
 	}
-	return nil
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
 }
 
 // Load loads object content from XML.
@@ -221,10 +269,10 @@ func (g *GXDLMSImageTransfer) Load(reader *GXXmlReader) error {
 	if g.ImageFirstNotTransferredBlockNum, err = reader.ReadElementContentAsUInt32("ImageFirstNotTransferredBlockNumber", 0); err != nil {
 		return err
 	}
-	if v, err := reader.ReadElementContentAsInt("ImageTransferEnabled", 0); err != nil {
+	if v, err := reader.ReadElementContentAsBool("ImageTransferEnabled", false); err != nil {
 		return err
 	} else {
-		g.ImageTransferEnabled = v != 0
+		g.ImageTransferEnabled = v
 	}
 	if v, err := reader.ReadElementContentAsInt("ImageTransferStatus", 0); err != nil {
 		return err
@@ -288,9 +336,13 @@ func (g *GXDLMSImageTransfer) Save(writer *GXXmlWriter) error {
 		return err
 	}
 
-	writer.WriteStartElement("ImageActivateInfo")
+	if err := writer.WriteStartElement("ImageActivateInfo"); err != nil {
+		return err
+	}
 	for _, it := range g.ImageActivateInfo {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		if err := writer.WriteElementString("Size", it.Size); err != nil {
 			return err
 		}
@@ -300,9 +352,13 @@ func (g *GXDLMSImageTransfer) Save(writer *GXXmlWriter) error {
 		if err := writer.WriteElementString("Signature", types.ToHex(it.Signature, false)); err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -464,52 +520,6 @@ func (g *GXDLMSImageTransfer) getImageActivateInfo(settings *settings.GXDLMSSett
 	return data.Array(), nil
 }
 
-func (g *GXDLMSImageTransfer) setOrUpdateActivateInfo(identifier []byte, size uint32) {
-	idx := -1
-	for pos, it := range g.ImageActivateInfo {
-		if bytes.Equal(it.Identification, identifier) {
-			idx = pos
-			break
-		}
-	}
-	if idx == -1 {
-		g.ImageActivateInfo = append(g.ImageActivateInfo, GXDLMSImageActivateInfo{Size: size, Identification: identifier})
-		return
-	}
-	g.ImageActivateInfo[idx].Size = size
-	g.ImageActivateInfo[idx].Identification = identifier
-}
-
-func (g *GXDLMSImageTransfer) newBlockStatus(imageSize uint32) string {
-	if g.ImageBlockSize == 0 {
-		return ""
-	}
-	cnt := int((imageSize + g.ImageBlockSize - 1) / g.ImageBlockSize)
-	if cnt < 0 {
-		cnt = 0
-	}
-	return strings.Repeat("0", cnt)
-}
-
-func parseImageActivateInfo(value types.GXArray) ([]GXDLMSImageActivateInfo, error) {
-	list := make([]GXDLMSImageActivateInfo, 0)
-	for _, tmp := range value {
-		it := tmp.(types.GXStructure)
-		if len(it) < 3 {
-			return nil, gxcommon.ErrInvalidArgument
-		}
-		size := it[0].(uint32)
-		id, _ := it[1].([]byte)
-		sig, _ := it[2].([]byte)
-		list = append(list, GXDLMSImageActivateInfo{
-			Size:           size,
-			Identification: id,
-			Signature:      sig,
-		})
-	}
-	return list, nil
-}
-
 // NewGXDLMSImageTransfer creates a new Image transfer object instance.
 func NewGXDLMSImageTransfer(ln string, sn int16) (*GXDLMSImageTransfer, error) {
 	if err := ValidateLogicalName(ln); err != nil {
@@ -527,3 +537,42 @@ func NewGXDLMSImageTransfer(ln string, sn int16) (*GXDLMSImageTransfer, error) {
 		ImageTransferStatus:              enums.ImageTransferStatusNotInitiated,
 	}, nil
 }
+
+// Invoke validates image initiation/block parameters before executing the server state update.
+func (g *GXDLMSImageTransfer) Invoke(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
+	copy := *e
+	if e.Index == 1 || e.Index == 2 {
+		a, err := cosemStructure(e.Parameters, 2)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
+		}
+		if e.Index == 1 {
+			id, err := cosemBytes(a[0])
+			if err != nil {
+				return nil, err
+			}
+			size, err := cosemUint(a[1], 32)
+			if err != nil {
+				return nil, err
+			}
+			copy.Parameters = types.GXStructure{id, uint32(size)}
+		} else {
+			index, err := cosemUint(a[0], 32)
+			if err != nil {
+				return nil, err
+			}
+			data, err := cosemBytes(a[1])
+			if err != nil {
+				return nil, err
+			}
+			copy.Parameters = types.GXStructure{uint32(index), data}
+		}
+	}
+	v, err := g.invoke(s, &copy)
+	e.Error = copy.Error
+	return v, err
+}
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSImageTransfer) GetMaxSupportedVersion() int { return 0 }

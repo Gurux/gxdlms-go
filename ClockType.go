@@ -46,6 +46,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// ClockType represents the clock type.
 type ClockType int
 
 const (

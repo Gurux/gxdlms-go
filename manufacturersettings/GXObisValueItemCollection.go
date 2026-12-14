@@ -34,4 +34,5 @@ package manufacturersettings
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// GXObisValueItemCollection represents the obis value item collection.
 type GXObisValueItemCollection []GXObisValueItem

@@ -1,38 +1,30 @@
-﻿package dlms
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+package dlms
 
 import (
 	"crypto/ecdsa"
@@ -132,7 +124,9 @@ func setBitString(buff *types.GXByteBuffer, value any, addCount bool) error {
 	switch v := value.(type) {
 	case string:
 		if addCount {
-			types.SetObjectCount(len(v), buff)
+			if err := types.SetObjectCount(len(v), buff); err != nil {
+				return err
+			}
 		}
 		val := byte(0)
 		index := 7
@@ -158,12 +152,16 @@ func setBitString(buff *types.GXByteBuffer, value any, addCount bool) error {
 		}
 		return nil
 	case []byte:
-		types.SetObjectCount(8*len(v), buff)
+		if err := types.SetObjectCount(8*len(v), buff); err != nil {
+			return err
+		}
 		return buff.Set(v)
 	case nil:
 		return buff.SetUint8(0)
 	case byte:
-		types.SetObjectCount(8, buff)
+		if err := types.SetObjectCount(8, buff); err != nil {
+			return err
+		}
 		return buff.SetUint8(v)
 	default:
 		return gxcommon.ErrInvalidArgument
@@ -264,12 +262,16 @@ func generateApplicationContextName(settings *settings.GXDLMSSettings, data *typ
 			if err != nil {
 				return err
 			}
-			types.SetObjectCount(1+int(helpers.GetObjectCountSizeInBytes(len(raw)))+len(raw), data)
+			if err := types.SetObjectCount(1+int(helpers.GetObjectCountSizeInBytes(len(raw)))+len(raw), data); err != nil {
+				return err
+			}
 			err = data.SetUint8(uint8(constants.BerTypeOctetString))
 			if err != nil {
 				return err
 			}
-			types.SetObjectCount(len(raw), data)
+			if err := types.SetObjectCount(len(raw), data); err != nil {
+				return err
+			}
 			if err = data.Set(raw); err != nil {
 				return err
 			}
@@ -423,7 +425,9 @@ func parse(initiateRequest bool,
 			return err
 		}
 		if settings.Cipher != nil {
-			settings.Cipher.SetDedicatedKey(nil)
+			if err := settings.Cipher.SetDedicatedKey(nil); err != nil {
+				return err
+			}
 		}
 		if tag != 0 {
 			len_, err := data.Uint8()
@@ -436,7 +440,12 @@ func parse(initiateRequest bool,
 				return err
 			}
 			if settings.Cipher != nil {
-				settings.Cipher.SetDedicatedKey(tmp2)
+				if settings.IsServer() && len(tmp2) != 16 {
+					return fmt.Errorf("invalid dedicated key length")
+				}
+				if err = settings.Cipher.SetDedicatedKey(tmp2); err != nil {
+					return err
+				}
 			}
 			if xml != nil {
 				xml.AppendLineFromTag(int(constants.TranslatorGeneralTagsDedicatedKey), "", types.ToHex(tmp2, false))
@@ -478,7 +487,9 @@ func parse(initiateRequest bool,
 		if xml != nil {
 			xml.AppendStartTag(int(enums.CommandConfirmedServiceError), "", "", false)
 			if xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
-				data.Uint8()
+				if _, err := data.Uint8(); err != nil {
+					return err
+				}
 				xml.AppendStartTag(int(internal.TranslatorTagsInitiateError), "", "", false)
 				ret, err := data.Uint8()
 				if err != nil {
@@ -531,7 +542,9 @@ func parse(initiateRequest bool,
 	} else {
 		if xml != nil {
 			xml.AppendComment("Error: Failed to decrypt data.")
-			data.SetPosition(data.Size())
+			if err := data.SetPosition(data.Size()); err != nil {
+				return err
+			}
 			return nil
 		}
 		return dlmserrors.ErrUnknownPduTag
@@ -571,7 +584,9 @@ func parse(initiateRequest bool,
 		return err
 	}
 	if ret == 0x1F {
-		data.Uint8()
+		if _, err := data.Uint8(); err != nil {
+			return err
+		}
 	}
 	//len
 	_, err = data.Uint8()
@@ -580,7 +595,9 @@ func parse(initiateRequest bool,
 	}
 
 	conformance := make([]byte, 4)
-	data.Get(conformance)
+	if err := data.Get(conformance); err != nil {
+		return err
+	}
 	bs, err := types.NewGXBitStringFromByteArray(conformance)
 	if err != nil {
 		return err
@@ -605,7 +622,12 @@ func parse(initiateRequest bool,
 		if err != nil {
 			return err
 		}
-		settings.SetMaxPduSize(maxPdu)
+		if settings.IsServer() && maxPdu < 64 {
+			return fmt.Errorf("proposed PDU too short")
+		}
+		if err := settings.SetMaxPduSize(maxPdu); err != nil {
+			return err
+		}
 		if xml != nil {
 			// ProposedConformance closing
 			if xml.OutputType() == enums.TranslatorOutputTypeSimpleXML {
@@ -613,18 +635,22 @@ func parse(initiateRequest bool,
 			} else if initiateRequest {
 				xml.AppendEndTag(int(constants.TranslatorGeneralTagsProposedConformance), true)
 			}
-			xml.AppendLineFromTag(int(constants.TranslatorGeneralTagsProposedMaxPduSize), "", xml.IntegerToHex(settings.MaxPduSize, 4, false))
+			xml.AppendLineFromTag(int(constants.TranslatorGeneralTagsProposedMaxPduSize), "", xml.IntegerToHex(settings.MaxPduSize(), 4, false))
 		}
 		// If client asks too high PDU.
 		if settings.MaxPduSize() > settings.GetMaxServerPDUSize() {
-			settings.SetMaxPduSize(settings.GetMaxServerPDUSize())
+			if err := settings.SetMaxPduSize(settings.GetMaxServerPDUSize()); err != nil {
+				return err
+			}
 		}
 	} else {
 		ret, err := data.Uint16()
 		if err != nil {
 			return err
 		}
-		settings.SetMaxPduSize(ret)
+		if err := settings.SetMaxPduSize(ret); err != nil {
+			return err
+		}
 		if xml != nil {
 			// NegotiatedConformance closing
 			if xml.OutputType() == enums.TranslatorOutputTypeSimpleXML {
@@ -636,7 +662,9 @@ func parse(initiateRequest bool,
 		}
 		// If client asks too high PDU.
 		if settings.MaxPduSize() > settings.GetMaxServerPDUSize() {
-			settings.SetMaxPduSize(settings.GetMaxServerPDUSize())
+			if err := settings.SetMaxPduSize(settings.GetMaxServerPDUSize()); err != nil {
+				return err
+			}
 		}
 	}
 	if response {
@@ -705,7 +733,9 @@ func parseApplicationContextName(settings *settings.GXDLMSSettings,
 		return enums.ApplicationContextNameUnknown, dlmserrors.ErrUnknownPduTag
 	}
 	if settings.IsServer() && settings.Cipher != nil {
-		settings.Cipher.SetSecurity(enums.SecurityNone)
+		if err := settings.Cipher.SetSecurity(enums.SecurityNone); err != nil {
+			return 0, err
+		}
 	}
 	len_, err = buff.Uint8()
 	if err != nil {
@@ -926,7 +956,9 @@ func updatePassword(settings *settings.GXDLMSSettings,
 	}
 	if settings.Authentication == enums.AuthenticationLow {
 		settings.Password = make([]byte, len_)
-		buff.Get(settings.Password)
+		if err := buff.Get(settings.Password); err != nil {
+			return err
+		}
 	} else {
 		tmp := make([]byte, len_)
 		err := buff.Get(tmp)
@@ -1018,7 +1050,9 @@ func generateUserInformation(conf *settings.GXDLMSSettings, cipher settings.GXIC
 			}
 		} else {
 			value := types.GXByteBuffer{}
-			getInitiateRequest(conf, &value)
+			if err := getInitiateRequest(conf, &value); err != nil {
+				return err
+			}
 			p := settings.NewAesGcmParameter(
 				byte(enums.CommandGloInitiateRequest),
 				conf, cipher.Security(), cipher.SecuritySuite(),
@@ -1029,7 +1063,9 @@ func generateUserInformation(conf *settings.GXDLMSSettings, cipher settings.GXIC
 			if err != nil {
 				return err
 			}
-			cipher.SetInvocationCounter(cipher.InvocationCounter() + 1)
+			if err := cipher.SetInvocationCounter(cipher.InvocationCounter() + 1); err != nil {
+				return err
+			}
 			err = data.SetUint8(uint8((2 + len(crypted))))
 			if err != nil {
 				return err
@@ -1074,7 +1110,9 @@ func generateAarq(settings *settings.GXDLMSSettings,
 	if err != nil {
 		return err
 	}
-	types.SetObjectCount(tmp.Size(), data)
+	if err := types.SetObjectCount(tmp.Size(), data); err != nil {
+		return err
+	}
 	err = data.SetByteBuffer(&tmp)
 	if err != nil {
 		return err
@@ -1107,7 +1145,9 @@ func parseInitiate(initiateRequest bool,
 					return 0, err
 				}
 				st = make([]byte, cnt)
-				data.Get(st)
+				if err := data.Get(st); err != nil {
+					return 0, err
+				}
 			} else {
 				if tag == uint8(enums.CommandGloInitiateRequest) || tag == uint8(enums.CommandDedInitiateRequest) {
 					st = conf.Cipher.SystemTitle()
@@ -1127,7 +1167,9 @@ func parseInitiate(initiateRequest bool,
 			if st != nil && cipher != nil && cipher.BlockCipherKey() != nil && cipher.AuthenticationKey() != nil && xml.Comments {
 				pos := xml.GetXmlLength()
 				pos2 := data.Position()
-				data.SetPosition(originalPos - 1)
+				if err := data.SetPosition(originalPos - 1); err != nil {
+					return 0, err
+				}
 				p := settings.NewAesGcmParameter3(conf, st, conf.Cipher.BlockCipherKey(), conf.Cipher.AuthenticationKey())
 				p.Xml = xml
 				tmp, err = settings.DecryptAesGcm(p, data)
@@ -1139,7 +1181,9 @@ func parseInitiate(initiateRequest bool,
 				if err != nil {
 					return 0, err
 				}
-				cipher.SetSecurity(p.Security())
+				if err := cipher.SetSecurity(p.Security()); err != nil {
+					return 0, err
+				}
 				tag1, err := data.Uint8()
 				if err != nil {
 					return 0, err
@@ -1151,7 +1195,9 @@ func parseInitiate(initiateRequest bool,
 				if err != nil {
 					// It's OK if this fails.
 					xml.SetXmlLength(pos)
-					data.SetPosition(pos2)
+					if err := data.SetPosition(pos2); err != nil {
+						return 0, err
+					}
 					return 0, err
 				}
 				xml.EndComment()
@@ -1159,7 +1205,9 @@ func parseInitiate(initiateRequest bool,
 			xml.AppendLineFromTag(int(tag), "Value", types.ToHex(encrypted, false))
 			return enums.ExceptionServiceErrorNone, nil
 		}
-		data.SetPosition(data.Position() - 1)
+		if err := data.SetPosition(data.Position() - 1); err != nil {
+			return 0, err
+		}
 		p := settings.NewAesGcmParameter3(conf, conf.SourceSystemTitle(), conf.Cipher.BlockCipherKey(), conf.Cipher.AuthenticationKey())
 		tmp, err = settings.DecryptAesGcm(p, data)
 		if err != nil {
@@ -1180,7 +1228,9 @@ func parseInitiate(initiateRequest bool,
 		}
 		// Update used security to server.
 		if conf.IsServer() {
-			cipher.SetSecurity(p.Security())
+			if err := cipher.SetSecurity(p.Security()); err != nil {
+				return 0, err
+			}
 		}
 		tag, err = data.Uint8()
 		if err != nil {
@@ -1699,8 +1749,11 @@ func handleCertificate(settings *settings.GXDLMSSettings,
 			if kp != nil {
 				priv = kp.Value
 			}
-			settings.Cipher.SetKeyAgreementKeyPair(
-				types.NewGXKeyValuePair(cert.PublicKey, priv))
+			if err := settings.Cipher.SetKeyAgreementKeyPair(
+				types.NewGXKeyValuePair(cert.PublicKey, priv)); err != nil {
+				return err
+			}
+
 		}
 		if cert.KeyUsage&enums.KeyUsageDigitalSignature != 0 {
 			kp := settings.Cipher.SigningKeyPair()
@@ -1708,8 +1761,11 @@ func handleCertificate(settings *settings.GXDLMSSettings,
 			if kp != nil {
 				priv = kp.Value
 			}
-			settings.Cipher.SetSigningKeyPair(
-				types.NewGXKeyValuePair(cert.PublicKey, priv))
+			if err := settings.Cipher.SetSigningKeyPair(
+				types.NewGXKeyValuePair(cert.PublicKey, priv)); err != nil {
+				return err
+			}
+
 		}
 	}
 	if xml != nil && xml.Comments {
@@ -1802,7 +1858,9 @@ func getUserInformation(conf *settings.GXDLMSSettings, cipher settings.GXICipher
 		if err != nil {
 			return nil, err
 		}
-		cipher.SetInvocationCounter(cipher.InvocationCounter() + 1)
+		if err := cipher.SetInvocationCounter(cipher.InvocationCounter() + 1); err != nil {
+			return nil, err
+		}
 		return tmp, nil
 	}
 	return data.Array(), nil
@@ -1877,7 +1935,16 @@ func generateAARE(conf *settings.GXDLMSSettings,
 	if err != nil {
 		return err
 	}
-	err = data.SetUint8(diagnostic.(byte))
+	switch v := diagnostic.(type) {
+	case enums.SourceDiagnostic:
+		err = data.SetUint8(byte(v))
+	case enums.AcseServiceProvider:
+		err = data.SetUint8(byte(v))
+	case byte:
+		err = data.SetUint8(v)
+	default:
+		return fmt.Errorf("invalid diagnostic type %T", diagnostic)
+	}
 	if err != nil {
 		return err
 	}
@@ -2031,7 +2098,9 @@ func generateAARE(conf *settings.GXDLMSSettings,
 			if err != nil {
 				return err
 			}
-			types.SetObjectCount(encryptedData.Size(), tmp2)
+			if err := types.SetObjectCount(encryptedData.Size(), tmp2); err != nil {
+				return err
+			}
 			err = tmp2.SetByteBuffer(encryptedData)
 			if err != nil {
 				return err
@@ -2064,7 +2133,9 @@ func generateAARE(conf *settings.GXDLMSSettings,
 			return err
 		}
 	}
-	types.InsertObjectCount(data.Size()-offset-1, data, offset+1)
+	if err := types.InsertObjectCount(data.Size()-offset-1, data, offset+1); err != nil {
+		return err
+	}
 	if conf.Gateway != nil && conf.Gateway.PhysicalDeviceAddress != nil {
 		tmp := types.GXByteBuffer{}
 		err = tmp.SetUint8(enums.CommandGatewayResponse)

@@ -1,4 +1,4 @@
-﻿package constants
+package constants
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Enumerates  s.
+// SetResponseType enumerates the set response type values.
 type SetResponseType int
 
 const (

@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -35,6 +35,7 @@
 //---------------------------------------------------------------------------
 import "fmt"
 
+// GXDLMSModemInitialisation represents the modem initialisation.
 type GXDLMSModemInitialisation struct {
 	Request string
 

@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -40,7 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
-// Register activation uses this class to save register assigments.
+// GXDLMSObjectDefinition identifies an object for register activation.
 type GXDLMSObjectDefinition struct {
 	objectType enums.ObjectType
 
@@ -60,5 +60,5 @@ func (g *GXDLMSObjectDefinition) SetObjectType(value enums.ObjectType) error {
 }
 
 func (g *GXDLMSObjectDefinition) String() string {
-	return fmt.Sprint("%s %s", g.objectType.String(), g.LogicalName)
+	return fmt.Sprintf("%s %s", g.objectType.String(), g.LogicalName)
 }

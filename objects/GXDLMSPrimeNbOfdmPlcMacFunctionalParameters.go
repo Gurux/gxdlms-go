@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -32,10 +59,13 @@ func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
+
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetAttributeIndexToRead(all bool) []int {
 	var attributes []int
 	if all || g.LogicalName() == "" {
@@ -48,12 +78,22 @@ func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetAttributeIndexToRead(al
 	}
 	return attributes
 }
+
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetNames() []string {
-	return []string{"Logical Name", "LnId", "LsId", "SId", "SNa", "State", "ScpLength", "NodeHierarchyLevel", "BeaconSlotCount", "BeaconRxSlot", "BeaconTxSlot", "BeaconRxFrequency", "BeaconTxFrequency", "Capabilities"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyLnId", "CosemPlcLegacyLsId", "CosemPlcLegacySId", "CosemPlcLegacySNa", "CosemPlcLegacyState", "CosemPlcLegacyScpLength", "CosemPlcLegacyNodeHierarchyLevel", "CosemPlcLegacyBeaconSlotCount", "CosemPlcLegacyBeaconRxSlot", "CosemPlcLegacyBeaconTxSlot", "CosemPlcLegacyBeaconRxFrequency", "CosemPlcLegacyBeaconTxFrequency", "CosemPlcLegacyCapabilities")
 }
+
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetMethodNames() []string { return []string{} }
-func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetAttributeCount() int   { return 14 }
-func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetMethodCount() int      { return 0 }
+
+// GetAttributeCount returns the number of attributes in class version zero.
+func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetAttributeCount() int { return 14 }
+
+// GetMethodCount returns the number of actions in class version zero.
+func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetMethodCount() int { return 0 }
+
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -72,7 +112,12 @@ func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetDataType(index int) (en
 		return 0, dlmserrors.ErrInvalidAttributeIndex
 	}
 }
+
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -107,7 +152,7 @@ func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetValue(settings *setting
 		return nil, nil
 	}
 }
-func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -118,35 +163,39 @@ func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) SetValue(settings *setting
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.LnId, err = toInt16(e.Value)
+		g.LnId, err = plcLegacyI16(e.Value)
 	case 3:
-		g.LsId, err = toUint8(e.Value)
+		g.LsId, err = plcU8(e.Value)
 	case 4:
-		g.SId, err = toUint8(e.Value)
+		g.SId, err = plcU8(e.Value)
 	case 5:
-		if b, ok := e.Value.([]byte); ok {
-			g.Sna = b
-		} else if s, ok := e.Value.(string); ok {
-			g.Sna = types.HexToBytes(s)
+		if text, ok := e.Value.(string); ok {
+			g.Sna, err = plcHex(text)
+		} else {
+			g.Sna, err = cosemBytes(e.Value)
 		}
 	case 6:
-		g.State = enums.MacState(e.Value.(types.GXEnum).Value)
+		v, err := plcU8(e.Value)
+		if err != nil {
+			return err
+		}
+		g.State = enums.MacState(v)
 	case 7:
-		g.ScpLength, err = toInt16(e.Value)
+		g.ScpLength, err = plcLegacyI16(e.Value)
 	case 8:
-		g.NodeHierarchyLevel, err = toUint8(e.Value)
+		g.NodeHierarchyLevel, err = plcU8(e.Value)
 	case 9:
-		g.BeaconSlotCount, err = toUint8(e.Value)
+		g.BeaconSlotCount, err = plcU8(e.Value)
 	case 10:
-		g.BeaconRxSlot, err = toUint8(e.Value)
+		g.BeaconRxSlot, err = plcU8(e.Value)
 	case 11:
-		g.BeaconTxSlot, err = toUint8(e.Value)
+		g.BeaconTxSlot, err = plcU8(e.Value)
 	case 12:
-		g.BeaconRxFrequency, err = toUint8(e.Value)
+		g.BeaconRxFrequency, err = plcU8(e.Value)
 	case 13:
-		g.BeaconTxFrequency, err = toUint8(e.Value)
+		g.BeaconTxFrequency, err = plcU8(e.Value)
 	case 14:
-		v, err := toUint16(e.Value)
+		v, err := plcU16(e.Value)
 		if err != nil {
 			return err
 		}
@@ -156,65 +205,73 @@ func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) SetValue(settings *setting
 	}
 	return err
 }
+
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) Load(reader *GXXmlReader) error {
 	var err error
-	g.LnId, err = reader.ReadElementContentAsInt16("LnId", 0)
+	g.LnId, err = plcLegacyReadI16(reader, "LnId", 0)
 	if err != nil {
 		return err
 	}
-	g.LsId, err = reader.ReadElementContentAsUInt8("LsId", 0)
+	g.LsId, err = plcLegacyReadU8(reader, "LsId", 0)
 	if err != nil {
 		return err
 	}
-	g.SId, err = reader.ReadElementContentAsUInt8("SId", 0)
+	g.SId, err = plcLegacyReadU8(reader, "SId", 0)
 	if err != nil {
 		return err
 	}
 	if v, err := reader.ReadElementContentAsString("SNa", ""); err != nil {
 		return err
 	} else {
-		g.Sna = types.HexToBytes(v)
+		decoded, err := plcHex(v)
+		if err != nil {
+			return err
+		}
+		g.Sna = decoded
 	}
-	if v, err := reader.ReadElementContentAsInt("State", 0); err != nil {
+	if v, err := plcLegacyReadEnum(reader, "State", 0); err != nil {
 		return err
 	} else {
 		g.State = enums.MacState(v)
 	}
-	g.ScpLength, err = reader.ReadElementContentAsInt16("ScpLength", 0)
+	g.ScpLength, err = plcLegacyReadI16(reader, "ScpLength", 0)
 	if err != nil {
 		return err
 	}
-	g.NodeHierarchyLevel, err = reader.ReadElementContentAsUInt8("NodeHierarchyLevel", 0)
+	g.NodeHierarchyLevel, err = plcLegacyReadU8(reader, "NodeHierarchyLevel", 0)
 	if err != nil {
 		return err
 	}
-	g.BeaconSlotCount, err = reader.ReadElementContentAsUInt8("BeaconSlotCount", 0)
+	g.BeaconSlotCount, err = plcLegacyReadU8(reader, "BeaconSlotCount", 0)
 	if err != nil {
 		return err
 	}
-	g.BeaconRxSlot, err = reader.ReadElementContentAsUInt8("BeaconRxSlot", 0)
+	g.BeaconRxSlot, err = plcLegacyReadU8(reader, "BeaconRxSlot", 0)
 	if err != nil {
 		return err
 	}
-	g.BeaconTxSlot, err = reader.ReadElementContentAsUInt8("BeaconTxSlot", 0)
+	g.BeaconTxSlot, err = plcLegacyReadU8(reader, "BeaconTxSlot", 0)
 	if err != nil {
 		return err
 	}
-	g.BeaconRxFrequency, err = reader.ReadElementContentAsUInt8("BeaconRxFrequency", 0)
+	g.BeaconRxFrequency, err = plcLegacyReadU8(reader, "BeaconRxFrequency", 0)
 	if err != nil {
 		return err
 	}
-	g.BeaconTxFrequency, err = reader.ReadElementContentAsUInt8("BeaconTxFrequency", 0)
+	g.BeaconTxFrequency, err = plcLegacyReadU8(reader, "BeaconTxFrequency", 0)
 	if err != nil {
 		return err
 	}
-	if v, err := reader.ReadElementContentAsInt("Capabilities", 0); err != nil {
+	if v, err := plcLegacyReadCapabilities(reader, "Capabilities", 0); err != nil {
 		return err
 	} else {
 		g.Capabilities = enums.MacCapabilities(v)
 	}
 	return nil
 }
+
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("LnId", g.LnId); err != nil {
 		return err
@@ -254,13 +311,38 @@ func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) Save(writer *GXXmlWriter) 
 	}
 	return writer.WriteElementString("Capabilities", int(g.Capabilities))
 }
+
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) PostLoad(reader *GXXmlReader) error { return nil }
+
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetValues() []any {
 	return []any{g.LogicalName(), g.LnId, g.LsId, g.SId, g.Sna, g.State, g.ScpLength, g.NodeHierarchyLevel, g.BeaconSlotCount, g.BeaconRxSlot, g.BeaconTxSlot, g.BeaconRxFrequency, g.BeaconTxFrequency, g.Capabilities}
 }
+
+// NewGXDLMSPrimeNbOfdmPlcMacFunctionalParameters validates the logical name and creates the reference class defaults.
 func NewGXDLMSPrimeNbOfdmPlcMacFunctionalParameters(ln string, sn int16) (*GXDLMSPrimeNbOfdmPlcMacFunctionalParameters, error) {
 	if err := ValidateLogicalName(ln); err != nil {
 		return nil, err
 	}
 	return &GXDLMSPrimeNbOfdmPlcMacFunctionalParameters{GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypePrimeNbOfdmPlcMacFunctionalParameters, logicalName: ln, ShortName: sn}}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSPrimeNbOfdmPlcMacFunctionalParameters) GetMaxSupportedVersion() int { return 0 }

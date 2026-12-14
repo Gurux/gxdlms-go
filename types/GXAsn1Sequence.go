@@ -52,7 +52,7 @@ func (s *GXAsn1Sequence) String() string {
 		if i > 0 {
 			sb.WriteString(", ")
 		}
-		sb.WriteString(fmt.Sprintf("%v", v))
+		fmt.Fprintf(&sb, "%v", v)
 	}
 	sb.WriteString("}")
 	return sb.String()

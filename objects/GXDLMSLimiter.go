@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -43,47 +36,48 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSLimiter
+// GXDLMSLimiter represents the corresponding COSEM account or register interface.
 type GXDLMSLimiter struct {
 	GXDLMSObject
-	// Defines an attribute of an object to be monitored.
+	// MonitoredValue defines an attribute of an object to be monitored.
 	MonitoredValue IGXDLMSBase
 
-	// Attribute index of monitored value.
+	// MonitoredAttributeIndex attribute index of monitored value.
 	MonitoredAttributeIndex int8
 
-	// Provides the active threshold value to which the attribute monitored is compared.
+	// ThresholdActive provides the active threshold value to which the attribute monitored is compared.
 	ThresholdActive any
 
-	// Provides the threshold value to which the attribute monitored
+	// ThresholdNormal provides the threshold value to which the attribute monitored
 	// is compared when in normal operation.
 	ThresholdNormal any
 
-	// Provides the threshold value to which the attribute monitored
+	// ThresholdEmergency provides the threshold value to which the attribute monitored
 	// is compared when an emergency profile is active.
 	ThresholdEmergency any
 
-	// Defines minimal over threshold duration in seconds required
+	// MinOverThresholdDuration defines minimal over threshold duration in seconds required
 	// to execute the over threshold action.
 	MinOverThresholdDuration uint32
 
-	// Defines minimal under threshold duration in seconds required to
+	// MinUnderThresholdDuration defines minimal under threshold duration in seconds required to
 	// execute the under threshold action.
 	MinUnderThresholdDuration uint32
 
+	// EmergencyProfile stores the EmergencyProfile protocol attribute.
 	EmergencyProfile GXDLMSEmergencyProfile
 
+	// EmergencyProfileGroupIDs stores the EmergencyProfileGroupIDs protocol attribute.
 	EmergencyProfileGroupIDs []uint16
 
-	// Is Emergency Profile active.
+	// EmergencyProfileActive is Emergency Profile active.
 	EmergencyProfileActive bool
 
-	// Defines the scripts to be executed when the monitored value
+	// ActionOverThreshold defines the scripts to be executed when the monitored value
 	// crosses the threshold for minimal duration time.
 	ActionOverThreshold GXDLMSActionItem
 
-	// Defines the scripts to be executed when the monitored value
+	// ActionUnderThreshold defines the scripts to be executed when the monitored value
 	// crosses the threshold for minimal duration time.
 	ActionUnderThreshold GXDLMSActionItem
 }
@@ -165,15 +159,12 @@ func (g *GXDLMSLimiter) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSLimiter) GetNames() []string {
-	return []string{"Logical Name", "Monitored Value", "Active Threshold", "Normal Threshold",
-		"Emergency Threshold", "Threshold Duration Min Over",
-		"Threshold Duration Min Under", "Emergency Profile",
-		"Emergency Profile Group", "Emergency Profile Active", "Actions"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterMonitoredValue", "CosemAccountRegisterActiveThreshold", "CosemAccountRegisterNormalThreshold", "CosemAccountRegisterEmergencyThreshold", "CosemAccountRegisterThresholdDurationMinOver", "CosemAccountRegisterThresholdDurationMinUnder", "CosemAccountRegisterEmergencyProfile", "CosemAccountRegisterEmergencyProfileGroup", "CosemAccountRegisterEmergencyProfileActive", "CosemAccountRegisterActions")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSLimiter) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(g.Base())
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -362,10 +353,7 @@ func (g *GXDLMSLimiter) GetValue(settings *settings.GXDLMSSettings, e *internal.
 		if err != nil {
 			return nil, err
 		}
-		ret = data.Array()
-		if err != nil {
-			return nil, err
-		}
+
 		ret = data.Array()
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
@@ -380,98 +368,129 @@ func (g *GXDLMSLimiter) GetValue(settings *settings.GXDLMSSettings, e *internal.
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSLimiter) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		err = g.SetLogicalName(ln)
+func (g *GXDLMSLimiter) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSLimiter) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
+		return cosemSetLogicalName(g.Base(), e)
+	case 2:
+		f, err := cosemStructure(e.Value, 3)
 		if err != nil {
 			return err
 		}
-	} else if e.Index == 2 {
-		tmp := e.Value.(types.GXStructure)
-		ot := enums.ObjectType(tmp[0].(uint16))
-		ln, err := helpers.ToLogicalName(tmp[1])
+		id, err := cosemUint(f[0], 16)
 		if err != nil {
 			return err
 		}
-		attIndex := tmp[2].(int8)
-		if ot != enums.ObjectTypeNone {
-			g.MonitoredValue = getObjectCollection(settings.Objects).FindByLN(ot, ln)
-			if g.MonitoredValue == nil {
-				g.MonitoredValue, err = CreateObject(ot, ln, 0)
+		ln, err := helpers.ToLogicalName(f[1])
+		if err != nil {
+			return err
+		}
+		index, err := cosemInt(f[2], 8)
+		if err != nil {
+			return err
+		}
+		var target IGXDLMSBase
+		dt := enums.DataTypeNone
+		if id != 0 {
+			target, err = cosemResolveObject(conf, enums.ObjectType(id), ln)
+			if err != nil {
+				return err
+			}
+			if index != 0 {
+				dt, err = target.GetDataType(int(index))
 				if err != nil {
 					return err
 				}
 			}
-		} else {
-			g.MonitoredValue = nil
 		}
-		g.MonitoredAttributeIndex = attIndex
-		if g.MonitoredValue != nil && attIndex != 0 {
-			dt, err := g.MonitoredValue.GetDataType(int(attIndex))
+		g.MonitoredValue = target
+		g.MonitoredAttributeIndex = int8(index)
+		if target != nil && index != 0 {
+			for _, i := range []int{3, 4, 5} {
+				g.SetDataType(i, dt)
+			}
+		}
+	case 3:
+		g.ThresholdActive = e.Value
+	case 4:
+		g.ThresholdNormal = e.Value
+	case 5:
+		g.ThresholdEmergency = e.Value
+	case 8:
+		f, err := cosemStructure(e.Value, 3)
+		if err != nil {
+			return err
+		}
+		id, err := cosemUint(f[0], 16)
+		if err != nil {
+			return err
+		}
+		dt, err := registerAccountDate(conf, f[1])
+		if err != nil {
+			return err
+		}
+		duration, err := cosemUint(f[2], 32)
+		if err != nil {
+			return err
+		}
+		g.EmergencyProfile = GXDLMSEmergencyProfile{ID: uint16(id), ActivationTime: dt, Duration: uint32(duration)}
+	case 9:
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		ids := make([]uint16, len(rows))
+		for i, row := range rows {
+			n, err := cosemUint(row, 16)
 			if err != nil {
 				return err
 			}
-			g.SetDataType(3, dt)
-			g.SetDataType(4, dt)
-			g.SetDataType(5, dt)
-			g.SetDataType(6, dt)
-			g.SetDataType(7, dt)
+			ids[i] = uint16(n)
 		}
-	} else if e.Index == 3 {
-		g.ThresholdActive = e.Value
-	} else if e.Index == 4 {
-		g.ThresholdNormal = e.Value
-	} else if e.Index == 5 {
-		g.ThresholdEmergency = e.Value
-	} else if e.Index == 6 {
-		g.MinOverThresholdDuration = e.Value.(uint32)
-	} else if e.Index == 7 {
-		g.MinUnderThresholdDuration = e.Value.(uint32)
-	} else if e.Index == 8 {
-		tmp := e.Value.(types.GXStructure)
-		g.EmergencyProfile.ID = tmp[0].(uint16)
-		ret, err := internal.ChangeTypeFromByteArray(settings, tmp[1].([]byte), enums.DataTypeDateTime)
+		g.EmergencyProfileGroupIDs = ids
+	case 10:
+		v, ok := e.Value.(bool)
+		if !ok {
+			return enums.ErrorCodeUnmatchedType
+		}
+		g.EmergencyProfileActive = v
+	case 11:
+		f, err := cosemStructure(e.Value, 2)
 		if err != nil {
 			return err
 		}
-		if ret != nil {
-			g.EmergencyProfile.ActivationTime = ret.(types.GXDateTime)
-		} else {
-			g.EmergencyProfile.ActivationTime = types.GXDateTime{}
-		}
-		g.EmergencyProfile.Duration = tmp[2].(uint32)
-	} else if e.Index == 9 {
-		var list []uint16
-		if e.Value != nil {
-			for _, it := range e.Value.(types.GXArray) {
-				list = append(list, it.(uint16))
-			}
-		}
-		g.EmergencyProfileGroupIDs = list
-	} else if e.Index == 10 {
-		g.EmergencyProfileActive = e.Value.(bool)
-	} else if e.Index == 11 {
-		tmp := e.Value.(types.GXStructure)
-		tmp1 := tmp[0].(types.GXStructure)
-		tmp2 := tmp[1].(types.GXStructure)
-		ln, err := helpers.ToLogicalName(tmp1[0])
+		over, err := registerAccountAction(f[0])
 		if err != nil {
 			return err
 		}
-		g.ActionOverThreshold.LogicalName = ln
-		g.ActionOverThreshold.ScriptSelector = tmp1[1].(uint16)
-		ln, err = helpers.ToLogicalName(tmp2[0])
+		under, err := registerAccountAction(f[1])
 		if err != nil {
 			return err
 		}
-		g.ActionUnderThreshold.LogicalName = ln
-		g.ActionUnderThreshold.ScriptSelector = tmp2[1].(uint16)
-	} else {
+		g.ActionOverThreshold = over
+		g.ActionUnderThreshold = under
+	case 6:
+		v, err := cosemUint(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.MinOverThresholdDuration = uint32(v)
+	case 7:
+		v, err := cosemUint(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.MinUnderThresholdDuration = uint32(v)
+	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
 	return nil
 }
@@ -511,7 +530,9 @@ func (g *GXDLMSLimiter) Load(reader *GXXmlReader) error {
 				}
 			}
 		}
-		reader.ReadEndElement("MonitoredValue")
+		if err := reader.ReadEndElement("MonitoredValue"); err != nil {
+			return err
+		}
 	}
 	g.ThresholdActive, err = reader.ReadElementContentAsObject("ThresholdActive", nil, g, 3)
 	if err != nil {
@@ -554,7 +575,9 @@ func (g *GXDLMSLimiter) Load(reader *GXXmlReader) error {
 			return err
 		}
 		g.EmergencyProfile.Duration = uint32(ret)
-		reader.ReadEndElement("EmergencyProfile")
+		if err := reader.ReadEndElement("EmergencyProfile"); err != nil {
+			return err
+		}
 	}
 	list := []uint16{}
 	b, err = reader.IsStartElementNamed("EmergencyProfileGroupIDs", true)
@@ -573,14 +596,16 @@ func (g *GXDLMSLimiter) Load(reader *GXXmlReader) error {
 			}
 			list = append(list, uint16(ret))
 		}
-		reader.ReadEndElement("EmergencyProfileGroupIDs")
+		if err := reader.ReadEndElement("EmergencyProfileGroupIDs"); err != nil {
+			return err
+		}
 	}
 	g.EmergencyProfileGroupIDs = list
-	ret, err := reader.ReadElementContentAsInt("Active", 0)
+	active, err := reader.ReadElementContentAsBool("Active", false)
 	if err != nil {
 		return err
 	}
-	g.EmergencyProfileActive = ret != 0
+	g.EmergencyProfileActive = active
 	b, err = reader.IsStartElementNamed("ActionOverThreshold", true)
 	if err != nil {
 		return err
@@ -590,12 +615,14 @@ func (g *GXDLMSLimiter) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		ret, err = reader.ReadElementContentAsInt("ScriptSelector", 0)
+		ret, err := reader.ReadElementContentAsInt("ScriptSelector", 0)
 		if err != nil {
 			return err
 		}
 		g.ActionOverThreshold.ScriptSelector = uint16(ret)
-		reader.ReadEndElement("ActionOverThreshold")
+		if err := reader.ReadEndElement("ActionOverThreshold"); err != nil {
+			return err
+		}
 	}
 	b, err = reader.IsStartElementNamed("ActionUnderThreshold", true)
 	if err != nil {
@@ -606,7 +633,7 @@ func (g *GXDLMSLimiter) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		ret, err = reader.ReadElementContentAsInt("ScriptSelector", 0)
+		ret, err := reader.ReadElementContentAsInt("ScriptSelector", 0)
 		if err != nil {
 			return err
 		}
@@ -614,7 +641,9 @@ func (g *GXDLMSLimiter) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		reader.ReadEndElement("ActionUnderThreshold")
+		if err := reader.ReadEndElement("ActionUnderThreshold"); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -626,7 +655,9 @@ func (g *GXDLMSLimiter) Load(reader *GXXmlReader) error {
 //	writer: XML writer.
 func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 	var err error
-	writer.WriteStartElement("MonitoredValue")
+	if err := writer.WriteStartElement("MonitoredValue"); err != nil {
+		return err
+	}
 	if g.MonitoredValue != nil {
 		err = writer.WriteElementString("ObjectType", int(g.MonitoredValue.Base().ObjectType()))
 		if err != nil {
@@ -641,7 +672,9 @@ func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 			return err
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementObject("ThresholdActive", g.ThresholdActive, enums.DataTypeNone, enums.DataTypeNone)
 	if err != nil {
 		return err
@@ -662,7 +695,9 @@ func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("EmergencyProfile")
+	if err := writer.WriteStartElement("EmergencyProfile"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("ID", g.EmergencyProfile.ID)
 	if err != nil {
 		return err
@@ -675,8 +710,12 @@ func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
-	writer.WriteStartElement("EmergencyProfileGroupIDs")
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteStartElement("EmergencyProfileGroupIDs"); err != nil {
+		return err
+	}
 	if g.EmergencyProfileGroupIDs != nil {
 		for _, it := range g.EmergencyProfileGroupIDs {
 			err = writer.WriteElementString("Value", it)
@@ -685,12 +724,16 @@ func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("Active", g.EmergencyProfileActive)
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("ActionOverThreshold")
+	if err := writer.WriteStartElement("ActionOverThreshold"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("LN", g.ActionOverThreshold.LogicalName)
 	if err != nil {
 		return err
@@ -699,8 +742,12 @@ func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
-	writer.WriteStartElement("ActionUnderThreshold")
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteStartElement("ActionUnderThreshold"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("LN", g.ActionUnderThreshold.LogicalName)
 	if err != nil {
 		return err
@@ -709,7 +756,9 @@ func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return err
 }
 
@@ -720,7 +769,7 @@ func (g *GXDLMSLimiter) Save(writer *GXXmlWriter) error {
 //	reader: XML reader.
 func (g *GXDLMSLimiter) PostLoad(reader *GXXmlReader) error {
 	// Upload Monitored Value after load.
-	if g.MonitoredValue != nil {
+	if g.MonitoredValue != nil && reader.Objects != nil {
 		target := reader.Objects.FindByLN(g.MonitoredValue.Base().ObjectType(), g.MonitoredValue.Base().LogicalName())
 		if target != nil && target != g.MonitoredValue {
 			g.MonitoredValue = target
@@ -747,29 +796,30 @@ func (g *GXDLMSLimiter) GetValues() []any {
 //	Device data type of the object.
 func (g *GXDLMSLimiter) GetDataType(index int) (enums.DataType, error) {
 	var ret enums.DataType
-	if index == 1 {
+	switch index {
+	case 1:
 		ret = enums.DataTypeOctetString
-	} else if index == 2 {
+	case 2:
 		ret = enums.DataTypeStructure
-	} else if index == 3 {
+	case 3:
 		ret, _ = g.Base().GetDataType(index)
-	} else if index == 4 {
+	case 4:
 		ret, _ = g.Base().GetDataType(index)
-	} else if index == 5 {
+	case 5:
 		ret, _ = g.Base().GetDataType(index)
-	} else if index == 6 {
+	case 6:
 		ret = enums.DataTypeUint32
-	} else if index == 7 {
+	case 7:
 		ret = enums.DataTypeUint32
-	} else if index == 8 {
+	case 8:
 		ret = enums.DataTypeStructure
-	} else if index == 9 {
+	case 9:
 		ret = enums.DataTypeArray
-	} else if index == 10 {
+	case 10:
 		ret = enums.DataTypeBoolean
-	} else if index == 11 {
+	case 11:
 		ret = enums.DataTypeStructure
-	} else {
+	default:
 		return 0, dlmserrors.ErrInvalidAttributeIndex
 	}
 	return ret, nil
@@ -792,3 +842,6 @@ func NewGXDLMSLimiter(ln string, sn int16) (*GXDLMSLimiter, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSLimiter) GetMaxSupportedVersion() int { return 0 }

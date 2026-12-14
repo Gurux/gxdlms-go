@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// AccessRange represents the access range.
 type AccessRange int
 
 const (
@@ -96,9 +97,9 @@ func (g AccessRange) String() string {
 // AllAccessRange returns a slice containing all defined AccessRange values.
 func AllAccessRange() []AccessRange {
 	return []AccessRange{
-	AccessRangeEntry,
-	AccessRangeLast,
-	AccessRangeRange,
-	AccessRangeAll,
+		AccessRangeEntry,
+		AccessRangeLast,
+		AccessRangeRange,
+		AccessRangeAll,
 	}
 }

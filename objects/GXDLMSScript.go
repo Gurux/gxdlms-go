@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -34,7 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// Script of script table.
+// GXDLMSScript script of script table.
 type GXDLMSScript struct {
 	// Script identifier.
 	Id uint16

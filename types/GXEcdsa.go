@@ -76,14 +76,7 @@ func NewGXEcdsaFromPrivateKey(key *ecdsa.PrivateKey) (*GXEcdsa, error) {
 	return &ret, nil
 }
 
-// schemeSize returns the key size in bytes for the given ECDSA curve scheme.
-func schemeSize(scheme enums.Ecc) int {
-	if scheme == enums.EccP256 {
-		return 32
-	}
-	return 48
-}
-
+// PublicKeyFromECDSAPrivate extracts the public key from an ECDSA private key.
 func PublicKeyFromECDSAPrivate(priv *ecdsa.PrivateKey) (*ecdsa.PublicKey, error) {
 	ecdhPriv, err := priv.ECDH()
 	if err != nil {
@@ -145,13 +138,13 @@ func (g *GXEcdsa) Sign(data []byte) ([]byte, error) {
 //	Shared secret bytes or an error.
 func (g *GXEcdsa) GenerateSecret(publicKey *ecdsa.PublicKey) ([]byte, error) {
 	if g.privateKey == nil {
-		return nil, errors.New("Invalid private key.")
+		return nil, errors.New("invalid private key")
 	}
 	if publicKey == nil {
 		return nil, errors.New("invalid public key")
 	}
 	if g.privateKey.Curve.Params().BitSize != publicKey.Curve.Params().BitSize {
-		return nil, errors.New("Private key scheme is different than public key.")
+		return nil, errors.New("private key scheme is different than public key")
 	}
 	ecdhPriv, err := g.privateKey.ECDH()
 	if err != nil {
@@ -240,6 +233,7 @@ func (g *GXEcdsa) Verify(signature []byte, data []byte) (bool, error) {
 	return ok, nil
 }
 
+// PublicKeyScheme returns the public key scheme.
 func PublicKeyScheme(key *ecdsa.PublicKey) (enums.Ecc, error) {
 	switch key.Curve.Params().BitSize {
 	case 256:
@@ -251,6 +245,7 @@ func PublicKeyScheme(key *ecdsa.PublicKey) (enums.Ecc, error) {
 	}
 }
 
+// PrivateKeyScheme returns the private key scheme.
 func PrivateKeyScheme(key *ecdsa.PrivateKey) (enums.Ecc, error) {
 	switch key.Curve.Params().BitSize {
 	case 256:
@@ -262,6 +257,7 @@ func PrivateKeyScheme(key *ecdsa.PrivateKey) (enums.Ecc, error) {
 	}
 }
 
+// PrivateKeyFromRawBytes parses a private key from raw bytes.
 func PrivateKeyFromRawBytes(raw []byte) (*ecdsa.PrivateKey, error) {
 	var curve elliptic.Curve
 	switch 8 * len(raw) {
@@ -285,6 +281,7 @@ func PrivateKeyFromRawBytes(raw []byte) (*ecdsa.PrivateKey, error) {
 	return priv, nil
 }
 
+// PublicKeyFromRawBytes parses a public key from raw bytes.
 func PublicKeyFromRawBytes(raw []byte) (*ecdsa.PublicKey, error) {
 	var curve elliptic.Curve
 	switch len(raw) {
@@ -304,6 +301,7 @@ func PublicKeyFromRawBytes(raw []byte) (*ecdsa.PublicKey, error) {
 	return pub, nil
 }
 
+// PrivateKeyToBytes encodes the private key as bytes.
 func PrivateKeyToBytes(priv *ecdsa.PrivateKey) []byte {
 	size := (priv.Curve.Params().BitSize + 7) / 8
 	b := priv.D.Bytes()
@@ -312,6 +310,7 @@ func PrivateKeyToBytes(priv *ecdsa.PrivateKey) []byte {
 	return data
 }
 
+// PublicKeyToBytes encodes the public key as bytes.
 func PublicKeyToBytes(pub *ecdsa.PublicKey) []byte {
 	data := pub.X.Bytes()
 	size := (pub.Curve.Params().BitSize + 7) / 8
@@ -323,6 +322,7 @@ func PublicKeyToBytes(pub *ecdsa.PublicKey) []byte {
 	return data
 }
 
+// PrivateKeyToHex encodes the private key as hex.
 func PrivateKeyToHex(value *ecdsa.PrivateKey) string {
 	if value == nil {
 		return ""
@@ -334,6 +334,7 @@ func PrivateKeyToHex(value *ecdsa.PrivateKey) string {
 	return strings.ToUpper(hex.EncodeToString(data))
 }
 
+// PublicKeyToHex encodes the public key as hex.
 func PublicKeyToHex(value *ecdsa.PublicKey) string {
 	if value == nil {
 		return ""

@@ -1,38 +1,31 @@
-package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"encoding/binary"
@@ -47,20 +40,28 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSIp4Setup
+// GXDLMSIp4Setup models the COSEM scheduling or network interface.
 type GXDLMSIp4Setup struct {
 	GXDLMSObject
 
+	// DataLinkLayerReference stores the data link layer reference protocol value.
 	DataLinkLayerReference string
-	IPAddress              net.IP
-	MulticastIPAddress     []net.IP
-	IPOptions              []GXDLMSIp4SetupIpOption
-	SubnetMask             net.IP
-	GatewayIPAddress       net.IP
-	UseDHCP                bool
-	PrimaryDNSAddress      net.IP
-	SecondaryDNSAddress    net.IP
+	// IPAddress stores the ipaddress protocol value.
+	IPAddress net.IP
+	// MulticastIPAddress stores the multicast ipaddress protocol value.
+	MulticastIPAddress []net.IP
+	// IPOptions stores the ipoptions protocol value.
+	IPOptions []GXDLMSIp4SetupIpOption
+	// SubnetMask stores the subnet mask protocol value.
+	SubnetMask net.IP
+	// GatewayIPAddress stores the gateway ipaddress protocol value.
+	GatewayIPAddress net.IP
+	// UseDHCP stores the use dhcp protocol value.
+	UseDHCP bool
+	// PrimaryDNSAddress stores the primary dnsaddress protocol value.
+	PrimaryDNSAddress net.IP
+	// SecondaryDNSAddress stores the secondary dnsaddress protocol value.
+	SecondaryDNSAddress net.IP
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -112,23 +113,12 @@ func (g *GXDLMSIp4Setup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSIp4Setup) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"Data LinkLayer Reference",
-		"IP Address",
-		"Multicast IP Address",
-		"IP Options",
-		"Subnet Mask",
-		"Gateway IP Address",
-		"Use DHCP",
-		"Primary DNS Address",
-		"Secondary DNS Address",
-	}
+	return cosemNames(&g.GXDLMSObject, "AuditIp4SetupAttributeLogicalName", "AuditIp4SetupAttributeDataLinkLayerReference", "AuditIp4SetupAttributeIPAddress", "AuditIp4SetupAttributeMulticastIPAddress", "AuditIp4SetupAttributeIPOptions", "AuditIp4SetupAttributeSubnetMask", "AuditIp4SetupAttributeGatewayIPAddress", "AuditIp4SetupAttributeUseDHCP", "AuditIp4SetupAttributePrimaryDNSAddress", "AuditIp4SetupAttributeSecondaryDNSAddress")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSIp4Setup) GetMethodNames() []string {
-	return []string{"Add mc IP address", "Delete mc IP address", "Get nbof mc IP addresses"}
+	return cosemNames(&g.GXDLMSObject, "AuditIp4SetupMethodAddmcIPaddress", "AuditIp4SetupMethodDeletemcIPaddress", "AuditIp4SetupMethodGetnbofmcIPaddresses")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -239,105 +229,126 @@ func (g *GXDLMSIp4Setup) GetValue(settings *settings.GXDLMSSettings, e *internal
 }
 
 // SetValue sets value of given attribute.
-func (g *GXDLMSIp4Setup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSIp4Setup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	var err error
 	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		return g.SetLogicalName(ln)
 	case 2:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
+		var ln string
+		ln, err = helpers.ToLogicalName(e.Value)
+		if err == nil {
+			g.DataLinkLayerReference = ln
 		}
-		g.DataLinkLayerReference = ln
-	case 3:
-		ip, err := toIPv4(e.Value)
-		if err != nil {
-			return err
+	case 3, 6, 7, 9, 10:
+		var ip net.IP
+		switch e.Value.(type) {
+		case nil, net.IP, string, []byte, *types.GXByteBuffer:
+			ip, err = toIPv4(e.Value)
+		default:
+			var n uint64
+			n, err = cosemUint(e.Value, 32)
+			if err == nil {
+				ip = uint32ToIP4(uint32(n))
+			}
 		}
-		g.IPAddress = ip
+		if err == nil {
+			switch e.Index {
+			case 3:
+				g.IPAddress = ip
+			case 6:
+				g.SubnetMask = ip
+			case 7:
+				g.GatewayIPAddress = ip
+			case 9:
+				g.PrimaryDNSAddress = ip
+			case 10:
+				g.SecondaryDNSAddress = ip
+			}
+		}
 	case 4:
-		ips := make([]net.IP, 0)
-		for _, it := range e.Value.(types.GXArray) {
-			ip, err := toIPv4(it)
-			if err != nil {
-				continue
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		items := make([]net.IP, 0, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				var ip net.IP
+				switch row.(type) {
+				case net.IP, string, []byte:
+					ip, err = toIPv4(row)
+				default:
+					var n uint64
+					n, err = cosemUint(row, 32)
+					if err == nil {
+						ip = uint32ToIP4(uint32(n))
+					}
+				}
+				if err != nil {
+					break
+				}
+				items = append(items, ip)
 			}
-			if ip != nil {
-				ips = append(ips, ip)
+			if err == nil {
+				g.MulticastIPAddress = items
 			}
 		}
-		g.MulticastIPAddress = ips
 	case 5:
-		opts := make([]GXDLMSIp4SetupIpOption, 0)
-		for _, it := range e.Value.(types.GXArray) {
-			parts := it.(types.GXStructure)
-			if len(parts) < 3 {
-				continue
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		items := make([]GXDLMSIp4SetupIpOption, 0, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				a, x := cosemStructure(row, 3)
+				if x != nil {
+					err = x
+					break
+				}
+				typ, x := cosemUint(a[0], 8)
+				if x != nil {
+					err = x
+					break
+				}
+				length, x := cosemUint(a[1], 8)
+				if x != nil {
+					err = x
+					break
+				}
+				data, x := cosemBytes(a[2])
+				if x != nil {
+					err = x
+					break
+				}
+				it := GXDLMSIp4SetupIpOption{Length: uint8(length), Data: data}
+				if x = it.SetType(enums.IP4SetupIPOptionType(typ)); x != nil {
+					err = x
+					break
+				}
+				items = append(items, it)
 			}
-			item := GXDLMSIp4SetupIpOption{}
-			optionType, err := toUint8(parts[0])
-			if err != nil {
-				continue
+			if err == nil {
+				g.IPOptions = items
 			}
-			if err := item.SetType(enums.IP4SetupIPOptionType(optionType)); err != nil {
-				continue
-			}
-			length, err := toUint8(parts[1])
-			if err != nil {
-				continue
-			}
-			item.Length = length
-			switch v := parts[2].(type) {
-			case []byte:
-				item.Data = v
-			case string:
-				item.Data = types.HexToBytes(v)
-			default:
-				item.Data = nil
-			}
-			opts = append(opts, item)
 		}
-		g.IPOptions = opts
-	case 6:
-		ip, err := toIPv4(e.Value)
-		if err != nil {
-			return err
-		}
-		g.SubnetMask = ip
-	case 7:
-		ip, err := toIPv4(e.Value)
-		if err != nil {
-			return err
-		}
-		g.GatewayIPAddress = ip
 	case 8:
-		value, err := toBool(e.Value)
-		if err != nil {
-			return err
+		var v bool
+		v, err = lpwanDecode[bool](e.Value)
+		if err == nil {
+			g.UseDHCP = v
 		}
-		g.UseDHCP = value
-	case 9:
-		ip, err := toIPv4(e.Value)
-		if err != nil {
-			return err
-		}
-		g.PrimaryDNSAddress = ip
-	case 10:
-		ip, err := toIPv4(e.Value)
-		if err != nil {
-			return err
-		}
-		g.SecondaryDNSAddress = ip
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
 	}
-	return nil
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
 }
 
 // Load loads object content from XML.
@@ -429,10 +440,10 @@ func (g *GXDLMSIp4Setup) Load(reader *GXXmlReader) error {
 	} else {
 		g.GatewayIPAddress = parseIPv4String(str)
 	}
-	if v, err := reader.ReadElementContentAsInt("UseDHCP", 0); err != nil {
+	if v, err := reader.ReadElementContentAsBool("UseDHCP", false); err != nil {
 		return err
 	} else {
-		g.UseDHCP = v != 0
+		g.UseDHCP = v
 	}
 	if str, err := reader.ReadElementContentAsString("PrimaryDNSAddress", ""); err != nil {
 		return err
@@ -455,17 +466,25 @@ func (g *GXDLMSIp4Setup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("IPAddress", ip4StringOrZero(g.IPAddress)); err != nil {
 		return err
 	}
-	writer.WriteStartElement("MulticastIPAddress")
+	if err := writer.WriteStartElement("MulticastIPAddress"); err != nil {
+		return err
+	}
 	for _, it := range g.MulticastIPAddress {
 		if err := writer.WriteElementString("Value", ip4StringOrZero(it)); err != nil {
 			return err
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 
-	writer.WriteStartElement("IPOptions")
+	if err := writer.WriteStartElement("IPOptions"); err != nil {
+		return err
+	}
 	for _, it := range g.IPOptions {
-		writer.WriteStartElement("IPOption")
+		if err := writer.WriteStartElement("IPOption"); err != nil {
+			return err
+		}
 		if err := writer.WriteElementString("Type", int(it.Type())); err != nil {
 			return err
 		}
@@ -475,9 +494,13 @@ func (g *GXDLMSIp4Setup) Save(writer *GXXmlWriter) error {
 		if err := writer.WriteElementString("Data", types.ToHex(it.Data, false)); err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 
 	if err := writer.WriteElementString("SubnetMask", ip4StringOrZero(g.SubnetMask)); err != nil {
 		return err
@@ -607,3 +630,6 @@ func NewGXDLMSIp4Setup(ln string, sn int16) (*GXDLMSIp4Setup, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSIp4Setup) GetMaxSupportedVersion() int { return 0 }

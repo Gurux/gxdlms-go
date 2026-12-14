@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,13 +41,15 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// DeltaElectricalPhase represents the delta electrical phase.
 type DeltaElectricalPhase int
 
+// Values for DeltaElectricalPhase.
 const (
-	// DeltaElectricalPhaseNotDefined defines that the // Not defined.
 	DeltaElectricalPhaseNotDefined DeltaElectricalPhase = iota
 	// DeltaElectricalPhaseSame defines that the // The server system is connected to the same phase as the client system.
 	DeltaElectricalPhaseSame
+	// DeltaElectricalPhaseDegrees60 returns the delta electrical phase degrees60.
 	DeltaElectricalPhaseDegrees60
 	DeltaElectricalPhaseDegrees120
 	DeltaElectricalPhaseDegrees180
@@ -109,12 +111,12 @@ func (g DeltaElectricalPhase) String() string {
 // AllDeltaElectricalPhase returns a slice containing all defined DeltaElectricalPhase values.
 func AllDeltaElectricalPhase() []DeltaElectricalPhase {
 	return []DeltaElectricalPhase{
-	DeltaElectricalPhaseNotDefined,
-	DeltaElectricalPhaseSame,
-	DeltaElectricalPhaseDegrees60,
-	DeltaElectricalPhaseDegrees120,
-	DeltaElectricalPhaseDegrees180,
-	DeltaElectricalPhaseDegreesMinus120,
-	DeltaElectricalPhaseDegreesMinus60,
+		DeltaElectricalPhaseNotDefined,
+		DeltaElectricalPhaseSame,
+		DeltaElectricalPhaseDegrees60,
+		DeltaElectricalPhaseDegrees120,
+		DeltaElectricalPhaseDegrees180,
+		DeltaElectricalPhaseDegreesMinus120,
+		DeltaElectricalPhaseDegreesMinus60,
 	}
 }

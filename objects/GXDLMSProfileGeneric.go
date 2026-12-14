@@ -1,41 +1,35 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"time"
@@ -48,6 +42,8 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSProfileGeneric stores captured rows and their capture, sorting, and selection metadata.
+//
 // Online help:
 // https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSProfileGeneric
 type GXDLMSProfileGeneric struct {
@@ -89,18 +85,12 @@ type GXDLMSProfileGeneric struct {
 }
 
 func getObjects(settings *settings.GXDLMSSettings) *GXDLMSObjectCollection {
-	ret := settings.Objects.(GXDLMSObjectCollection)
-	return &ret
+	return getObjectCollection(settings.Objects)
 }
 
 // Base returns the base GXDLMSObject of the object.
 func (g *GXDLMSProfileGeneric) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
-}
-
-// capture returns the copies the values of the objects to capture
-// into the buffer by reading capture objects.
-func (g *GXDLMSProfileGeneric) capture(server *internal.IGXDLMSServer, isInvoke bool) {
 }
 
 // Invoke returns the invokes method.
@@ -112,9 +102,13 @@ func (g *GXDLMSProfileGeneric) capture(server *internal.IGXDLMSServer, isInvoke 
 func (g *GXDLMSProfileGeneric) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	switch e.Index {
 	case 1:
-		//TODO: g.reset()
+		g.Buffer = nil
+		g.EntriesInUse = 0
 	case 2:
-		//TODO: g.capture(e.Server, true)
+		if err := g.captureValues(settings, e.Server); err != nil {
+			e.Error = enums.ErrorCodeReadWriteDenied
+			return nil, err
+		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
@@ -197,39 +191,37 @@ func (g *GXDLMSProfileGeneric) GetData(settings *settings.GXDLMSSettings,
 	table [][]any,
 	columns []types.GXKeyValuePair[IGXDLMSBase, *GXDLMSCaptureObject]) ([]byte, error) {
 	var err error
-	pos := 0
-	cols := columns
-	if columns == nil {
-		cols = g.CaptureObjects
+	var start, end uint16
+	if e.Selector == 2 {
+		params, ok := e.Parameters.([]any)
+		if !ok || len(params) < 4 {
+			return nil, fmt.Errorf("missing column range")
+		}
+		var startOK, endOK bool
+		start, startOK = params[2].(uint16)
+		end, endOK = params[3].(uint16)
+		if !startOK || !endOK {
+			return nil, fmt.Errorf("invalid column range")
+		}
 	}
-	types_ := make([]enums.DataType, len(cols))
-	for _, it := range cols {
-		if it.Value.AttributeIndex == 0 {
-			types_[pos] = enums.DataTypeStructure
-		} else {
-			types_[pos], err = it.Key.GetDataType(it.Value.AttributeIndex)
+	// Keep the source index and type together when only some columns are requested.
+	type column struct {
+		index    int
+		dataType enums.DataType
+	}
+	selected := make([]column, 0, len(g.CaptureObjects))
+	for i, it := range g.CaptureObjects {
+		if i+1 < int(start) || (end != 0 && i+1 > int(end)) || (columns != nil && !internal.Contains(columns, it)) {
+			continue
+		}
+		dt := enums.DataType(enums.DataTypeStructure)
+		if it.Value.AttributeIndex != 0 {
+			dt, err = it.Key.GetDataType(it.Value.AttributeIndex)
 			if err != nil {
 				return nil, err
 			}
 		}
-		pos++
-	}
-	columnStart := uint16(1)
-	columnEnd := uint16(0)
-	if e.Selector == 2 {
-		arr := e.Parameters.([]any)
-		columnStart = arr[2].(uint16)
-		columnEnd = arr[3].(uint16)
-	}
-	if columnStart > 1 || columnEnd != 0 {
-		pos := uint16(1)
-		cols := []types.GXKeyValuePair[IGXDLMSBase, *GXDLMSCaptureObject]{}
-		for _, it := range g.CaptureObjects {
-			if !(pos < columnStart || pos > columnEnd) {
-				cols = append(cols, it)
-			}
-			pos++
-		}
+		selected = append(selected, column{i, dt})
 	}
 	data := types.GXByteBuffer{}
 	if settings.Index == 0 {
@@ -251,35 +243,31 @@ func (g *GXDLMSProfileGeneric) GetData(settings *settings.GXDLMSSettings,
 		if err != nil {
 			return nil, err
 		}
-		err = types.SetObjectCount(len(cols), &data)
+		err = types.SetObjectCount(len(selected), &data)
 		if err != nil {
 			return nil, err
 		}
-		pos = 0
-		var tp enums.DataType
-		for _, value := range items {
-			if cols == nil || internal.Contains(cols, g.CaptureObjects[pos]) {
-				tp = types_[pos]
-				if tp == enums.DataTypeNone {
-					tp, err = internal.GetDLMSDataType(reflect.TypeOf(value))
-					if err != nil {
-						return nil, err
-					}
-					types_[pos] = tp
-				}
-				if value == nil {
-					tp = enums.DataTypeNone
-				}
-				if v, ok := value.(IGXDLMSBase); ok {
-					err = internal.SetData(settings, &data, tp, v.GetValues())
-				} else {
-					err = internal.SetData(settings, &data, tp, value)
-				}
+		for i, col := range selected {
+			if col.index >= len(items) {
+				return nil, fmt.Errorf("missing profile column %d", col.index+1)
+			}
+			value := items[col.index]
+			tp := col.dataType
+			if value == nil {
+				tp = enums.DataTypeNone
+			} else if tp == enums.DataTypeNone {
+				tp, err = internal.GetDLMSDataType(reflect.TypeOf(value))
 				if err != nil {
 					return nil, err
 				}
+				selected[i].dataType = tp
 			}
-			pos++
+			if obj, ok := value.(IGXDLMSBase); ok {
+				value = obj.GetValues()
+			}
+			if err := internal.SetData(settings, &data, tp, value); err != nil {
+				return nil, err
+			}
 		}
 		settings.Index++
 	}
@@ -326,13 +314,165 @@ func (g *GXDLMSProfileGeneric) GetColumns(cols []any) ([]types.GXKeyValuePair[IG
 
 func (g *GXDLMSProfileGeneric) getProfileGenericData(settings *settings.GXDLMSSettings,
 	e *internal.ValueEventArgs) ([]byte, error) {
-	var columns []types.GXKeyValuePair[IGXDLMSBase, *GXDLMSCaptureObject]
-	// If all data is read.
-	if e.Selector == 0 || e.Parameters == nil || e.RowEndIndex != 0 {
-		return g.GetData(settings, e, g.Buffer, columns)
+	table := g.Buffer
+	indices := make([]int, len(g.CaptureObjects))
+	for i := range indices {
+		indices[i] = i
 	}
-	table := [][]any{}
-	return g.GetData(settings, e, table, columns)
+	match := func(value any) (int, error) {
+		descriptor, err := cosemStructure(value, 4)
+		if err != nil {
+			return -1, err
+		}
+		class, err := cosemUint(descriptor[0], 16)
+		if err != nil {
+			return -1, err
+		}
+		ln, err := helpers.ToLogicalName(descriptor[1])
+		if err != nil {
+			return -1, err
+		}
+		attribute, err := cosemInt(descriptor[2], 8)
+		if err != nil {
+			return -1, err
+		}
+		index, err := cosemUint(descriptor[3], 16)
+		if err != nil {
+			return -1, err
+		}
+		for i, capture := range g.CaptureObjects {
+			if uint64(capture.Key.Base().ObjectType()) == class && capture.Key.Base().LogicalName() == ln && int64(capture.Value.AttributeIndex) == attribute && uint64(capture.Value.DataIndex) == index {
+				return i, nil
+			}
+		}
+		return -1, fmt.Errorf("unknown selected capture object")
+	}
+	if e.Selector != 0 {
+		parameters, err := cosemStructure(e.Parameters, 4)
+		if err != nil {
+			return nil, err
+		}
+		switch e.Selector {
+		case 2:
+			start, err := cosemUint(parameters[0], 32)
+			if err != nil {
+				return nil, err
+			}
+			last, err := cosemUint(parameters[1], 32)
+			if err != nil {
+				return nil, err
+			}
+			if start == 0 {
+				start = 1
+			}
+			if last == 0 {
+				last = uint64(len(table))
+			}
+			if start > uint64(len(table)) || last < start {
+				table = nil
+			} else {
+				table = table[start-1 : min(last, uint64(len(table)))]
+			}
+			firstColumn, err := cosemUint(parameters[2], 16)
+			if err != nil {
+				return nil, err
+			}
+			lastColumn, err := cosemUint(parameters[3], 16)
+			if err != nil {
+				return nil, err
+			}
+			if firstColumn == 0 {
+				firstColumn = 1
+			}
+			if lastColumn == 0 {
+				lastColumn = uint64(len(indices))
+			}
+			if firstColumn > uint64(len(indices)) || lastColumn < firstColumn || lastColumn > uint64(len(indices)) {
+				return nil, fmt.Errorf("invalid selected columns")
+			}
+			indices = indices[firstColumn-1 : lastColumn]
+		case 1:
+			column, err := match(parameters[0])
+			if err != nil {
+				return nil, err
+			}
+			from, err := calendarDateTime(settings, parameters[1])
+			if err != nil {
+				return nil, err
+			}
+			to, err := calendarDateTime(settings, parameters[2])
+			if err != nil {
+				return nil, err
+			}
+			filtered := make([][]any, 0, len(table))
+			for _, row := range table {
+				if column >= len(row) {
+					return nil, fmt.Errorf("invalid stored row")
+				}
+				value, err := calendarDateTime(settings, row[column])
+				if err != nil {
+					return nil, err
+				}
+				if !value.Value.Before(from.Value) && !value.Value.After(to.Value) {
+					filtered = append(filtered, row)
+				}
+			}
+			table = filtered
+			selected, err := cosemArray(parameters[3])
+			if err != nil {
+				return nil, err
+			}
+			if len(selected) > 0 {
+				indices = nil
+				for _, descriptor := range selected {
+					column, err := match(descriptor)
+					if err != nil {
+						return nil, err
+					}
+					indices = append(indices, column)
+				}
+			}
+		default:
+			return nil, fmt.Errorf("unsupported selector")
+		}
+	}
+	data := types.NewGXByteBuffer()
+	if err := data.SetUint8(byte(enums.DataTypeArray)); err != nil {
+		return nil, err
+	}
+	if err := types.SetObjectCount(len(table), data); err != nil {
+		return nil, err
+	}
+	for _, row := range table {
+		if err := data.SetUint8(byte(enums.DataTypeStructure)); err != nil {
+			return nil, err
+		}
+		if err := types.SetObjectCount(len(indices), data); err != nil {
+			return nil, err
+		}
+		for _, index := range indices {
+			if index >= len(row) {
+				return nil, fmt.Errorf("invalid stored columns")
+			}
+			capture := g.CaptureObjects[index]
+			dt, err := capture.Key.GetDataType(capture.Value.AttributeIndex)
+			if err != nil {
+				return nil, err
+			}
+			if dt == enums.DataTypeNone {
+				dt, err = internal.GetDLMSDataType(reflect.TypeOf(row[index]))
+				if err != nil {
+					return nil, err
+				}
+			}
+			if err = internal.SetData(settings, data, dt, row[index]); err != nil {
+				return nil, err
+			}
+		}
+	}
+	settings.Index = 0
+	settings.Count = 0
+	return data.Array(), nil
 }
 
 // GetColumns returns the captured objects.
@@ -489,7 +629,7 @@ func (g *GXDLMSProfileGeneric) setBuffer(settings *settings.GXDLMSSettings,
 			row := tmp.(types.GXStructure)
 			if len(cols) != 0 {
 				if len(row) != len(cols) {
-					return errors.New("The number of columns does not match.")
+					return errors.New("the number of columns does not match")
 				}
 				for pos := 0; pos != len(row); pos++ {
 					if cols == nil {
@@ -546,7 +686,9 @@ func (g *GXDLMSProfileGeneric) setBuffer(settings *settings.GXDLMSSettings,
 					} else if r, ok := cols[pos].Key.(*GXDLMSRegister); ok && index2 == 3 {
 						v := internal.NewValueEventArgs3(r, 3, 0, nil)
 						v.Value = row[pos]
-						r.SetValue(nil, v)
+						if err := r.SetValue(nil, v); err != nil {
+							return err
+						}
 						row[pos] = []any{r.Scaler, r.Unit}
 					}
 				}
@@ -567,11 +709,11 @@ func (g *GXDLMSProfileGeneric) setCaptureObjects(parent any,
 	for _, it := range array {
 		tmp := it.(types.GXStructure)
 		if len(tmp) != 4 {
-			return errors.New("Invalid structure format.")
+			return errors.New("invalid structure format")
 		}
 		v := tmp[0].(uint16)
 		if !internal.Contains(enums.AllObjectType(), enums.ObjectType(v)) {
-			return errors.New("Invalid object type.")
+			return errors.New("invalid object type")
 		}
 		type_ := enums.ObjectType(v)
 		ln, err := helpers.ToLogicalName(tmp[1].([]byte))
@@ -630,7 +772,9 @@ func (g *GXDLMSProfileGeneric) SetValue(settings *settings.GXDLMSSettings, e *in
 		}
 		g.CaptureObjects = g.CaptureObjects[:0]
 		if e.Value != nil {
-			g.setCaptureObjects(g, settings, &g.CaptureObjects, e.Value.(types.GXArray))
+			if err := g.setCaptureObjects(g, settings, &g.CaptureObjects, e.Value.(types.GXArray)); err != nil {
+				return err
+			}
 		}
 	} else if e.Index == 4 {
 		// Any write access to one of the attributes will automatically call a resetand this call will propagate to all other profiles capturing this profile.
@@ -652,7 +796,7 @@ func (g *GXDLMSProfileGeneric) SetValue(settings *settings.GXDLMSSettings, e *in
 		tmp := e.Value.([]any)
 		if tmp != nil {
 			if len(tmp) != 4 {
-				return errors.New("Invalid structure format.")
+				return errors.New("invalid structure format")
 			}
 			type_ := enums.ObjectType(tmp[0].(int16))
 			if type_ != enums.ObjectTypeNone {
@@ -724,7 +868,9 @@ func (g *GXDLMSProfileGeneric) Load(reader *GXXmlReader) error {
 			}
 			g.Buffer = append(g.Buffer, row...)
 		}
-		reader.ReadEndElement("Buffer")
+		if err := reader.ReadEndElement("Buffer"); err != nil {
+			return err
+		}
 	}
 	g.CaptureObjects = g.CaptureObjects[:0]
 	if ret, err := reader.IsStartElementNamed("CaptureObjects", true); ret && err == nil {
@@ -763,7 +909,9 @@ func (g *GXDLMSProfileGeneric) Load(reader *GXXmlReader) error {
 			}
 			g.CaptureObjects = append(g.CaptureObjects, *types.NewGXKeyValuePair(obj, co))
 		}
-		reader.ReadEndElement("CaptureObjects")
+		if err := reader.ReadEndElement("CaptureObjects"); err != nil {
+			return err
+		}
 	}
 	ret, err := reader.ReadElementContentAsInt("CapturePeriod", 0)
 	if err != nil {
@@ -786,7 +934,9 @@ func (g *GXDLMSProfileGeneric) Load(reader *GXXmlReader) error {
 			return err
 		}
 		g.SortObject = reader.Objects.FindByLN(ot, ln)
-		reader.ReadEndElement("SortObject")
+		if err := reader.ReadEndElement("SortObject"); err != nil {
+			return err
+		}
 	}
 	ret, err = reader.ReadElementContentAsInt("EntriesInUse", 0)
 	if err != nil {
@@ -808,31 +958,16 @@ func (g *GXDLMSProfileGeneric) Load(reader *GXXmlReader) error {
 //	writer: XML writer.
 func (g *GXDLMSProfileGeneric) Save(writer *GXXmlWriter) error {
 	var err error
-	writer.WriteStartElement("Buffer")
+	if err := writer.WriteStartElement("Buffer"); err != nil {
+		return err
+	}
 	if g.Buffer != nil {
 		var lastdt *time.Time
-		add := g.CapturePeriod
-		// Some meters are returning 0 if capture period is one hour.
-		if add == 0 {
-			add = 60
-		}
-		// Get data types.
-		list := []enums.DataType{}
-		if len(g.CaptureObjects) != 0 {
-			for _, it := range g.CaptureObjects {
-				if it.Value.AttributeIndex == 0 {
-					ret, err := it.Key.GetDataType(it.Value.AttributeIndex)
-					if err != nil {
-						return err
-					}
-					list = append(list, ret)
-				} else {
-					list = append(list, enums.DataTypeNone)
-				}
-			}
-		}
+
 		for _, row := range g.Buffer {
-			writer.WriteStartElement("Row")
+			if err := writer.WriteStartElement("Row"); err != nil {
+				return err
+			}
 			pos := 0
 			for _, it := range row {
 				//If capture objects is not read.
@@ -847,28 +982,52 @@ func (g *GXDLMSProfileGeneric) Save(writer *GXXmlWriter) error {
 							//TODO: writer.WriteElementObject("Cell", lastdt)
 							continue
 						} else {
-							writer.WriteElementObject("Cell", nil, enums.DataTypeDateTime, enums.DataTypeDateTime)
+							if err := writer.WriteElementObject("Cell", nil, enums.DataTypeDateTime, enums.DataTypeDateTime); err != nil {
+								return err
+							}
 						}
 					}
 				}
-				writer.WriteElementObject("Cell", it, enums.DataTypeNone, enums.DataTypeNone)
+				if err := writer.WriteElementObject("Cell", it, enums.DataTypeNone, enums.DataTypeNone); err != nil {
+					return err
+				}
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
-	writer.WriteStartElement("CaptureObjects")
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteStartElement("CaptureObjects"); err != nil {
+		return err
+	}
 	if g.CaptureObjects != nil {
 		for _, it := range g.CaptureObjects {
-			writer.WriteStartElement("Item")
-			writer.WriteElementString("ObjectType", int(it.Key.Base().ObjectType()))
-			writer.WriteElementString("LN", it.Key.Base().LogicalName())
-			writer.WriteElementString("Attribute", it.Value.AttributeIndex)
-			writer.WriteElementString("Data", it.Value.DataIndex)
-			writer.WriteEndElement()
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("ObjectType", int(it.Key.Base().ObjectType())); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("LN", it.Key.Base().LogicalName()); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Attribute", it.Value.AttributeIndex); err != nil {
+				return err
+			}
+			if err := writer.WriteElementString("Data", it.Value.DataIndex); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("CapturePeriod", g.CapturePeriod)
 	if err != nil {
 		return err
@@ -877,7 +1036,9 @@ func (g *GXDLMSProfileGeneric) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("SortObject")
+	if err := writer.WriteStartElement("SortObject"); err != nil {
+		return err
+	}
 	if g.SortObject != nil {
 		err = writer.WriteElementString("ObjectType", int(g.SortObject.Base().ObjectType()))
 		if err != nil {
@@ -888,7 +1049,9 @@ func (g *GXDLMSProfileGeneric) Save(writer *GXXmlWriter) error {
 			return err
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("EntriesInUse", g.EntriesInUse)
 	if err != nil {
 		return err
@@ -1011,7 +1174,7 @@ func (g *GXDLMSProfileGeneric) GetSelectedColumns(selector int,
 		}
 		return columns, nil
 	default:
-		return nil, errors.New("Invalid selector.")
+		return nil, errors.New("invalid selector")
 	}
 }
 
@@ -1056,12 +1219,14 @@ func (g *GXDLMSProfileGeneric) GetDataType(index int) (enums.DataType, error) {
 //	array: Received data.
 func (g *GXDLMSProfileGeneric) GetCaptureObjects(array []any) []types.GXKeyValuePair[IGXDLMSBase, *GXDLMSCaptureObject] {
 	list := []types.GXKeyValuePair[IGXDLMSBase, *GXDLMSCaptureObject]{}
-	g.setCaptureObjects(nil, nil, &list, array)
+	_ = g.setCaptureObjects(nil, nil, &list, array)
 	return list
 }
 
 // NewGXDLMSProfileGeneric creates a new profile generic object instance.
 //
+// It initializes version one, FIFO ordering, empty row and capture collections,
+// and the saved Last selection from local midnight to tomorrow at the current time.
 // The function validates `ln` before creating the object.
 // `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSProfileGeneric(ln string, sn int16) (*GXDLMSProfileGeneric, error) {
@@ -1069,11 +1234,62 @@ func NewGXDLMSProfileGeneric(ln string, sn int16) (*GXDLMSProfileGeneric, error)
 	if err != nil {
 		return nil, err
 	}
+	now := time.Now()
 	return &GXDLMSProfileGeneric{
 		GXDLMSObject: GXDLMSObject{
+			Version:     1,
 			objectType:  enums.ObjectTypeProfileGeneric,
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		SortMethod:     enums.SortMethodFiFo,
+		AccessSelector: enums.AccessRangeLast,
+		From:           time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()),
+		To:             now.AddDate(0, 0, 1),
+		Buffer:         [][]any{},
+		CaptureObjects: []types.GXKeyValuePair[IGXDLMSBase, *GXDLMSCaptureObject]{},
 	}, nil
+}
+
+func (g *GXDLMSProfileGeneric) captureValues(s *settings.GXDLMSSettings, server internal.IGXDLMSServer) error {
+	if g.ProfileEntries == 0 {
+		return fmt.Errorf("profile capacity is zero")
+	}
+	row := make([]any, len(g.CaptureObjects))
+	for i, capture := range g.CaptureObjects {
+		e := internal.NewValueEventArgs(s, capture.Key, byte(capture.Value.AttributeIndex))
+		e.Server = server
+		if server != nil {
+			server.NotifyRead([]*internal.ValueEventArgs{e})
+		}
+		value := e.Value
+		if !e.Handled {
+			var err error
+			value, err = capture.Key.GetValue(s, e)
+			if err != nil {
+				return err
+			}
+		}
+		if e.Error != 0 {
+			return fmt.Errorf("capture failed: %v", e.Error)
+		}
+		if capture.Value.DataIndex != 0 {
+			values, ok := value.([]any)
+			index := int(capture.Value.DataIndex) - 1
+			if !ok || index >= len(values) {
+				return fmt.Errorf("invalid capture data index")
+			}
+			value = values[index]
+		}
+		if data, ok := value.([]byte); ok {
+			value = append([]byte(nil), data...)
+		}
+		row[i] = value
+	}
+	if uint32(len(g.Buffer)) >= g.ProfileEntries {
+		g.Buffer = g.Buffer[len(g.Buffer)-int(g.ProfileEntries)+1:]
+	}
+	g.Buffer = append(g.Buffer, row)
+	g.EntriesInUse = uint32(len(g.Buffer))
+	return nil
 }

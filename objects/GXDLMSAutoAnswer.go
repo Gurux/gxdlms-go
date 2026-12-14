@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"fmt"
@@ -45,25 +38,28 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAutoAnswer
+// GXDLMSAutoAnswer represents the corresponding COSEM communication interface.
 type GXDLMSAutoAnswer struct {
 	GXDLMSObject
+	// Mode stores the Mode protocol attribute.
 	Mode enums.AutoAnswerMode
 
+	// ListeningWindow stores the ListeningWindow protocol attribute.
 	ListeningWindow []types.GXKeyValuePair[types.GXDateTime, types.GXDateTime]
 
+	// Status stores the Status protocol attribute.
 	Status enums.AutoAnswerStatus
 
+	// NumberOfCalls stores the NumberOfCalls protocol attribute.
 	NumberOfCalls uint8
 
-	// Number of rings within the window defined by ListeningWindow.
+	// NumberOfRingsInListeningWindow number of rings within the window defined by ListeningWindow.
 	NumberOfRingsInListeningWindow uint8
 
-	// Number of rings outside the window defined by ListeningWindow.
+	// NumberOfRingsOutListeningWindow number of rings outside the window defined by ListeningWindow.
 	NumberOfRingsOutListeningWindow uint8
 
-	// Number of rings outside the window defined by ListeningWindow.
+	// AllowedCallers number of rings outside the window defined by ListeningWindow.
 	AllowedCallers []types.GXKeyValuePair[string, enums.CallType]
 }
 
@@ -89,11 +85,11 @@ func (g *GXDLMSAutoAnswer) GetAttributeIndexToRead(all bool) []int {
 		attributes = append(attributes, 1)
 	}
 	// Mode is static and read only once.
-	if all || !g.CanRead(2) {
+	if all || !g.IsRead(2) {
 		attributes = append(attributes, 2)
 	}
 	// ListeningWindow is static and read only once.
-	if all || !g.CanRead(3) {
+	if all || !g.IsRead(3) {
 		attributes = append(attributes, 3)
 	}
 	// Status is not static.
@@ -101,16 +97,16 @@ func (g *GXDLMSAutoAnswer) GetAttributeIndexToRead(all bool) []int {
 		attributes = append(attributes, 4)
 	}
 	// NumberOfCalls is static and read only once.
-	if all || !g.CanRead(5) {
+	if all || !g.IsRead(5) {
 		attributes = append(attributes, 5)
 	}
 	// NumberOfRingsInListeningWindow is static and read only once.
-	if all || !g.CanRead(6) {
+	if all || !g.IsRead(6) {
 		attributes = append(attributes, 6)
 	}
 	if g.Version > 1 {
 		// Allowed callers.
-		if all || !g.CanRead(7) {
+		if all || !g.IsRead(7) {
 			attributes = append(attributes, 7)
 		}
 	}
@@ -120,14 +116,14 @@ func (g *GXDLMSAutoAnswer) GetAttributeIndexToRead(all bool) []int {
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSAutoAnswer) GetNames() []string {
 	if g.Version > 1 {
-		return []string{"Logical Name", "Mode", "Listening Window", "Status", "Number Of Calls", "Number Of Rings In Listening Window", "Allowed callers"}
+		return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemMode", "CosemListeningWindow", "CosemStatus", "CosemNumberOfCalls", "CosemNumberOfRingsInListeningWindow", "CosemAllowedcallers")
 	}
-	return []string{"Logical Name", "Mode", "Listening Window", "Status", "Number Of Calls", "Number Of Rings In Listening Window"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemMode", "CosemListeningWindow", "CosemStatus", "CosemNumberOfCalls", "CosemNumberOfRingsInListeningWindow")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSAutoAnswer) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -226,7 +222,7 @@ func (g *GXDLMSAutoAnswer) GetValue(settings *settings.GXDLMSSettings, e *intern
 		}
 		return data.Array(), nil
 	}
-	if e.Index == 7 {
+	if e.Index == 7 && g.Version > 1 {
 		cnt := len(g.AllowedCallers)
 		data := types.NewGXByteBuffer()
 		err = data.SetUint8(uint8(enums.DataTypeArray))
@@ -370,7 +366,9 @@ func (g *GXDLMSAutoAnswer) Load(reader *GXXmlReader) error {
 			}
 			g.ListeningWindow = append(g.ListeningWindow, *types.NewGXKeyValuePair(start, end))
 		}
-		reader.ReadEndElement("ListeningWindow")
+		if err := reader.ReadEndElement("ListeningWindow"); err != nil {
+			return err
+		}
 	}
 	ret, err = reader.ReadElementContentAsInt("Status", 0)
 	if err != nil {
@@ -413,7 +411,9 @@ func (g *GXDLMSAutoAnswer) Load(reader *GXXmlReader) error {
 			callType := enums.CallType(ret)
 			g.AllowedCallers = append(g.AllowedCallers, *types.NewGXKeyValuePair(callerID, callType))
 		}
-		reader.ReadEndElement("AllowedCallers")
+		if err := reader.ReadEndElement("AllowedCallers"); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -429,9 +429,13 @@ func (g *GXDLMSAutoAnswer) Save(writer *GXXmlWriter) error {
 		return err
 	}
 	if g.ListeningWindow != nil {
-		writer.WriteStartElement("ListeningWindow")
+		if err := writer.WriteStartElement("ListeningWindow"); err != nil {
+			return err
+		}
 		for k, v := range g.ListeningWindow {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Start", k)
 			if err != nil {
 				return err
@@ -440,9 +444,13 @@ func (g *GXDLMSAutoAnswer) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	err = writer.WriteElementString("Status", int(g.Status))
 	if err != nil {
@@ -461,9 +469,13 @@ func (g *GXDLMSAutoAnswer) Save(writer *GXXmlWriter) error {
 		return err
 	}
 	if g.AllowedCallers != nil {
-		writer.WriteStartElement("AllowedCallers")
+		if err := writer.WriteStartElement("AllowedCallers"); err != nil {
+			return err
+		}
 		for _, it := range g.AllowedCallers {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Id", it.Key)
 			if err != nil {
 				return err
@@ -472,9 +484,13 @@ func (g *GXDLMSAutoAnswer) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -505,19 +521,20 @@ func (g *GXDLMSAutoAnswer) GetValues() []any {
 //	Device data type of the object.
 func (g *GXDLMSAutoAnswer) GetDataType(index int) (enums.DataType, error) {
 	ret := enums.DataTypeNone
-	if index == 1 {
+	switch index {
+	case 1:
 		ret = enums.DataTypeOctetString
-	} else if index == 2 {
+	case 2:
 		ret = enums.DataTypeEnum
-	} else if index == 3 {
+	case 3:
 		ret = enums.DataTypeArray
-	} else if index == 4 {
+	case 4:
 		ret = enums.DataTypeEnum
-	} else if index == 5 {
+	case 5:
 		ret = enums.DataTypeUint8
-	} else if index == 6 {
+	case 6:
 		ret = enums.DataTypeArray
-	} else if index == 7 {
+	case 7:
 		if g.Version > 1 {
 			ret = enums.DataTypeArray
 		}
@@ -531,7 +548,7 @@ func (g *GXDLMSAutoAnswer) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSAutoAnswer creates a new auto answer object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSAutoAnswer(ln string, sn int16) (*GXDLMSAutoAnswer, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -542,6 +559,11 @@ func NewGXDLMSAutoAnswer(ln string, sn int16) (*GXDLMSAutoAnswer, error) {
 			objectType:  enums.ObjectTypeAutoAnswer,
 			logicalName: ln,
 			ShortName:   sn,
+			Version:     2,
 		},
+		ListeningWindow: []types.GXKeyValuePair[types.GXDateTime, types.GXDateTime]{}, AllowedCallers: []types.GXKeyValuePair[string, enums.CallType]{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSAutoAnswer) GetMaxSupportedVersion() int { return 2 }

@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -39,6 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
+// GXDLMSPppSetupLcpOption describes a PPP LCP option.
 type GXDLMSPppSetupLcpOption struct {
 	Type enums.PppSetupLcpOptionType
 

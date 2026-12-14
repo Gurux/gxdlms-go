@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// LN Parameters
+// GXDLMSLNParameters holds parameters for logical name referencing.
 type GXDLMSLNParameters struct {
 	// DLMS settings.
 	settings *settings.GXDLMSSettings
@@ -92,6 +92,7 @@ type GXDLMSLNParameters struct {
 	AccessMode int
 }
 
+// NewGXDLMSLNParameters creates parameters for a logical name request or response.
 func NewGXDLMSLNParameters(settings *settings.GXDLMSSettings,
 	invokeId uint32,
 	command enums.Command,

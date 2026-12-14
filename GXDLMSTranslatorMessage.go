@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -39,7 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// XML translator message detailed data.
+// GXDLMSTranslatorMessage holds the message and translation metadata.
 type GXDLMSTranslatorMessage struct {
 	// Is more data available. Return None if more data is not available or Frame or Block type.
 	moreData enums.RequestTypes

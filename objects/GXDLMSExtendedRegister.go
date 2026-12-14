@@ -1,41 +1,33 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"errors"
 	"math"
 	"reflect"
 	"time"
@@ -48,21 +40,20 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSExtendedRegister
+// GXDLMSExtendedRegister represents the corresponding COSEM account or register interface.
 type GXDLMSExtendedRegister struct {
 	GXDLMSObject
 	scaler int8
 
-	// Unit of COSEM Register object.
+	// Unit unit of COSEM Register object.
 	Unit enums.Unit
 
-	// Value of COSEM Register object.
+	// Value value of COSEM Register object.
 	Value any
-	// Status
+	// Status status
 	Status any
 
-	// Capture time.
+	// CaptureTime capture time.
 	CaptureTime time.Time
 }
 
@@ -81,6 +72,7 @@ func (g *GXDLMSExtendedRegister) SetScaler(value float64) {
 	g.scaler = int8(math.Round(math.Log10(value)))
 }
 
+// Invoke executes supported server actions and reports protocol errors.
 func (g *GXDLMSExtendedRegister) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	// Resets the value to the default value. The default value is an instance specific constant.
 	if e.Index == 1 {
@@ -92,6 +84,7 @@ func (g *GXDLMSExtendedRegister) Invoke(settings *settings.GXDLMSSettings, e *in
 	return nil, nil
 }
 
+// GetAttributeIndexToRead returns readable attributes in their required read order.
 func (g *GXDLMSExtendedRegister) GetAttributeIndexToRead(all bool) []int {
 	var attributes []int
 	// LN is static and read only once.
@@ -117,15 +110,17 @@ func (g *GXDLMSExtendedRegister) GetAttributeIndexToRead(all bool) []int {
 	return attributes
 }
 
+// GetNames returns localized attribute labels.
 func (g *GXDLMSExtendedRegister) GetNames() []string {
-	return []string{"Logical Name", "Value", "Scaler and Unit", "Status", "CaptureTime"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterValue", "CosemAccountRegisterScalerandUnit", "CosemAccountRegisterStatus", "CosemAccountRegisterCaptureTime")
 }
 
 // GetMethodNames returns the returns names of method indexes.
 func (g *GXDLMSExtendedRegister) GetMethodNames() []string {
-	return []string{"Reset"}
+	return cosemNames(g.Base(), "CosemAccountRegisterReset")
 }
 
+// GetAttributeCount returns the COSEM attribute count.
 func (g *GXDLMSExtendedRegister) GetAttributeCount() int {
 	return 5
 }
@@ -135,6 +130,7 @@ func (g *GXDLMSExtendedRegister) GetMethodCount() int {
 	return 1
 }
 
+// GetValue returns a value in its COSEM protocol representation.
 func (g *GXDLMSExtendedRegister) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	var ret any
 	var err error
@@ -143,13 +139,13 @@ func (g *GXDLMSExtendedRegister) GetValue(settings *settings.GXDLMSSettings, e *
 		return helpers.LogicalNameToBytes(g.LogicalName())
 	case 2:
 		// If client set new value.
-		if !settings.IsServer() && g.scaler != 1 && g.Value != nil {
+		if (settings == nil || !settings.IsServer()) && g.scaler != 0 && g.Value != nil {
 			dt, err := g.Base().GetDataType(2)
 			if err != nil {
 				return nil, err
 			}
 			if dt == enums.DataTypeNone && g.Value != nil {
-				dt, err := internal.GetDLMSDataType(reflect.TypeOf(g.Value))
+				dt, err = internal.GetDLMSDataType(reflect.TypeOf(g.Value))
 				if err != nil {
 					return nil, err
 				}
@@ -158,9 +154,9 @@ func (g *GXDLMSExtendedRegister) GetValue(settings *settings.GXDLMSSettings, e *
 					dt = enums.DataTypeNone
 				}
 			}
-			tmp := internal.AnyToDouble(e.Value) / g.Scaler()
+			tmp := internal.AnyToDouble(g.Value) / g.Scaler()
 			if dt != enums.DataTypeNone {
-				//TODO: tmp = Convert.ChangeType(tmp, internal.GetDataType(dt))
+				return internal.Convert(tmp, dt)
 			}
 			return tmp, nil
 		}
@@ -187,75 +183,54 @@ func (g *GXDLMSExtendedRegister) GetValue(settings *settings.GXDLMSSettings, e *
 	case 4:
 		return g.Status, nil
 	case 5:
-		return g.CaptureTime, nil
+		return *types.NewGXDateTimeFromTime(g.CaptureTime), nil
 	}
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return ret, err
 }
 
-func (g *GXDLMSExtendedRegister) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+// SetValue validates a complete protocol value before updating object state.
+func (g *GXDLMSExtendedRegister) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
+		return cosemSetLogicalName(g.Base(), e)
 	case 2:
-		if g.scaler != 1 && e.Value != nil && !e.User {
-			dt, err := internal.GetDLMSDataType(reflect.TypeOf(e.Value))
+		v := e.Value
+		if !e.User && (conf == nil || !conf.IsServer()) {
+			v, err = registerScaledValue(v, g.Scaler())
 			if err != nil {
-				return err
+				break
 			}
-			g.SetDataType(2, dt)
-			if settings.IsServer() {
-				g.Value = e.Value
-			} else {
-				g.Value = internal.AnyToDouble(e.Value) * g.Scaler()
-			}
-		} else {
-			g.Value = e.Value
 		}
+		g.Value = v
 	case 3:
-		if e.Value == nil {
-			g.scaler = 1
-			g.Unit = enums.UnitNone
-		} else {
-			arr := e.Value.(types.GXStructure)
-			if len(arr) != 2 {
-				return errors.New("setValue failed. Invalid scaler unit value.")
-			}
-			g.scaler = arr[0].(int8)
-			g.Unit = enums.Unit(arr[1].(types.GXEnum).Value)
+		var exponent int8
+		var unit enums.Unit
+		exponent, unit, err = registerScalerUnit(e.Value)
+		if err == nil {
+			g.scaler = exponent
+			g.Unit = unit
 		}
 	case 4:
 		g.Status = e.Value
 	case 5:
-		if _, ok := e.Value.([]byte); ok {
-			ret, err := internal.ChangeTypeFromByteArray(settings, e.Value.([]byte), enums.DataTypeDateTime)
-			if err != nil {
-				e.Error = enums.ErrorCodeReadWriteDenied
-			}
-			g.CaptureTime = ret.(types.GXDateTime).Value
-		} else if _, ok := e.Value.(string); ok {
-			e.Value, err = types.NewGXDateTimeFromString(e.Value.(string), nil)
-			if err != nil {
-				e.Error = enums.ErrorCodeReadWriteDenied
-			}
-		}
-		// Actaris meters might return nil.
-		if e.Value == nil {
-			g.CaptureTime = time.Time{}
-		} else {
-			g.CaptureTime = e.Value.(types.GXDateTime).Value.Local()
+		var dt types.GXDateTime
+		dt, err = registerAccountDate(conf, e.Value)
+		if err == nil {
+			g.CaptureTime = dt.Value
 		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
 }
 
+// Load restores the reference-compatible XML fields.
 func (g *GXDLMSExtendedRegister) Load(reader *GXXmlReader) error {
 	var err error
 	ret, err := reader.ReadElementContentAsInt("Unit", 0)
@@ -263,11 +238,11 @@ func (g *GXDLMSExtendedRegister) Load(reader *GXXmlReader) error {
 		return err
 	}
 	g.Unit = enums.Unit(ret)
-	ret, err = reader.ReadElementContentAsInt("Scaler", 1)
+	multiplier, err := reader.ReadElementContentAsDouble("Scaler", 1)
 	if err != nil {
 		return err
 	}
-	g.scaler = int8(ret)
+	g.SetScaler(multiplier)
 	g.Value, err = reader.ReadElementContentAsObject("Value", nil, g, 2)
 	if err != nil {
 		return err
@@ -284,12 +259,13 @@ func (g *GXDLMSExtendedRegister) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// Save writes the reference-compatible XML fields.
 func (g *GXDLMSExtendedRegister) Save(writer *GXXmlWriter) error {
 	err := writer.WriteElementString("Unit", int(g.Unit))
 	if err != nil {
 		return err
 	}
-	err = writer.WriteElementString("Scaler", g.scaler)
+	err = writer.WriteElementStringDouble("Scaler", g.Scaler(), 1)
 	if err != nil {
 		return err
 	}
@@ -302,26 +278,28 @@ func (g *GXDLMSExtendedRegister) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	dt, err = g.GetDataType(2)
+	dt, err = g.GetDataType(4)
 	if err != nil {
 		return err
 	}
-	udt = g.GetUIDataType(2)
+	udt = g.GetUIDataType(4)
 	err = writer.WriteElementObject("Status", g.Status, dt, udt)
 	if err != nil {
 		return err
 	}
-	err = writer.WriteElementString("CaptureTime", g.CaptureTime)
+	err = writer.WriteElementString("CaptureTime", *types.NewGXDateTimeFromTime(g.CaptureTime))
 	if err != nil {
 		return err
 	}
 	return err
 }
 
+// PostLoad resolves references after XML loading.
 func (g *GXDLMSExtendedRegister) PostLoad(reader *GXXmlReader) error {
 	return nil
 }
 
+// GetUIDataType returns the presentation type for an attribute.
 func (g *GXDLMSExtendedRegister) GetUIDataType(index int) enums.DataType {
 	if index == 5 {
 		return enums.DataTypeDateTime
@@ -329,10 +307,12 @@ func (g *GXDLMSExtendedRegister) GetUIDataType(index int) enums.DataType {
 	return g.Base().GetUIDataType(index)
 }
 
+// GetValues returns the current attributes in protocol order.
 func (g *GXDLMSExtendedRegister) GetValues() []any {
-	return []any{g.LogicalName(), g.Value, []any{g.Scaler, g.Unit}, g.Status, g.CaptureTime}
+	return []any{g.LogicalName(), g.Value, []any{g.Scaler(), g.Unit}, g.Status, g.CaptureTime}
 }
 
+// IsRead reports whether a readable attribute has already been retrieved.
 func (g *GXDLMSExtendedRegister) IsRead(index int) bool {
 	if index == 3 {
 		return g.Unit != 0
@@ -340,18 +320,19 @@ func (g *GXDLMSExtendedRegister) IsRead(index int) bool {
 	return g.Base().IsRead(index)
 }
 
+// GetDataType returns the wire type or an invalid-index error.
 func (g *GXDLMSExtendedRegister) GetDataType(index int) (enums.DataType, error) {
 	if index == 1 {
 		return enums.DataTypeOctetString, nil
 	}
 	if index == 2 {
-		return enums.DataTypeNone, nil
+		return registerInferredType(g.Base(), 2, g.Value)
 	}
 	if index == 3 {
 		return enums.DataTypeArray, nil
 	}
 	if index == 4 {
-		return g.Base().GetDataType(index)
+		return registerInferredType(g.Base(), index, g.Status)
 	}
 	if index == 5 {
 		return enums.DataTypeOctetString, nil
@@ -362,7 +343,7 @@ func (g *GXDLMSExtendedRegister) GetDataType(index int) (enums.DataType, error) 
 // NewGXDLMSExtendedRegister creates a new extended register object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSExtendedRegister(ln string, sn int16) (*GXDLMSExtendedRegister, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -376,3 +357,6 @@ func NewGXDLMSExtendedRegister(ln string, sn int16) (*GXDLMSExtendedRegister, er
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSExtendedRegister) GetMaxSupportedVersion() int { return 0 }

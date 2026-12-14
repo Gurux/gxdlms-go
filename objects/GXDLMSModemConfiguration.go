@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"strings"
@@ -45,14 +38,16 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSModemConfiguration
+// GXDLMSModemConfiguration models the COSEM scheduling or network interface.
 type GXDLMSModemConfiguration struct {
 	GXDLMSObject
+	// CommunicationSpeed stores the communication speed protocol value.
 	CommunicationSpeed enums.BaudRate
 
+	// InitialisationStrings stores the initialisation strings protocol value.
 	InitialisationStrings []GXDLMSModemInitialisation
 
+	// ModemProfile stores the modem profile protocol value.
 	ModemProfile []string
 }
 
@@ -61,6 +56,7 @@ func (g *GXDLMSModemConfiguration) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// DefaultProfiles returns a fresh copy of the standard modem response strings.
 func (g *GXDLMSModemConfiguration) DefaultProfiles() []string {
 	return []string{"OK", "CONNECT", "RING", "NO CARRIER", "ERROR", "CONNECT 1200", "NO DIAL TONE", "BUSY", "NO ANSWER", "CONNECT 600", "CONNECT 2400", "CONNECT 4800", "CONNECT 9600", "CONNECT 14 400", "CONNECT 28 800", "CONNECT 33 600", "CONNECT 56 000"}
 }
@@ -98,12 +94,12 @@ func (g *GXDLMSModemConfiguration) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSModemConfiguration) GetNames() []string {
-	return []string{"Logical Name", "Communication Speed", "Initialisation Strings", "Modem Profile"}
+	return cosemNames(&g.GXDLMSObject, "AuditModemConfigurationAttributeLogicalName", "AuditModemConfigurationAttributeCommunicationSpeed", "AuditModemConfigurationAttributeInitialisationStrings", "AuditModemConfigurationAttributeModemProfile")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSModemConfiguration) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -150,7 +146,9 @@ func (g *GXDLMSModemConfiguration) GetValue(settings *settings.GXDLMSSettings, e
 		if g.InitialisationStrings != nil {
 			cnt = len(g.InitialisationStrings)
 		}
-		types.SetObjectCount(cnt, data)
+		if err := types.SetObjectCount(cnt, data); err != nil {
+			return nil, err
+		}
 		if cnt != 0 {
 			for _, it := range g.InitialisationStrings {
 				err = data.SetUint8(uint8(enums.DataTypeStructure))
@@ -187,7 +185,9 @@ func (g *GXDLMSModemConfiguration) GetValue(settings *settings.GXDLMSSettings, e
 		if g.ModemProfile != nil {
 			cnt = len(g.ModemProfile)
 		}
-		types.SetObjectCount(cnt, data)
+		if err := types.SetObjectCount(cnt, data); err != nil {
+			return nil, err
+		}
 		if cnt != 0 {
 			for _, it := range g.ModemProfile {
 				err = internal.SetData(settings, data, enums.DataTypeOctetString, []byte(it))
@@ -211,51 +211,70 @@ func (g *GXDLMSModemConfiguration) GetValue(settings *settings.GXDLMSSettings, e
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSModemConfiguration) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
+func (g *GXDLMSModemConfiguration) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
 		}
-		err = g.SetLogicalName(ln)
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index == 2 {
+		n, err := cosemUint(e.Value, 8)
 		if err != nil {
 			return err
 		}
-	case 2:
-		g.CommunicationSpeed = enums.BaudRate(e.Value.(types.GXEnum).Value)
-	case 3:
-		g.InitialisationStrings = nil
-		if e.Value != nil {
-			items := []GXDLMSModemInitialisation{}
-			for _, tmp := range e.Value.(types.GXArray) {
-				it := tmp.(types.GXStructure)
-				item := GXDLMSModemInitialisation{}
-				item.Request = string(it[0].([]byte))
-				item.Response = string(it[1].([]byte))
-				if len(it) > 2 {
-					item.Delay = it[2].(uint16)
-				}
-				items = append(items, item)
-			}
-			g.InitialisationStrings = items
-		}
-	case 4:
-		g.ModemProfile = nil
-		if e.Value != nil {
-			items := []string{}
-			for _, it := range e.Value.(types.GXArray) {
-				ret, err := internal.ChangeTypeFromByteArray(settings, it.([]byte), enums.DataTypeString)
-				if err != nil {
-					return err
-				}
-				items = append(items, strings.TrimSpace(ret.(string)))
-			}
-			g.ModemProfile = items
-		}
-	default:
-		e.Error = enums.ErrorCodeReadWriteDenied
+		g.CommunicationSpeed = enums.BaudRate(n)
+		return nil
 	}
+	if e.Index != 3 && e.Index != 4 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	rows, err := cosemArray(e.Value)
+	if err != nil {
+		return err
+	}
+	if e.Index == 4 {
+		items := make([]string, 0, len(rows))
+		for _, row := range rows {
+			b, err := cosemBytes(row)
+			if err != nil {
+				return err
+			}
+			items = append(items, strings.TrimSpace(string(b)))
+		}
+		g.ModemProfile = items
+		return nil
+	}
+	items := make([]GXDLMSModemInitialisation, 0, len(rows))
+	for _, row := range rows {
+		a, err := cosemArray(row)
+		if err != nil {
+			return err
+		}
+		if len(a) != 2 && len(a) != 3 {
+			return errLPWANInvalidValue
+		}
+		req, err := cosemBytes(a[0])
+		if err != nil {
+			return err
+		}
+		response, err := cosemBytes(a[1])
+		if err != nil {
+			return err
+		}
+		delay := uint64(0)
+		if len(a) == 3 {
+			delay, err = cosemUint(a[2], 16)
+			if err != nil {
+				return err
+			}
+		}
+		items = append(items, GXDLMSModemInitialisation{Request: string(req), Response: string(response), Delay: uint16(delay)})
+	}
+	g.InitialisationStrings = items
 	return nil
 }
 
@@ -281,6 +300,7 @@ func (g *GXDLMSModemConfiguration) Load(reader *GXXmlReader) error {
 		return err
 	}
 	g.CommunicationSpeed = enums.BaudRate(ret)
+	g.InitialisationStrings = nil
 	b, err := reader.IsStartElementNamed("InitialisationStrings", true)
 	if err != nil {
 		return err
@@ -307,8 +327,17 @@ func (g *GXDLMSModemConfiguration) Load(reader *GXXmlReader) error {
 			it.Delay = uint16(ret)
 			// Add the initialisation string to the list
 			g.InitialisationStrings = append(g.InitialisationStrings, it)
+			if err = reader.ReadEndElement("Initialisation"); err != nil {
+				return err
+			}
+			b, err = reader.IsStartElementNamed("Initialisation", true)
+			if err != nil {
+				return err
+			}
 		}
-		reader.ReadEndElement("InitialisationStrings")
+		if err := reader.ReadEndElement("InitialisationStrings"); err != nil {
+			return err
+		}
 	}
 	ret2, err := reader.ReadElementContentAsString("ModemProfile", "")
 	if err != nil {
@@ -328,10 +357,14 @@ func (g *GXDLMSModemConfiguration) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("InitialisationStrings")
+	if err := writer.WriteStartElement("InitialisationStrings"); err != nil {
+		return err
+	}
 	if g.InitialisationStrings != nil {
 		for _, it := range g.InitialisationStrings {
-			writer.WriteStartElement("Initialisation")
+			if err := writer.WriteStartElement("Initialisation"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Request", it.Request)
 			if err != nil {
 				return err
@@ -344,10 +377,14 @@ func (g *GXDLMSModemConfiguration) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	str := ""
 	if g.ModemProfile != nil {
 		str = strings.Join(g.ModemProfile, ";")
@@ -408,6 +445,7 @@ func NewGXDLMSModemConfiguration(ln string, sn int16) (*GXDLMSModemConfiguration
 		return nil, err
 	}
 	return &GXDLMSModemConfiguration{
+		InitialisationStrings: []GXDLMSModemInitialisation{}, ModemProfile: []string{"OK", "CONNECT", "RING", "NO CARRIER", "ERROR", "CONNECT 1200", "NO DIAL TONE", "BUSY", "NO ANSWER", "CONNECT 600", "CONNECT 2400", "CONNECT 4800", "CONNECT 9600", "CONNECT 14 400", "CONNECT 28 800", "CONNECT 33 600", "CONNECT 56 000"},
 		GXDLMSObject: GXDLMSObject{
 			objectType:  enums.ObjectTypeModemConfiguration,
 			logicalName: ln,
@@ -415,3 +453,6 @@ func NewGXDLMSModemConfiguration(ln string, sn int16) (*GXDLMSModemConfiguration
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSModemConfiguration) GetMaxSupportedVersion() int { return 0 }

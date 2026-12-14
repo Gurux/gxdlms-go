@@ -1,45 +1,37 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
 	"reflect"
 	"time"
 
-	"github.com/Gurux/gxcommon-go"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
 	"github.com/Gurux/gxdlms-go/internal/helpers"
@@ -47,17 +39,16 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSParameterMonitor
+// GXDLMSParameterMonitor represents the corresponding COSEM account or register interface.
 type GXDLMSParameterMonitor struct {
 	GXDLMSObject
 	// Changed parameter.
 	ChangedParameter *GXDLMSTarget
 
-	// Capture time.
+	// CaptureTime capture time.
 	CaptureTime time.Time
 
-	// Changed Parameter
+	// Parameters changed Parameter
 	Parameters []GXDLMSTarget
 }
 
@@ -72,49 +63,26 @@ func (g *GXDLMSParameterMonitor) Base() *GXDLMSObject {
 //
 //	settings: DLMS settings.
 //	e: Invoke parameters.
-func (g *GXDLMSParameterMonitor) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
+func (g *GXDLMSParameterMonitor) Invoke(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	if e.Index != 1 && e.Index != 2 {
 		e.Error = enums.ErrorCodeReadWriteDenied
-	} else {
-		if e.Index == 1 {
-			tmp := e.Parameters.(types.GXStructure)
-			ot := enums.ObjectType(tmp[0].(uint16))
-			ln, err := helpers.ToLogicalName(tmp[1].([]byte))
-			if err != nil {
-				return nil, err
+		return nil, nil
+	}
+	target, err := registerAccountTarget(conf, e.Parameters, false)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, err
+	}
+	for i, it := range g.Parameters {
+		if it.Target.Base().ObjectType() == target.Target.Base().ObjectType() && it.Target.Base().LogicalName() == target.Target.Base().LogicalName() && it.AttributeIndex == target.AttributeIndex {
+			if e.Index == 2 {
+				g.Parameters = append(g.Parameters[:i], g.Parameters[i+1:]...)
 			}
-			index := uint8(tmp[2].(int8))
-			for _, item := range g.Parameters {
-				if item.Target.Base().ObjectType() == ot && item.Target.Base().LogicalName() == ln && item.AttributeIndex == index {
-					internal.Remove(g.Parameters, item)
-					break
-				}
-			}
-			it := GXDLMSTarget{}
-			it.Target = getObjectCollection(settings.Objects).FindByLN(ot, ln)
-			if it.Target == nil {
-				it.Target, err = CreateObject(ot, ln, 0)
-				if err != nil {
-					return nil, err
-				}
-			}
-			it.AttributeIndex = index
-			g.Parameters = append(g.Parameters, it)
-		} else if e.Index == 2 {
-			tmp := e.Parameters.(types.GXStructure)
-			ot := enums.ObjectType(tmp[0].(uint16))
-			ln, err := helpers.ToLogicalName(tmp[1].([]byte))
-			if err != nil {
-				return nil, err
-			}
-			index := tmp[2].(byte)
-			for _, item := range g.Parameters {
-				if item.Target.Base().ObjectType() == ot && item.Target.Base().LogicalName() == ln && item.AttributeIndex == index {
-					internal.Remove(g.Parameters, item)
-					break
-				}
-			}
+			return nil, nil
 		}
+	}
+	if e.Index == 1 {
+		g.Parameters = append(g.Parameters, target)
 	}
 	return nil, nil
 }
@@ -152,12 +120,12 @@ func (g *GXDLMSParameterMonitor) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSParameterMonitor) GetNames() []string {
-	return []string{"Logical Name", "ChangedParameter", "CaptureTime", "Parameters"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterChangedParameter", "CosemAccountRegisterCaptureTime", "CosemAccountRegisterParameters")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSParameterMonitor) GetMethodNames() []string {
-	return []string{"Add parameter", "Delete parameter"}
+	return cosemNames(g.Base(), "CosemAccountRegisterAddparameter", "CosemAccountRegisterDeleteparameter")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -263,7 +231,7 @@ func (g *GXDLMSParameterMonitor) GetValue(settings *settings.GXDLMSSettings, e *
 					return nil, err
 				}
 			} else {
-				err = data.SetUint8(uint8(len(g.Parameters)))
+				err = types.SetObjectCount(len(g.Parameters), data)
 				if err != nil {
 					return nil, err
 				}
@@ -309,86 +277,52 @@ func (g *GXDLMSParameterMonitor) GetValue(settings *settings.GXDLMSSettings, e *
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSParameterMonitor) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
+func (g *GXDLMSParameterMonitor) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSParameterMonitor) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
+		return cosemSetLogicalName(g.Base(), e)
 	case 2:
-		g.ChangedParameter = &GXDLMSTarget{}
-		if tmp, ok := e.Value.(types.GXStructure); ok {
-			if len(tmp) != 4 {
-				return errors.New("Invalid structure format.")
-			}
-			ot := enums.ObjectType(tmp[0].(uint16))
-			ln, err := helpers.ToLogicalName(tmp[1].([]byte))
+		if e.Value == nil {
+			g.ChangedParameter = &GXDLMSTarget{}
+			return nil
+		}
+		v, err := registerAccountTarget(conf, e.Value, true)
+		if err != nil {
+			return err
+		}
+		g.ChangedParameter = &v
+	case 3:
+		v, err := registerAccountDate(conf, e.Value)
+		if err != nil {
+			return err
+		}
+		g.CaptureTime = v.Value
+	case 4:
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		items := make([]GXDLMSTarget, 0, len(rows))
+		for _, row := range rows {
+			v, err := registerAccountTarget(conf, row, false)
 			if err != nil {
 				return err
 			}
-			g.ChangedParameter.Target = getObjectCollection(settings.Objects).FindByLN(ot, ln)
-			if g.ChangedParameter.Target == nil {
-				g.ChangedParameter.Target, err = CreateObject(ot, ln, 0)
-				if err != nil {
-					return err
-				}
-			}
-			g.ChangedParameter.AttributeIndex = uint8(tmp[2].(int8))
-			g.ChangedParameter.Value = tmp[3]
+			items = append(items, v)
 		}
-	case 3:
-		if e.Value == nil {
-			g.CaptureTime = time.Time{}
-		} else {
-			if v, ok := e.Value.([]byte); ok {
-				e.Value, err = internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-				if err != nil {
-					return err
-				}
-			} else if v, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(v, nil)
-				if err != nil {
-					return err
-				}
-			}
-			if v, ok := e.Value.(types.GXDateTime); ok {
-				g.CaptureTime = v.Value
-			} else {
-				return gxcommon.ErrInvalidArgument
-			}
-		}
-	case 4:
-		g.Parameters = g.Parameters[:0]
-		if e.Value != nil {
-			for _, it := range e.Value.(types.GXArray) {
-				tmp := it.(types.GXStructure)
-				if len(tmp) != 3 {
-					return errors.New("Invalid structure format.")
-				}
-				obj := GXDLMSTarget{}
-				ot := enums.ObjectType(tmp[0].(uint16))
-				ln, err := helpers.ToLogicalName(tmp[1].([]byte))
-				if err != nil {
-					return err
-				}
-				obj.Target = getObjectCollection(settings.Objects).FindByLN(ot, ln)
-				if obj.Target == nil {
-					obj.Target, err = CreateObject(ot, ln, 0)
-					if err != nil {
-						return err
-					}
-				}
-				obj.AttributeIndex = uint8(tmp[2].(int8))
-				g.Parameters = append(g.Parameters, obj)
-			}
-		}
+		g.Parameters = items
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
-	return err
+	return nil
 }
 
 // Load returns the load object content from XML.
@@ -409,7 +343,9 @@ func (g *GXDLMSParameterMonitor) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		g.ChangedParameter.Target = getObjectCollection(reader.Objects).FindByLN(ot, ln)
+		if reader.Objects != nil {
+			g.ChangedParameter.Target = reader.Objects.FindByLN(ot, ln)
+		}
 		if g.ChangedParameter.Target == nil {
 			g.ChangedParameter.Target, err = CreateObject(ot, ln, 0)
 			if err != nil {
@@ -424,7 +360,9 @@ func (g *GXDLMSParameterMonitor) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		reader.ReadEndElement("ChangedParameter")
+		if err := reader.ReadEndElement("ChangedParameter"); err != nil {
+			return err
+		}
 	}
 	ret, err := reader.ReadElementContentAsGXDateTime("Time")
 	if err != nil {
@@ -464,7 +402,9 @@ func (g *GXDLMSParameterMonitor) Load(reader *GXXmlReader) error {
 			}
 			g.Parameters = append(g.Parameters, obj)
 		}
-		reader.ReadEndElement("Parameters")
+		if err := reader.ReadEndElement("Parameters"); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -475,7 +415,9 @@ func (g *GXDLMSParameterMonitor) Load(reader *GXXmlReader) error {
 //
 //	writer: XML writer.
 func (g *GXDLMSParameterMonitor) Save(writer *GXXmlWriter) error {
-	writer.WriteStartElement("ChangedParameter")
+	if err := writer.WriteStartElement("ChangedParameter"); err != nil {
+		return err
+	}
 	if g.ChangedParameter != nil && g.ChangedParameter.Target != nil {
 		err := writer.WriteElementString("Type", int(g.ChangedParameter.Target.Base().ObjectType()))
 		if err != nil {
@@ -494,15 +436,21 @@ func (g *GXDLMSParameterMonitor) Save(writer *GXXmlWriter) error {
 			return err
 		}
 	}
-	writer.WriteEndElement()
-	err := writer.WriteElementString("Time", g.CaptureTime)
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	err := writer.WriteElementString("Time", *types.NewGXDateTimeFromTime(g.CaptureTime))
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("Parameters")
-	if g.Parameters != nil && len(g.Parameters) != 0 {
+	if err := writer.WriteStartElement("Parameters"); err != nil {
+		return err
+	}
+	if len(g.Parameters) != 0 {
 		for _, it := range g.Parameters {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Type", int(it.Target.Base().ObjectType()))
 			if err != nil {
 				return err
@@ -515,10 +463,14 @@ func (g *GXDLMSParameterMonitor) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return err
 }
 
@@ -528,6 +480,19 @@ func (g *GXDLMSParameterMonitor) Save(writer *GXXmlWriter) error {
 //
 //	reader: XML reader.
 func (g *GXDLMSParameterMonitor) PostLoad(reader *GXXmlReader) error {
+	if reader.Objects != nil {
+		resolve := func(target *GXDLMSTarget) {
+			if target != nil && target.Target != nil {
+				if loaded := reader.Objects.FindByLN(target.Target.Base().ObjectType(), target.Target.Base().LogicalName()); loaded != nil {
+					target.Target = loaded
+				}
+			}
+		}
+		resolve(g.ChangedParameter)
+		for i := range g.Parameters {
+			resolve(&g.Parameters[i])
+		}
+	}
 	return nil
 }
 
@@ -618,7 +583,7 @@ func (g *GXDLMSParameterMonitor) GetDataType(index int) (enums.DataType, error) 
 	case 4:
 		ret = enums.DataTypeArray
 	default:
-		err = errors.New("GetDataType failed. Invalid attribute index.")
+		err = errors.New("getDataType failed. Invalid attribute index")
 	}
 	return ret, err
 }
@@ -638,5 +603,9 @@ func NewGXDLMSParameterMonitor(ln string, sn int16) (*GXDLMSParameterMonitor, er
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		ChangedParameter: &GXDLMSTarget{}, Parameters: []GXDLMSTarget{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSParameterMonitor) GetMaxSupportedVersion() int { return 0 }

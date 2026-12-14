@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -36,7 +36,7 @@
 
 import "github.com/Gurux/gxdlms-go/types"
 
-// Push confirmation parameters.
+// GXPushConfirmationParameter push confirmation parameters.
 type GXPushConfirmationParameter struct {
 	// Confirmation start date. Fields of date-time not specified are not used.
 	StartDate types.GXDateTime

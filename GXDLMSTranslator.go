@@ -1,45 +1,41 @@
-package dlms
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+package dlms
 
 import (
 	"crypto/ecdsa"
+	"encoding/hex"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
+	"io"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -51,8 +47,15 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// This class is used to translate DLMS frame or PDU to xml.
+// GXDLMSTranslator translates DLMS frames, PDUs and typed data to and from XML.
 type GXDLMSTranslator struct {
+	// Keys contains private keys and certificates available for protected XML.
+	Keys []*types.GXKeyValuePair[*types.GXPkcs8, *types.GXx509Certificate]
+	// OnKeys resolves a missing asymmetric key for a translation operation.
+	OnKeys settings.KeyEventHandler
+	// OnCrypto optionally performs cryptographic operations outside the library.
+	OnCrypto settings.CryptoEventHandler
+
 	systemTitle []byte
 
 	sAck uint16
@@ -135,6 +138,7 @@ type GXDLMSTranslator struct {
 	authenticationKey []byte
 }
 
+// OutputType reports the configured XML vocabulary.
 func (g *GXDLMSTranslator) OutputType() enums.TranslatorOutputType {
 	return g.outputType
 }
@@ -150,7 +154,7 @@ func (g *GXDLMSTranslator) SetSystemTitle(value []byte) error {
 		if len(value) == 0 {
 			value = nil
 		} else if len(value) != 8 {
-			return errors.New("Invalid system title. System title size is 8 bytes.")
+			return errors.New("invalid system title. System title size is 8 bytes")
 		}
 	}
 	g.systemTitle = value
@@ -168,7 +172,7 @@ func (g *GXDLMSTranslator) SetServerSystemTitle(value []byte) error {
 		if len(value) == 0 {
 			value = nil
 		} else if len(value) != 8 {
-			return errors.New("Invalid server system title. Server system title size is 8 bytes.")
+			return errors.New("invalid server system title. Server system title size is 8 bytes")
 		}
 	}
 	g.serverSystemTitle = value
@@ -185,8 +189,8 @@ func (g *GXDLMSTranslator) SetDedicatedKey(value []byte) error {
 	if value != nil {
 		if len(value) == 0 {
 			value = nil
-		} else if !((g.SecuritySuite != enums.SecuritySuite2 && len(value) == 16) || (g.SecuritySuite == enums.SecuritySuite2 && len(value) == 32)) {
-			return errors.New("Invalid dedicated key. Dedicated key size is 16 bytes.")
+		} else if (g.SecuritySuite != enums.SecuritySuite2 && len(value) != 16) || (g.SecuritySuite == enums.SecuritySuite2 && len(value) != 32) {
+			return errors.New("invalid dedicated key. Dedicated key size is 16 bytes")
 		}
 	}
 	g.dedicatedKey = value
@@ -203,8 +207,8 @@ func (g *GXDLMSTranslator) SetBlockCipherKey(value []byte) error {
 	if value != nil {
 		if len(value) == 0 {
 			value = nil
-		} else if !((g.SecuritySuite != enums.SecuritySuite2 && len(value) == 16) || (g.SecuritySuite == enums.SecuritySuite2 && len(value) == 32)) {
-			return errors.New("Invalid block cipher key. Block cipher key size is 16 bytes.")
+		} else if (g.SecuritySuite != enums.SecuritySuite2 && len(value) != 16) || (g.SecuritySuite == enums.SecuritySuite2 && len(value) != 32) {
+			return errors.New("invalid block cipher key. Block cipher key size is 16 bytes")
 		}
 	}
 	g.blockCipherKey = value
@@ -221,8 +225,8 @@ func (g *GXDLMSTranslator) SetAuthenticationKey(value []byte) error {
 	if value != nil {
 		if len(value) == 0 {
 			value = nil
-		} else if !((g.SecuritySuite != enums.SecuritySuite2 && len(value) == 16) || (g.SecuritySuite == enums.SecuritySuite2 && len(value) == 32)) {
-			return errors.New("Invalid authentication key. Authentication key size is 16 bytes.")
+		} else if (g.SecuritySuite != enums.SecuritySuite2 && len(value) != 16) || (g.SecuritySuite == enums.SecuritySuite2 && len(value) != 32) {
+			return errors.New("invalid authentication key. Authentication key size is 16 bytes")
 		}
 	}
 	g.authenticationKey = value
@@ -258,21 +262,35 @@ func (g *GXDLMSTranslator) GetTags(type_ enums.TranslatorOutputType, list map[in
 	}
 	// Simple is not case sensitive.
 	lowercase := type_ == enums.TranslatorOutputTypeSimpleXML
-	for k, v := range list {
+	keys := make([]int, 0, len(list))
+	for k := range list {
+		keys = append(keys, k)
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(keys)))
+	for _, k := range keys {
+		v := list[k]
 		str := v
 		if lowercase {
 			str = strings.ToLower(str)
 		}
-		_, ok := g.tagsByName[str]
+		_, ok := tagsByName[str]
 		if !ok {
-			g.tagsByName[str] = k
+			tagsByName[str] = k
 		}
 	}
 }
 
-func (g *GXDLMSTranslator) GetCiphering(settings *settings.GXDLMSSettings, force bool) {
-	if !(force || g.Security != enums.SecurityNone) {
-		settings.Cipher = nil
+// GetCiphering copies keys and cryptographic callbacks into an operation settings instance.
+func (g *GXDLMSTranslator) GetCiphering(conf *settings.GXDLMSSettings, force bool) {
+	conf.Keys = g.Keys
+	if g.OnKeys != nil {
+		conf.KeyHandler = func(_ any, args *settings.GXCryptoKeyParameter) error { return g.OnKeys(g, args) }
+	}
+	if g.OnCrypto != nil {
+		conf.CryptoHandler = func(_ any, args *settings.GXCryptoKeyParameter) error { return g.OnCrypto(g, args) }
+	}
+	if !force && g.Security == enums.SecurityNone {
+		conf.Cipher = nil
 		return
 	}
 
@@ -293,21 +311,23 @@ func (g *GXDLMSTranslator) GetCiphering(settings *settings.GXDLMSSettings, force
 		_ = c.SetDedicatedKey(g.dedicatedKey)
 	}
 	if g.UseGeneralProtection {
-		settings.ProposedConformance |= enums.ConformanceGeneralProtection
-		settings.NegotiatedConformance |= enums.ConformanceGeneralProtection
+		conf.ProposedConformance |= enums.ConformanceGeneralProtection
+		conf.NegotiatedConformance |= enums.ConformanceGeneralProtection
 	} else {
-		settings.ProposedConformance &= ^enums.ConformanceGeneralProtection
-		settings.NegotiatedConformance &= ^enums.ConformanceGeneralProtection
+		conf.ProposedConformance &= ^enums.ConformanceGeneralProtection
+		conf.NegotiatedConformance &= ^enums.ConformanceGeneralProtection
 	}
 	if len(g.serverSystemTitle) != 0 {
-		settings.SetSourceSystemTitle(g.serverSystemTitle)
+		conf.SetSourceSystemTitle(g.serverSystemTitle)
 	}
 	_ = c.SetSigningKeyPair(g.SigningKeyPair)
 	_ = c.SetKeyAgreementKeyPair(g.KeyAgreementKeyPair)
 	_ = c.SetTLSKeyPair(g.TlsKeyPair)
-	settings.Cipher = c
+	_ = c.SetEphemeralKeyPair(g.EphemeralKeyPair)
+	conf.Cipher = c
 }
 
+// CheckFrame tracks HDLC sequence numbers and emits diagnostic XML comments.
 func (g *GXDLMSTranslator) CheckFrame(frame uint8, xml *settings.GXDLMSTranslatorStructure) {
 	appendComment := func(comment string) {
 		if xml != nil {
@@ -433,77 +453,78 @@ func (g *GXDLMSTranslator) CheckFrame(frame uint8, xml *settings.GXDLMSTranslato
 	}
 }
 
+// UpdateAddress copies message source and target addresses according to command direction.
 func (g *GXDLMSTranslator) UpdateAddress(settings *settings.GXDLMSSettings, msg *GXDLMSTranslatorMessage) {
 	reply := false
 	switch msg.Command {
-	case enums.CommandReadRequest:
-	case enums.CommandWriteRequest:
-	case enums.CommandGetRequest:
-	case enums.CommandSetRequest:
-	case enums.CommandMethodRequest:
-	case enums.CommandSnrm:
-	case enums.CommandAarq:
-	case enums.CommandDisconnectRequest:
-	case enums.CommandReleaseRequest:
-	case enums.CommandAccessRequest:
-	case enums.CommandGloGetRequest:
-	case enums.CommandGloSetRequest:
-	case enums.CommandGloMethodRequest:
-	case enums.CommandGloInitiateRequest:
-	case enums.CommandGloReadRequest:
-	case enums.CommandGloWriteRequest:
-	case enums.CommandDedInitiateRequest:
-	case enums.CommandDedReadRequest:
-	case enums.CommandDedWriteRequest:
-	case enums.CommandDedGetRequest:
-	case enums.CommandDedSetRequest:
-	case enums.CommandDedMethodRequest:
-	case enums.CommandGatewayRequest:
-	case enums.CommandDiscoverRequest:
-	case enums.CommandRegisterRequest:
-	case enums.CommandPingRequest:
+	case enums.CommandReadRequest,
+		enums.CommandWriteRequest,
+		enums.CommandGetRequest,
+		enums.CommandSetRequest,
+		enums.CommandMethodRequest,
+		enums.CommandSnrm,
+		enums.CommandAarq,
+		enums.CommandDisconnectRequest,
+		enums.CommandReleaseRequest,
+		enums.CommandAccessRequest,
+		enums.CommandGloGetRequest,
+		enums.CommandGloSetRequest,
+		enums.CommandGloMethodRequest,
+		enums.CommandGloInitiateRequest,
+		enums.CommandGloReadRequest,
+		enums.CommandGloWriteRequest,
+		enums.CommandDedInitiateRequest,
+		enums.CommandDedReadRequest,
+		enums.CommandDedWriteRequest,
+		enums.CommandDedGetRequest,
+		enums.CommandDedSetRequest,
+		enums.CommandDedMethodRequest,
+		enums.CommandGatewayRequest,
+		enums.CommandDiscoverRequest,
+		enums.CommandRegisterRequest,
+		enums.CommandPingRequest:
 		reply = false
-		break
-	case enums.CommandReadResponse:
-	case enums.CommandWriteResponse:
-	case enums.CommandGetResponse:
-	case enums.CommandSetResponse:
-	case enums.CommandMethodResponse:
-	case enums.CommandDisconnectMode:
-	case enums.CommandUnacceptableFrame:
-	case enums.CommandUa:
-	case enums.CommandAare:
-	case enums.CommandReleaseResponse:
-	case enums.CommandConfirmedServiceError:
-	case enums.CommandExceptionResponse:
-	case enums.CommandAccessResponse:
-	case enums.CommandDataNotification:
-	case enums.CommandGloGetResponse:
-	case enums.CommandGloSetResponse:
-	case enums.CommandGloEventNotification:
-	case enums.CommandGloMethodResponse:
-	case enums.CommandGloInitiateResponse:
-	case enums.CommandGloReadResponse:
-	case enums.CommandGloWriteResponse:
-	case enums.CommandGloConfirmedServiceError:
-	case enums.CommandGloInformationReport:
-	case enums.CommandInformationReport:
-	case enums.CommandEventNotification:
-	case enums.CommandDedInitiateResponse:
-	case enums.CommandDedReadResponse:
-	case enums.CommandDedWriteResponse:
-	case enums.CommandDedConfirmedServiceError:
-	case enums.CommandDedUnconfirmedWriteRequest:
-	case enums.CommandDedInformationReport:
-	case enums.CommandDedGetResponse:
-	case enums.CommandDedSetResponse:
-	case enums.CommandDedEventNotification:
-	case enums.CommandDedMethodResponse:
-	case enums.CommandGatewayResponse:
-	case enums.CommandDiscoverReport:
-	case enums.CommandPingResponse:
+
+	case enums.CommandReadResponse,
+		enums.CommandWriteResponse,
+		enums.CommandGetResponse,
+		enums.CommandSetResponse,
+		enums.CommandMethodResponse,
+		enums.CommandDisconnectMode,
+		enums.CommandUnacceptableFrame,
+		enums.CommandUa,
+		enums.CommandAare,
+		enums.CommandReleaseResponse,
+		enums.CommandConfirmedServiceError,
+		enums.CommandExceptionResponse,
+		enums.CommandAccessResponse,
+		enums.CommandDataNotification,
+		enums.CommandGloGetResponse,
+		enums.CommandGloSetResponse,
+		enums.CommandGloEventNotification,
+		enums.CommandGloMethodResponse,
+		enums.CommandGloInitiateResponse,
+		enums.CommandGloReadResponse,
+		enums.CommandGloWriteResponse,
+		enums.CommandGloConfirmedServiceError,
+		enums.CommandGloInformationReport,
+		enums.CommandInformationReport,
+		enums.CommandEventNotification,
+		enums.CommandDedInitiateResponse,
+		enums.CommandDedReadResponse,
+		enums.CommandDedWriteResponse,
+		enums.CommandDedConfirmedServiceError,
+		enums.CommandDedUnconfirmedWriteRequest,
+		enums.CommandDedInformationReport,
+		enums.CommandDedGetResponse,
+		enums.CommandDedSetResponse,
+		enums.CommandDedEventNotification,
+		enums.CommandDedMethodResponse,
+		enums.CommandGatewayResponse,
+		enums.CommandDiscoverReport,
+		enums.CommandPingResponse:
 		reply = true
-		break
+
 	}
 	if reply {
 		msg.TargetAddress = settings.ClientAddress
@@ -514,6 +535,7 @@ func (g *GXDLMSTranslator) UpdateAddress(settings *settings.GXDLMSSettings, msg 
 	}
 }
 
+// GetUa decodes HDLC negotiation parameters from the supplied information field.
 func (g *GXDLMSTranslator) GetUa(data *types.GXByteBuffer, xml *settings.GXDLMSTranslatorStructure) error {
 	if _, err := data.Uint8(); err != nil { // Format ID.
 		return err
@@ -553,13 +575,13 @@ func (g *GXDLMSTranslator) GetUa(data *types.GXByteBuffer, xml *settings.GXDLMST
 
 		switch id {
 		case internal.HDLCInfoMaxInfoTX:
-			xml.AppendLine("MaxInfoTX", "Value", value)
+			xml.AppendLine("MaxInfoTX", "Value", fmt.Sprint(value))
 		case internal.HDLCInfoMaxInfoRX:
-			xml.AppendLine("MaxInfoRX", "Value", value)
+			xml.AppendLine("MaxInfoRX", "Value", fmt.Sprint(value))
 		case internal.HDLCInfoWindowSizeTX:
-			xml.AppendLine("WindowSizeTX", "Value", value)
+			xml.AppendLine("WindowSizeTX", "Value", fmt.Sprint(value))
 		case internal.HDLCInfoWindowSizeRX:
-			xml.AppendLine("WindowSizeRX", "Value", value)
+			xml.AppendLine("WindowSizeRX", "Value", fmt.Sprint(value))
 		default:
 			return errors.New("invalid UA response")
 		}
@@ -567,12 +589,19 @@ func (g *GXDLMSTranslator) GetUa(data *types.GXByteBuffer, xml *settings.GXDLMST
 	return nil
 }
 
+// PduToXmlInternal converts a PDU and records any error in the supplied message.
 func (g *GXDLMSTranslator) PduToXmlInternal(value *types.GXByteBuffer, omitDeclaration bool, omitNameSpace bool, arg *GXDLMSTranslatorMessage) string {
-	//TODO: 	xml := settings.NewGXDLMSTranslatorStructure(g.outputType, omitNameSpace, g.Hex, g.ShowStringAsHex, g.Comments, g.tags)
-	//TODO: return PduToXml(xml, value, omitDeclaration, omitNameSpace, true, arg)
-	return ""
+	g.ensureTags()
+	structure := settings.NewGXDLMSTranslatorStructure(g.outputType, omitNameSpace, g.Hex, g.ShowStringAsHex, g.Comments, g.tags)
+	result, err := g.pduToXml(structure, value, omitDeclaration, omitNameSpace, true, arg)
+	if arg != nil {
+		arg.exception = err
+		arg.Xml = result
+	}
+	return result
 }
 
+// HandleDiscoverRequest decodes PLC discovery request fields into the reply XML.
 func (g *GXDLMSTranslator) HandleDiscoverRequest(data *GXReplyData) {
 	if data == nil || data.Data == nil || data.Xml() == nil {
 		return
@@ -603,6 +632,7 @@ func (g *GXDLMSTranslator) HandleDiscoverRequest(data *GXReplyData) {
 	data.Xml().AppendLine("ICEqualCredit", "Value", icEqualCredit)
 }
 
+// HandleRegisterRequest decodes PLC registration system titles and MAC addresses.
 func (g *GXDLMSTranslator) HandleRegisterRequest(interfaceType enums.InterfaceType, data *GXReplyData) {
 	if data == nil || data.Data == nil || data.Xml() == nil {
 		return
@@ -639,6 +669,7 @@ func (g *GXDLMSTranslator) HandleRegisterRequest(interfaceType enums.InterfaceTy
 	}
 }
 
+// HandleDiscoverResponse decodes PLC discovery report titles and its optional alarm descriptor.
 func (g *GXDLMSTranslator) HandleDiscoverResponse(settings *settings.GXDLMSSettings, data *GXReplyData) {
 	if settings == nil || data == nil || data.Data == nil || data.Xml() == nil {
 		return
@@ -678,6 +709,7 @@ func (g *GXDLMSTranslator) HandleDiscoverResponse(settings *settings.GXDLMSSetti
 	}
 }
 
+// ValueOfErrorCode parses an error code from the selected XML vocabulary.
 func (g *GXDLMSTranslator) ValueOfErrorCode(type_ enums.TranslatorOutputType, value string) (enums.ErrorCode, error) {
 	if type_ == enums.TranslatorOutputTypeStandardXML {
 		return standardvalueOfErrorCode(value)
@@ -685,6 +717,7 @@ func (g *GXDLMSTranslator) ValueOfErrorCode(type_ enums.TranslatorOutputType, va
 	return simpleValueOfErrorCode(value)
 }
 
+// AppendValue appends compact values described by the supplied type description.
 func (g *GXDLMSTranslator) AppendValue(s *gxDLMSXmlSettings, dt *any, tmp2 *types.GXByteBuffer, values *[]string, pos int) error {
 	if s == nil || dt == nil || tmp2 == nil || values == nil {
 		return errors.New("invalid append value arguments")
@@ -763,9 +796,10 @@ func (g *GXDLMSTranslator) AppendValue(s *gxDLMSXmlSettings, dt *any, tmp2 *type
 	return nil
 }
 
-func (g *GXDLMSTranslator) AddTag() {
-	//TODO:
-}
+// AddTag initializes the standard translator vocabulary.
+//
+// Deprecated: New translators initialize their vocabulary automatically.
+func (g *GXDLMSTranslator) AddTag() { g.ensureTags() }
 
 // PduToXml returns the convert bytes to xml.
 //
@@ -778,6 +812,7 @@ func (g *GXDLMSTranslator) AddTag() {
 //
 //	Converted xml.
 func (g *GXDLMSTranslator) PduToXml(value *types.GXByteBuffer, interfaceType enums.InterfaceType) (string, error) {
+	g.ensureTags()
 	msg := &GXDLMSTranslatorMessage{InterfaceType: interfaceType}
 	xml := settings.NewGXDLMSTranslatorStructure(g.outputType, g.OmitXmlNameSpace, g.Hex, g.ShowStringAsHex, g.Comments, g.tags)
 	return g.pduToXml(xml, value, g.OmitXmlDeclaration, g.OmitXmlNameSpace, true, msg)
@@ -864,6 +899,9 @@ func (g *GXDLMSTranslator) toFinalXML(xml *settings.GXDLMSTranslatorStructure, c
 
 func (g *GXDLMSTranslator) buildPduHandlers() map[enums.Command]pduToXMLHandler {
 	viaGetPdu := pduToXMLHandlerFunc(func(ctx *pduToXMLContext) error {
+		if ctx.cmd == enums.CommandReadResponse {
+			ctx.settings.SetUseLogicalNameReferencing(false)
+		}
 		ctx.reply.SetXml(ctx.xml)
 		ctx.reply.Data = ctx.value
 		_ = ctx.value.SetPosition(0)
@@ -875,7 +913,11 @@ func (g *GXDLMSTranslator) buildPduHandlers() map[enums.Command]pduToXMLHandler 
 			return handleGetRequest(ctx.settings, nil, ctx.value, nil, ctx.xml, enums.CommandNone)
 		}),
 		enums.CommandSetRequest: pduToXMLHandlerFunc(func(ctx *pduToXMLContext) error {
-			return handleSetRequest(ctx.settings, nil, ctx.value, nil, ctx.xml, enums.CommandNone)
+			err := handleSetRequest(ctx.settings, nil, ctx.value, nil, ctx.xml, enums.CommandNone)
+			if err == nil && ctx.value.Array()[1] == 4 && ctx.value.Available() != 0 {
+				return fmt.Errorf("trailing SET request data")
+			}
+			return err
 		}),
 		enums.CommandReadRequest: pduToXMLHandlerFunc(func(ctx *pduToXMLContext) error {
 			return handleReadRequest(ctx.settings, nil, ctx.value, nil, ctx.xml, enums.CommandNone)
@@ -895,9 +937,9 @@ func (g *GXDLMSTranslator) buildPduHandlers() map[enums.Command]pduToXMLHandler 
 		enums.CommandGetResponse:          viaGetPdu,
 		enums.CommandSetResponse:          viaGetPdu,
 		enums.CommandMethodResponse:       viaGetPdu,
-		enums.CommandAccessResponse:       viaGetPdu,
+		enums.CommandAccessResponse:       pduToXMLHandlerFunc(g.accessResponseToXML),
 		enums.CommandGeneralBlockTransfer: viaGetPdu,
-		enums.CommandGeneralCiphering:     viaGetPdu,
+		enums.CommandGeneralCiphering:     pduToXMLHandlerFunc(g.generalCipheringToXML),
 		enums.CommandInformationReport: pduToXMLHandlerFunc(func(ctx *pduToXMLContext) error {
 			ctx.reply.SetXml(ctx.xml)
 			ctx.reply.Data = ctx.value
@@ -922,7 +964,49 @@ func (g *GXDLMSTranslator) buildPduHandlers() map[enums.Command]pduToXMLHandler 
 }
 
 func (g *GXDLMSTranslator) handleSpecialPduCommand(ctx *pduToXMLContext) error {
+	if IsCiphered(byte(ctx.cmd)) && ctx.cmd != enums.CommandAarq && ctx.cmd != enums.CommandAare && ctx.cmd != enums.CommandReleaseRequest && ctx.cmd != enums.CommandGeneralCiphering && ctx.cmd != enums.CommandGeneralSigning && ctx.cmd != enums.CommandGeneralGloCiphering && ctx.cmd != enums.CommandGeneralDedCiphering {
+		g.appendProtectionComment(ctx)
+		length, err := types.GetObjectCount(ctx.value)
+		if err != nil {
+			return err
+		}
+		if length != ctx.value.Available() {
+			return fmt.Errorf("invalid ciphered length")
+		}
+		ctx.xml.AppendLineFromTag(int(ctx.cmd), "Value", ctx.value.RemainingHexString(false))
+		return nil
+	}
 	switch ctx.cmd {
+	case enums.CommandSnrm, enums.CommandUa:
+		ctx.xml.AppendStartTag(int(ctx.cmd), "", "", false)
+		if ctx.value.Available() > 0 {
+			if err := g.GetUa(ctx.value, ctx.xml); err != nil {
+				return err
+			}
+		}
+		ctx.xml.AppendEndTag(int(ctx.cmd), false)
+		return nil
+	case enums.CommandDataNotificationConfirm:
+		invoke, err := ctx.value.Uint32()
+		if err != nil {
+			return err
+		}
+		length, err := ctx.value.Uint8()
+		if err != nil {
+			return err
+		}
+		if (length != 0 && length != 12) || ctx.value.Available() != int(length) {
+			return errors.New("invalid Data-Notification-Confirm length")
+		}
+		time := make([]byte, int(length))
+		if err = ctx.value.Get(time); err != nil {
+			return err
+		}
+		ctx.xml.AppendStartTag(int(ctx.cmd), "", "", false)
+		ctx.xml.AppendLineFromTag(int(internal.TranslatorTagsLongInvokeId), "", ctx.xml.IntegerToHex(invoke, 8, false))
+		ctx.xml.AppendLineFromTag(int(internal.TranslatorTagsDateTime), "", types.ToHex(time, false))
+		ctx.xml.AppendEndTag(int(ctx.cmd), false)
+		return nil
 	case enums.CommandAarq:
 		_ = ctx.value.SetPosition(0)
 		ctx.settings.SetSourceSystemTitle(nil)
@@ -935,6 +1019,9 @@ func (g *GXDLMSTranslator) handleSpecialPduCommand(ctx *pduToXMLContext) error {
 		}
 		if ctx.msg != nil {
 			ctx.msg.SystemTitle = ctx.settings.SourceSystemTitle()
+			if title, err := associationSystemTitle(ctx.value.Array()); err == nil && len(title) != 0 {
+				ctx.msg.SystemTitle = title
+			}
 			if ctx.settings.Cipher != nil {
 				ctx.msg.DedicatedKey = ctx.settings.Cipher.DedicatedKey()
 			}
@@ -962,6 +1049,9 @@ func (g *GXDLMSTranslator) handleSpecialPduCommand(ctx *pduToXMLContext) error {
 		}
 		if ctx.msg != nil {
 			ctx.msg.SystemTitle = ctx.settings.SourceSystemTitle()
+			if title, err := associationSystemTitle(ctx.value.Array()); err == nil && len(title) != 0 {
+				ctx.msg.SystemTitle = title
+			}
 		}
 		return nil
 	case enums.CommandReleaseRequest:
@@ -1061,6 +1151,7 @@ func (g *GXDLMSTranslator) handleSpecialPduCommand(ctx *pduToXMLContext) error {
 		ctx.xml.AppendLineFromTag(int(ctx.cmd), "Value", ctx.value.RemainingHexString(false))
 		return nil
 	case enums.CommandGeneralGloCiphering, enums.CommandGeneralDedCiphering:
+		g.appendProtectionComment(ctx)
 		ctx.xml.AppendStartTag(int(ctx.cmd), "", "", false)
 		len, err := types.GetObjectCount(ctx.value)
 		if err != nil {
@@ -1087,56 +1178,7 @@ func (g *GXDLMSTranslator) handleSpecialPduCommand(ctx *pduToXMLContext) error {
 		ctx.xml.AppendEndTag(int(ctx.cmd), false)
 		return nil
 	case enums.CommandGeneralSigning:
-		ctx.xml.AppendStartTag(int(ctx.cmd), "", "", false)
-		readObject := func(tag internal.TranslatorTags) error {
-			len, err := types.GetObjectCount(ctx.value)
-			if err != nil {
-				return err
-			}
-			tmp := make([]byte, len)
-			if err = ctx.value.Get(tmp); err != nil {
-				return err
-			}
-			ctx.xml.AppendLineFromTag(int(tag), "", types.ToHex(tmp, false))
-			return nil
-		}
-		if err := readObject(internal.TranslatorTagsTransactionId); err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		if err := readObject(internal.TranslatorTagsOriginatorSystemTitle); err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		if err := readObject(internal.TranslatorTagsRecipientSystemTitle); err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		if err := readObject(internal.TranslatorTagsDateTime); err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		otherLen, err := ctx.value.Uint8()
-		if err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		tmp := make([]byte, otherLen)
-		if err = ctx.value.Get(tmp); err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		ctx.xml.AppendLineFromTag(int(internal.TranslatorTagsOtherInformation), "", types.ToHex(tmp, false))
-		if err := readObject(internal.TranslatorTagsContent); err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		if err := readObject(internal.TranslatorTagsSignature); err != nil {
-			ctx.xml.AppendEndTag(int(ctx.cmd), false)
-			return err
-		}
-		ctx.xml.AppendEndTag(int(ctx.cmd), false)
-		return nil
+		return g.signingToXML(ctx)
 	case enums.CommandGatewayRequest, enums.CommandGatewayResponse:
 		ctx.xml.AppendStartTag(int(ctx.cmd), "", "", false)
 		id, err := ctx.value.Uint8()
@@ -1161,7 +1203,9 @@ func (g *GXDLMSTranslator) handleSpecialPduCommand(ctx *pduToXMLContext) error {
 			ctx.xml.AppendEndTag(int(ctx.cmd), false)
 			return err
 		}
-		g.pduToXml(ctx.xml, types.NewGXByteBufferWithData(remaining), true, true, ctx.allowUnknownCommand, ctx.msg)
+		if _, err := g.pduToXml(ctx.xml, types.NewGXByteBufferWithData(remaining), true, true, ctx.allowUnknownCommand, ctx.msg); err != nil {
+			return err
+		}
 		ctx.xml.AppendEndTag(int(ctx.cmd), false)
 		return nil
 	case enums.CommandDiscoverRequest:
@@ -1212,19 +1256,25 @@ func (g *GXDLMSTranslator) pduToXml(xml *settings.GXDLMSTranslatorStructure,
 	omitNameSpace bool,
 	allowUnknownCommand bool,
 	msg *GXDLMSTranslatorMessage) (string, error) {
+	if value == nil {
+		return "", errors.New("data is nil")
+	}
 	if msg != nil && msg.InterfaceType == enums.InterfaceTypePrimeDcWrapper {
 		pos := value.Position()
 		handled, err := primeDcHandleNotification(value, nil, xml)
 		if err == nil && handled {
-			return g.toFinalXML(xml, enums.CommandNone, omitDeclaration, omitNameSpace), nil
+			return g.toFinalXML(xml, enums.CommandNone, omitDeclaration, omitNameSpace), err
 		}
 		_ = value.SetPosition(pos)
 	}
 
+	if value == nil {
+		return "", errors.New("data is nil")
+	}
 	cmdByte, err := value.Uint8()
 	if err != nil {
 		xml.AppendComment(err.Error())
-		return g.toFinalXML(xml, enums.CommandNone, omitDeclaration, omitNameSpace), nil
+		return g.toFinalXML(xml, enums.CommandNone, omitDeclaration, omitNameSpace), err
 	}
 	cmd := enums.Command(cmdByte)
 	if cmdByte == 0x81 {
@@ -1237,6 +1287,9 @@ func (g *GXDLMSTranslator) pduToXml(xml *settings.GXDLMSTranslatorStructure,
 	conf := settings.NewGXDLMSSettingsWithParams(true, true, enums.InterfaceTypeHDLC, nil)
 	g.GetCiphering(conf, IsCiphered(cmdByte))
 	conf.Standard = g.Standard
+	if msg != nil && (msg.InterfaceType == enums.InterfaceTypePlc || msg.InterfaceType == enums.InterfaceTypePlcHdlc) {
+		conf.InterfaceType = msg.InterfaceType
+	}
 	ctx := &pduToXMLContext{
 		translator:          g,
 		xml:                 xml,
@@ -1270,6 +1323,7 @@ func GetDataTypeTags(list map[int]string) {
 	simpleGetDataTypeTags(list)
 }
 
+// ErrorCodeToString formats a protocol error using the selected XML vocabulary.
 func ErrorCodeToString(type_ enums.TranslatorOutputType, value enums.ErrorCode) (string, error) {
 	if type_ == enums.TranslatorOutputTypeStandardXML {
 		return standardErrorCodeToString(value)
@@ -1278,7 +1332,9 @@ func ErrorCodeToString(type_ enums.TranslatorOutputType, value enums.ErrorCode) 
 	}
 }
 
-// XmlToPdu returns the convert xml to byte array.
+// XmlToPduInternal converts XML into a DLMS protocol data unit.
+//
+// Deprecated: Use [GXDLMSTranslator.XMLToPDU].
 //
 // Parameters:
 //
@@ -1288,8 +1344,7 @@ func ErrorCodeToString(type_ enums.TranslatorOutputType, value enums.ErrorCode) 
 //
 //	Converted bytes.
 func (g *GXDLMSTranslator) XmlToPduInternal(xml string, s *gxDLMSXmlSettings) ([]byte, error) {
-	//TODO:
-	return nil, nil
+	return g.encodePDUXML(xml, s)
 }
 
 // GetDlmsFraming returns the identify used DLMS framing type.
@@ -1302,6 +1357,9 @@ func (g *GXDLMSTranslator) XmlToPduInternal(xml string, s *gxDLMSXmlSettings) ([
 //
 //	Interface type.
 func (g *GXDLMSTranslator) GetDlmsFraming(value *types.GXByteBuffer) (enums.InterfaceType, error) {
+	if value == nil {
+		return enums.InterfaceTypeHDLC, errors.New("data is nil")
+	}
 	isCoAPData := func(buff *types.GXByteBuffer) bool {
 		if buff == nil || buff.Available() < 4 {
 			return false
@@ -1353,7 +1411,7 @@ func (g *GXDLMSTranslator) GetDlmsFraming(value *types.GXByteBuffer) (enums.Inte
 			return enums.InterfaceTypePlcHdlc, nil
 		}
 	}
-	return enums.InterfaceTypePlcHdlc, errors.New("Invalid DLMS framing.")
+	return enums.InterfaceTypePlcHdlc, errors.New("invalid DLMS framing")
 }
 
 // getWrapperAddressInfo gets Wrapper sender and receiver address information.
@@ -1391,17 +1449,24 @@ func getWrapperAddressInfo(reply *types.GXByteBuffer, target *int, source *int) 
 	return nil
 }
 
+// GetAddressInfo reads frame addresses without consuming the caller buffer.
 func (g *GXDLMSTranslator) GetAddressInfo(type_ enums.InterfaceType, reply *types.GXByteBuffer, target *int, source *int) error {
+	if reply == nil || target == nil || source == nil {
+		return errors.New("invalid address-info arguments")
+	}
+	position := reply.Position()
+	defer func() { _ = reply.SetPosition(position) }()
 	*target = 0
 	*source = 0
 	var err error
 	switch type_ {
 	case enums.InterfaceTypeHDLC:
-		err = getHdlcAddressInfo(reply, target, source, nil)
+		var frame byte
+		err = getHdlcAddressInfo(reply, target, source, &frame)
 	case enums.InterfaceTypeWRAPPER:
 		err = getWrapperAddressInfo(reply, target, source)
 	default:
-		err = errors.New("Invalid interface type.")
+		err = errors.New("invalid interface type")
 	}
 	return err
 }
@@ -1423,7 +1488,8 @@ func (g *GXDLMSTranslator) FindNextFrame(msg *GXDLMSTranslatorMessage,
 	pdu *types.GXByteBuffer,
 	clientAddress int,
 	serverAddress int) (bool, error) {
-	if msg == nil {
+	g.ensureTags()
+	if msg == nil || msg.Message == nil {
 		return false, errors.New("translator message is nil")
 	}
 
@@ -1551,7 +1617,7 @@ func (g *GXDLMSTranslator) GetPdu(value []byte) ([]byte, error) {
 	return g.GetPduFromByteBuffer(types.NewGXByteBufferWithData(value))
 }
 
-// GetPdu returns the get PDU from data.
+// GetPduFromByteBuffer returns PDU from data.
 //
 // Parameters:
 //
@@ -1585,10 +1651,10 @@ func (g *GXDLMSTranslator) GetPduFromByteBuffer(value *types.GXByteBuffer) ([]by
 		if header == 0x0001 {
 			conf.InterfaceType = enums.InterfaceTypeWRAPPER
 		} else {
-			return nil, errors.New("Invalid DLMS framing.")
+			return nil, errors.New("invalid DLMS framing")
 		}
 	} else {
-		return nil, errors.New("Invalid DLMS framing.")
+		return nil, errors.New("invalid DLMS framing")
 	}
 
 	found, err := getData(conf, value, data, nil)
@@ -1615,7 +1681,7 @@ func (g *GXDLMSTranslator) Clear() {
 	g.rAck = 0
 }
 
-// MessageToXml returns the convert message to xml.
+// MessageToXmlFromByteArray converts message to XML.
 //
 // Parameters:
 //
@@ -1628,7 +1694,7 @@ func (g *GXDLMSTranslator) MessageToXmlFromByteArray(value []byte) string {
 	return g.MessageToXmlFromByteBuffer(types.NewGXByteBufferWithData(value))
 }
 
-// MessageToXml returns the convert message to xml.
+// MessageToXmlFromByteBuffer converts message to XML.
 //
 // Parameters:
 //
@@ -1640,25 +1706,21 @@ func (g *GXDLMSTranslator) MessageToXmlFromByteArray(value []byte) string {
 //	Converted xml.
 func (g *GXDLMSTranslator) MessageToXmlFromByteBuffer(value *types.GXByteBuffer) string {
 	msg := &GXDLMSTranslatorMessage{Message: value}
-	g.MessageToXml(msg)
+	_, _ = g.MessageToXml(msg)
 	return msg.Xml
 }
 
-// GetLogicalAndPhysicalAddress returns the get logical and physical address from the server address.
+// GetLogicalAndPhysicalAddress preserves the legacy by-value address API.
+//
+// Deprecated: Use [GXDLMSTranslator.LogicalAndPhysicalAddress] to receive both values.
 //
 // Parameters:
 //
 //	value: Server address.
 //	logical: Logical server address.
 //	physical: Physical server address.
-func (g *GXDLMSTranslator) GetLogicalAndPhysicalAddress(value int, logical int, physical int) {
-	if value > 0x3FFF {
-		logical = value >> 14
-		physical = value & 0x3FFF
-	} else {
-		logical = value >> 7
-		physical = value & 0x7F
-	}
+func (g *GXDLMSTranslator) GetLogicalAndPhysicalAddress(value int, _, _ int) {
+	g.LogicalAndPhysicalAddress(value)
 }
 
 // MessageToXml returns the convert message to xml.
@@ -1671,11 +1733,13 @@ func (g *GXDLMSTranslator) GetLogicalAndPhysicalAddress(value int, logical int, 
 //
 //	Converted xml.
 func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, error) {
-	if msg == nil || msg.Message.Size() == 0 {
-		return "", errors.New("Message is empty.")
+	g.ensureTags()
+	if msg == nil || msg.Message == nil || msg.Message.Size() == 0 {
+		return "", errors.New("message is empty")
 	}
 
 	msg.exception = nil
+	msg.SystemTitle = nil
 	data := NewGXReplyData()
 	xml := settings.NewGXDLMSTranslatorStructure(g.outputType, g.OmitXmlNameSpace, g.Hex, g.ShowStringAsHex, g.Comments, g.tags)
 	conf := settings.NewGXDLMSSettingsWithParams(true, true, msg.InterfaceType, nil)
@@ -1721,10 +1785,6 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 			msg.Command = data.Command()
 			appendRawLine(fmt.Sprintf("<Command Value=\"%s\" />", strings.ToUpper(data.Command().String())))
 			return nil
-		}
-
-		if !g.PduOnly {
-			appendRawLine("<PDU>")
 		}
 
 		var pdu string
@@ -1790,10 +1850,14 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 		}
 
 		if pdu != "" {
+			wrapped := !g.PduOnly && !strings.HasPrefix(pdu, "<NextFrame")
+			if wrapped {
+				appendRawLine("<PDU>")
+			}
 			appendRawLine(pdu)
-		}
-		if !g.PduOnly {
-			appendRawLine("</PDU>")
+			if wrapped {
+				appendRawLine("</PDU>")
+			}
 		}
 		return nil
 	}
@@ -1866,6 +1930,9 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 				appendRawLine(fmt.Sprintf("<WRAPPER len=\"%s\" >", xml.IntegerToHex(data.Data.Size(), 0, g.Hex)))
 				appendRawLine(fmt.Sprintf("<SourceAddress Value=\"%X\" />", conf.ClientAddress))
 				appendRawLine(fmt.Sprintf("<TargetAddress Value=\"%X\" />", conf.ServerAddress))
+			}
+			if conf.Coap != nil && conf.Coap.HasBlock && !g.CompletePdu {
+				g.multipleFrames = true
 			}
 			if err = appendPDU("Block"); err != nil {
 				return handleErr(err)
@@ -1984,31 +2051,41 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 					appendRawLine(fmt.Sprintf("<MessageId Value=\"%d\" />", conf.Coap.MessageId))
 					appendRawLine(fmt.Sprintf("<Token Value=\"%X\" />", conf.Coap.Token))
 					if conf.Coap.Host != "" {
-						appendRawLine(fmt.Sprintf("<Host Value=\"%s\" />", conf.Coap.Host))
+						appendRawLine(fmt.Sprintf("<Host Value=\"%s\" />", html.EscapeString(conf.Coap.Host)))
 					}
 					if conf.Coap.Port != 0 {
 						appendRawLine(fmt.Sprintf("<Port Value=\"%d\" />", conf.Coap.Port))
 					}
 					if conf.Coap.Path != "" {
-						appendRawLine(fmt.Sprintf("<Path Value=\"%s\" />", conf.Coap.Path))
+						appendRawLine(fmt.Sprintf("<Path Value=\"%s\" />", html.EscapeString(conf.Coap.Path)))
 					}
 					if conf.Coap.ContentFormat != enums.CoAPContentTypeNone {
-						appendRawLine(fmt.Sprintf("<ContentType Value=\"%v\" />", conf.Coap.ContentFormat))
+						content := conf.Coap.ContentFormat.String()
+						if content == "" {
+							content = strconv.Itoa(int(conf.Coap.ContentFormat))
+						}
+						appendRawLine(fmt.Sprintf("<ContentType Value=\"%s\" />", content))
 					}
 					if conf.Coap.IfNoneMatch != enums.CoAPContentTypeNone {
 						appendRawLine(fmt.Sprintf("<IfNoneMatch Value=\"%v\" />", conf.Coap.IfNoneMatch))
+					}
+					if conf.Coap.HasBlock && data.GetMoreData() != enums.RequestTypesNone {
+						appendRawLine(fmt.Sprintf("<MoreData BlockNumber=\"%d\" />", conf.Coap.BlockNumber+1))
 					}
 					if conf.Coap.MaxAge != 0 {
 						appendRawLine(fmt.Sprintf("<MaxAge Value=\"%d\" />", conf.Coap.MaxAge))
 					}
 					for k, v := range conf.Coap.Options {
 						if ba, ok := v.([]byte); ok {
-							appendRawLine(fmt.Sprintf("<Unknown %d Value=\"0x%s\" />", k, types.ToHex(ba, false)))
+							appendRawLine(fmt.Sprintf("<Unknown Option=\"%d\" Value=\"0x%s\" />", k, types.ToHex(ba, false)))
 						} else {
-							appendRawLine(fmt.Sprintf("<Unknown %d Value=\"%v\" />", k, v))
+							appendRawLine(fmt.Sprintf("<Unknown Option=\"%d\" Value=\"%v\" />", k, v))
 						}
 					}
 				}
+			}
+			if conf.Coap != nil && conf.Coap.HasBlock && !g.CompletePdu {
+				g.multipleFrames = true
 			}
 			if err = appendPDU("Block"); err != nil {
 				return handleErr(err)
@@ -2056,6 +2133,9 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 				appendRawLine(fmt.Sprintf("<Destination AP Value=\"%X\" />", conf.ClientAddress))
 				appendRawLine(fmt.Sprintf("<Source AP Value=\"%X\" />", conf.ServerAddress))
 			}
+			if conf.Coap != nil && conf.Coap.HasBlock && !g.CompletePdu {
+				g.multipleFrames = true
+			}
 			if err = appendPDU("Block"); err != nil {
 				return handleErr(err)
 			}
@@ -2068,10 +2148,10 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 		}
 	}
 
-	return handleErr(errors.New("Invalid DLMS framing."))
+	return handleErr(errors.New("invalid DLMS framing"))
 }
 
-// PduToXml returns the convert bytes to xml.
+// PduToXmlFromByteArray converts bytes to XML.
 //
 // Parameters:
 //
@@ -2094,13 +2174,16 @@ func (g *GXDLMSTranslator) PduToXmlFromByteArray(value []byte) (string, error) {
 //
 //	Converted xml.
 func (g *GXDLMSTranslator) PduToXmlFromByteBuffer(value *types.GXByteBuffer) (string, error) {
+	g.ensureTags()
 
 	msg := &GXDLMSTranslatorMessage{}
 	xml := settings.NewGXDLMSTranslatorStructure(g.outputType, g.OmitXmlNameSpace, g.Hex, g.ShowStringAsHex, g.Comments, g.tags)
 	return g.pduToXml(xml, value, g.OmitXmlDeclaration, g.OmitXmlNameSpace, true, msg)
 }
 
-// XmlToPdu returns the convert xml to byte array.
+// XmlToPdu converts XML into a DLMS protocol data unit.
+//
+// Deprecated: Use [GXDLMSTranslator.XMLToPDU].
 //
 // Parameters:
 //
@@ -2110,8 +2193,7 @@ func (g *GXDLMSTranslator) PduToXmlFromByteBuffer(value *types.GXByteBuffer) (st
 //
 //	Converted bytes.
 func (g *GXDLMSTranslator) XmlToPdu(xml string) ([]byte, error) {
-	//TODO:
-	return nil, nil
+	return g.encodePDUXML(xml, nil)
 }
 
 type translatorXMLNode struct {
@@ -2157,6 +2239,13 @@ func (g *GXDLMSTranslator) updateDataType(node translatorXMLNode, s *gxDLMSXmlSe
 		return nil, nil
 	}
 	dt := enums.DataType(tag - settings.DataTypeOffset)
+	if dt == enums.DataTypeCompactArray {
+		encoded, err := g.encodeCompactXML(node, s)
+		if err != nil {
+			return nil, err
+		}
+		return nil, s.Data.Set(encoded)
+	}
 	if dt == enums.DataTypeArray || dt == enums.DataTypeStructure {
 		bb := types.NewGXByteBuffer()
 		if err := bb.SetUint8(uint8(dt)); err != nil {
@@ -2166,87 +2255,80 @@ func (g *GXDLMSTranslator) updateDataType(node translatorXMLNode, s *gxDLMSXmlSe
 	}
 
 	raw := g.getNodeValue(node)
-	parseInt64 := func(v string) (int64, error) {
+	integerWidths := map[enums.DataType]int{enums.DataTypeInt8: 1, enums.DataTypeInt16: 2, enums.DataTypeInt32: 4, enums.DataTypeInt64: 8, enums.DataTypeUint8: 1, enums.DataTypeUint16: 2, enums.DataTypeUint32: 4, enums.DataTypeUint64: 8, enums.DataTypeEnum: 1, enums.DataTypeBcd: 1, enums.DataTypeDeltaInt8: 1, enums.DataTypeDeltaInt16: 2, enums.DataTypeDeltaInt32: 4, enums.DataTypeDeltaUint8: 1, enums.DataTypeDeltaUint16: 2, enums.DataTypeDeltaUint32: 4}
+	if width, ok := integerWidths[dt]; ok {
+		signed := dt == enums.DataTypeInt8 || dt == enums.DataTypeInt16 || dt == enums.DataTypeInt32 || dt == enums.DataTypeInt64 || dt == enums.DataTypeDeltaInt8 || dt == enums.DataTypeDeltaInt16 || dt == enums.DataTypeDeltaInt32
+		var v uint64
+		var err error
 		if s.showNumericsAsHex {
-			return strconv.ParseInt(v, 16, 64)
+			if strings.HasPrefix(raw, "-") {
+				n, e := strconv.ParseInt(raw, 16, width*8)
+				v = uint64(n)
+				err = e
+			} else {
+				v, err = strconv.ParseUint(raw, 16, width*8)
+			}
+		} else if signed {
+			n, e := strconv.ParseInt(raw, 10, width*8)
+			v = uint64(n)
+			err = e
+		} else {
+			v, err = strconv.ParseUint(raw, 10, width*8)
 		}
-		return strconv.ParseInt(v, 10, 64)
-	}
-	parseUint64 := func(v string) (uint64, error) {
-		if s.showNumericsAsHex {
-			return strconv.ParseUint(v, 16, 64)
+		if err != nil {
+			return nil, err
 		}
-		return strconv.ParseUint(v, 10, 64)
+		if err = s.Data.SetUint8(byte(dt)); err != nil {
+			return nil, err
+		}
+		for i := width - 1; i >= 0; i-- {
+			if err = s.Data.SetUint8(byte(v >> uint(i*8))); err != nil {
+				return nil, err
+			}
+		}
+		return nil, nil
 	}
-
+	// Floating point XML values preserve their IEEE bits, including NaNs.
+	if dt == enums.DataTypeFloat32 || dt == enums.DataTypeFloat64 || dt == enums.DataTypeDateTime || dt == enums.DataTypeDate || dt == enums.DataTypeTime {
+		width := map[enums.DataType]int{enums.DataTypeFloat32: 4, enums.DataTypeFloat64: 8, enums.DataTypeDateTime: 12, enums.DataTypeDate: 5, enums.DataTypeTime: 4}[dt]
+		value, err := hex.DecodeString(raw)
+		if err != nil {
+			return nil, err
+		}
+		if len(value) != width {
+			return nil, fmt.Errorf("invalid %s length: %d", dt, len(value))
+		}
+		if err = s.Data.SetUint8(uint8(dt)); err != nil {
+			return nil, err
+		}
+		return nil, s.Data.Set(value)
+	}
 	var value any
 	switch dt {
 	case enums.DataTypeNone:
 		value = nil
 	case enums.DataTypeBoolean:
+		if !strings.EqualFold(raw, "true") && !strings.EqualFold(raw, "false") && raw != "0" && raw != "1" {
+			return nil, fmt.Errorf("invalid Boolean value: %s", raw)
+		}
 		value = strings.EqualFold(raw, "true") || raw == "1"
-	case enums.DataTypeInt8:
-		v, err := parseInt64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = int8(v)
-	case enums.DataTypeUint8, enums.DataTypeEnum:
-		v, err := parseUint64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = uint8(v)
-	case enums.DataTypeInt16:
-		v, err := parseInt64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = int16(v)
-	case enums.DataTypeUint16:
-		v, err := parseUint64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = uint16(v)
-	case enums.DataTypeInt32:
-		v, err := parseInt64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = int32(v)
-	case enums.DataTypeUint32:
-		v, err := parseUint64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = uint32(v)
-	case enums.DataTypeInt64:
-		v, err := parseInt64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = v
-	case enums.DataTypeUint64:
-		v, err := parseUint64(raw)
-		if err != nil {
-			return nil, err
-		}
-		value = v
-	case enums.DataTypeFloat32:
-		v, err := strconv.ParseFloat(raw, 32)
-		if err != nil {
-			return nil, err
-		}
-		value = float32(v)
-	case enums.DataTypeFloat64:
-		v, err := strconv.ParseFloat(raw, 64)
-		if err != nil {
-			return nil, err
-		}
-		value = v
 	case enums.DataTypeString, enums.DataTypeStringUTF8:
-		value = raw
+		raw = node.Text
+		for _, a := range node.Attrs {
+			if strings.EqualFold(a.Name.Local, "Value") {
+				raw = a.Value
+				break
+			}
+		}
+		if s.ShowStringAsHex {
+			decoded, err := hex.DecodeString(strings.ReplaceAll(raw, " ", ""))
+			if err != nil {
+				return nil, err
+			}
+			value = string(decoded)
+		} else {
+			value = raw
+		}
 	case enums.DataTypeOctetString:
 		value = strings.TrimPrefix(raw, "0x")
 	case enums.DataTypeBitString:
@@ -2269,10 +2351,20 @@ func (g *GXDLMSTranslator) getAllDataNodes(nodes []translatorXMLNode, s *gxDLMSX
 	for _, n := range nodes {
 		tag, ok := g.getNodeTagID(n, s)
 		if !ok {
-			continue
+			return fmt.Errorf("unknown XML data element: %s", n.XMLName.Local)
 		}
 		if tag == int(internal.TranslatorTagsRawData) {
 			if err := s.Data.SetHexString(g.getNodeValue(n)); err != nil {
+				return err
+			}
+			continue
+		}
+		if enums.DataType(tag-settings.DataTypeOffset) == enums.DataTypeCompactArray {
+			encoded, err := g.encodeCompactXML(n, s)
+			if err != nil {
+				return err
+			}
+			if err = s.Data.Set(encoded); err != nil {
 				return err
 			}
 			continue
@@ -2286,14 +2378,6 @@ func (g *GXDLMSTranslator) getAllDataNodes(nodes []translatorXMLNode, s *gxDLMSX
 			if err = types.SetObjectCount(len(children), preData); err != nil {
 				return err
 			}
-			existing, err := s.Data.SubArray(0, s.Data.Size())
-			if err != nil {
-				return err
-			}
-			if err = preData.Set(existing); err != nil {
-				return err
-			}
-			s.Data.Clear()
 			prefixed, err := preData.SubArray(0, preData.Size())
 			if err != nil {
 				return err
@@ -2309,7 +2393,9 @@ func (g *GXDLMSTranslator) getAllDataNodes(nodes []translatorXMLNode, s *gxDLMSX
 	return nil
 }
 
-// XmlToData returns the convert XML data to PDU bytes.
+// XmlToData converts typed XML into A-XDR data.
+//
+// Deprecated: Use [GXDLMSTranslator.XMLToData].
 //
 // Parameters:
 //
@@ -2319,24 +2405,45 @@ func (g *GXDLMSTranslator) getAllDataNodes(nodes []translatorXMLNode, s *gxDLMSX
 //
 //	Data in bytes.
 func (g *GXDLMSTranslator) XmlToData(xmlData string) ([]byte, error) {
+	g.ensureTags()
 	var root translatorXMLNode
 	if err := xml.Unmarshal([]byte(xmlData), &root); err != nil {
 		return nil, err
 	}
 	s := &gxDLMSXmlSettings{
-		showNumericsAsHex: g.Hex,
+		showNumericsAsHex: g.Hex && g.outputType == enums.TranslatorOutputTypeSimpleXML,
 		outputType:        g.outputType,
 		ShowStringAsHex:   g.ShowStringAsHex,
 		Tags:              g.tagsByName,
 		Data:              *types.NewGXByteBuffer(),
 	}
+	dataTags := make(map[int]string)
+	if g.outputType == enums.TranslatorOutputTypeSimpleXML {
+		simpleGetDataTypeTags(dataTags)
+	} else {
+		standardGetDataTypeTags(dataTags)
+	}
+	s.Tags = make(map[string]int)
+	for k, v := range dataTags {
+		if g.outputType == enums.TranslatorOutputTypeSimpleXML {
+			v = strings.ToLower(v)
+		}
+		s.Tags[v] = k
+	}
+	for k, v := range g.tagsByName {
+		if _, exists := s.Tags[k]; !exists {
+			s.Tags[k] = v
+		}
+	}
+	s.Tags["RawData"] = int(internal.TranslatorTagsRawData)
+	s.Tags["rawdata"] = int(internal.TranslatorTagsRawData)
 	if err := g.getAllDataNodes([]translatorXMLNode{root}, s); err != nil {
 		return nil, err
 	}
 	return s.Data.SubArray(0, s.Data.Size())
 }
 
-// DataToXml returns the convert data bytes to XML.
+// DataToXmlFromString converts data bytes to XML.
 //
 // Parameters:
 //
@@ -2361,13 +2468,14 @@ func (g *GXDLMSTranslator) DataToXml(data []byte, xml string) (string, error) {
 	return g.DataToXmlFromByteBuffer(types.NewGXByteBufferWithData(data), xml)
 }
 
-// DataToXml returns the convert data bytes to XML.
+// DataToXmlFromByteBuffer converts data bytes to XML.
 //
 // Parameters:
 //
 //	data: Data to parse.
 //	xml: Generated xml.
-func (g *GXDLMSTranslator) DataToXmlFromByteBuffer(data *types.GXByteBuffer, xml string) (string, error) {
+func (g *GXDLMSTranslator) DataToXmlFromByteBuffer(data *types.GXByteBuffer, _ string) (string, error) {
+	g.ensureTags()
 	if data == nil {
 		return "", errors.New("data is nil")
 	}
@@ -2376,8 +2484,11 @@ func (g *GXDLMSTranslator) DataToXmlFromByteBuffer(data *types.GXByteBuffer, xml
 	conf := settings.NewGXDLMSSettingsWithParams(false, true, enums.InterfaceTypeHDLC, nil)
 	info.Xml = settings.NewGXDLMSTranslatorStructure(g.outputType, g.OmitXmlNameSpace, g.Hex, g.ShowStringAsHex, g.Comments, g.tags)
 	_, err := internal.GetData(conf, data, &info)
+	if err == nil && !info.Complete {
+		err = io.ErrUnexpectedEOF
+	}
 
-	xml = info.Xml.String()
+	xml := info.Xml.String()
 	if data.Position() != data.Size() {
 		xml += "<!--\r\n"
 		xml += "Extra data:\r\n"

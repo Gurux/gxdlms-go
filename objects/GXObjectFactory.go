@@ -1,37 +1,31 @@
-package objects
-
 // --------------------------------------------------------------------------
+// Gurux Ltd
 //
-//	Gurux Ltd
+// Copyright (c) Gurux Ltd.
 //
-// Filename:        $HeadURL$
+// This file is part of Gurux Device Framework.
 //
-// Version:         $Revision$,
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-//	$Date$
-//	$Author$
+// This software is available under either of the following licenses:
 //
-// # Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-// ---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//	DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-// ---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"github.com/Gurux/gxdlms-go/enums"
@@ -42,6 +36,75 @@ func CreateObject(objectType enums.ObjectType, ln string, sn int16) (IGXDLMSBase
 	var ret IGXDLMSBase
 	var err error
 	switch objectType {
+	case enums.ObjectTypeAttestation:
+		ret, err = NewGXDLMSAttestation(ln, sn)
+	case enums.ObjectTypeDataProtection:
+		ret, err = NewGXDLMSDataProtection(ln, sn)
+	case enums.ObjectTypeG3PlcHybrid6LoWPANAdaptationLayerSetup:
+		ret, err = NewGXDLMSG3PlcHybrid6LoWPANAdaptationLayerSetup(ln, sn)
+	case enums.ObjectTypeG3PlcHybridRfMacLayerCounters:
+		ret, err = NewGXDLMSG3PlcHybridRfMacLayerCounters(ln, sn)
+	case enums.ObjectTypeG3PlcHybridRfMacSetup:
+		ret, err = NewGXDLMSG3PlcHybridRfMacSetup(ln, sn)
+	case enums.ObjectTypeHsplcCpasSetup:
+		ret, err = NewGXDLMSHsplcCpasSetup(ln, sn)
+	case enums.ObjectTypeHsplcHdlcSsasSetup:
+		ret, err = NewGXDLMSHsplcHdlcSsasSetup(ln, sn)
+	case enums.ObjectTypeHsplcIpSsasSetup:
+		ret, err = NewGXDLMSHsplcIpSsasSetup(ln, sn)
+	case enums.ObjectTypeHsplcMacSetup:
+		ret, err = NewGXDLMSHsplcMacSetup(ln, sn)
+	case enums.ObjectTypeIec61334_4_32LlcSetup:
+		ret, err = NewGXDLMSIec61334432LlcSetup(ln, sn)
+	case enums.ObjectTypeIsoIec14908Diagnostic:
+		ret, err = NewGXDLMSIsoIec14908Diagnostic(ln, sn)
+	case enums.ObjectTypeIsoIec14908Identification:
+		ret, err = NewGXDLMSIsoIec14908Identification(ln, sn)
+	case enums.ObjectTypeIsoIec14908ProtocolSetup:
+		ret, err = NewGXDLMSIsoIec14908ProtocolSetup(ln, sn)
+	case enums.ObjectTypeIsoIec14908Status:
+		ret, err = NewGXDLMSIsoIec14908Status(ln, sn)
+	case enums.ObjectTypeLoRaWanDiagnostic:
+		ret, err = NewGXDLMSLoRaWanDiagnostic(ln, sn)
+	case enums.ObjectTypeLoRaWanSetup:
+		ret, err = NewGXDLMSLoRaWanSetup(ln, sn)
+	case enums.ObjectTypeMeasurementDataMonitoring:
+		ret, err = NewGXDLMSMeasurementDataMonitoring(ln, sn)
+	case enums.ObjectTypeMplDiagnostic:
+		ret, err = NewGXDLMSMplDiagnostic(ln, sn)
+	case enums.ObjectTypeRegisterTable:
+		ret, err = NewGXDLMSRegisterTable(ln, sn)
+	case enums.ObjectTypeRplDiagnostic:
+		ret, err = NewGXDLMSRPLDiagnostic(ln, sn)
+	case enums.ObjectTypeSchcLpwanDiagnostic:
+		ret, err = NewGXDLMSSchcLpwanDiagnostic(ln, sn)
+	case enums.ObjectTypeSchcLpwanSetup:
+		ret, err = NewGXDLMSSchcLpwanSetup(ln, sn)
+	case enums.ObjectTypeSensorManager:
+		ret, err = NewGXDLMSSensorManager(ln, sn)
+	case enums.ObjectTypeSMTPSetup:
+		ret, err = NewGXDLMSSmtpSetup(ln, sn)
+	case enums.ObjectTypeStatusMapping:
+		ret, err = NewGXDLMSStatusMapping(ln, sn)
+	case enums.ObjectTypeWirelessModeQchannel:
+		ret, err = NewGXDLMSWirelessModeQchannel(ln, sn)
+	case enums.ObjectTypeWiSunDiagnostic:
+		ret, err = NewGXDLMSWiSunDiagnostic(ln, sn)
+	case enums.ObjectTypeWiSunSetup:
+		ret, err = NewGXDLMSWiSunSetup(ln, sn)
+	case enums.ObjectTypeZigBeeNetworkControl:
+		ret, err = NewGXDLMSZigBeeNetworkControl(ln, sn)
+	case enums.ObjectTypeZigBeeSasApsFragmentation:
+		ret, err = NewGXDLMSZigBeeSasApsFragmentation(ln, sn)
+	case enums.ObjectTypeZigBeeSasJoin:
+		ret, err = NewGXDLMSZigBeeSasJoin(ln, sn)
+	case enums.ObjectTypeZigBeeSasStartup:
+		ret, err = NewGXDLMSZigBeeSasStartup(ln, sn)
+	case enums.ObjectTypeZigBeeTunnelSetup:
+		ret, err = NewGXDLMSZigBeeTunnelSetup(ln, sn)
+	case enums.ObjectTypeTariffPlan:
+		ret, err = NewGXDLMSTariffPlan(ln, sn)
+
 	case enums.ObjectTypeActionSchedule:
 		ret, err = NewGXDLMSActionSchedule(ln, sn)
 	case enums.ObjectTypeActivityCalendar:
@@ -128,10 +191,8 @@ func CreateObject(objectType enums.ObjectType, ln string, sn int16) (IGXDLMSBase
 		ret, err = NewGXDLMSTokenGateway(ln, sn)
 	case enums.ObjectTypeParameterMonitor:
 		ret, err = NewGXDLMSParameterMonitor(ln, sn)
-		/*
-		   case enums.ObjectTypeCompactData:
-		       ret, err = NewGXDLMSCompactData(ln, sn)
-		*/
+	case enums.ObjectTypeCompactData:
+		ret, err = NewGXDLMSCompactData(ln, sn)
 	case enums.ObjectTypeLlcSscsSetup:
 		ret, err = NewGXDLMSLlcSscsSetup(ln, sn)
 	case enums.ObjectTypePrimeNbOfdmPlcPhysicalLayerCounters:

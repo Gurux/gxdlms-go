@@ -40,6 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
+// GXDLMSAttributeSettings represents the attribute settings.
 type GXDLMSAttributeSettings struct {
 	// Attribute data type.
 	_type enums.DataType
@@ -94,6 +95,7 @@ func (g *GXDLMSAttributeSettings) SetType(value enums.DataType) {
 	g._type = value
 }
 
+// CopyTo copies cipher settings to the target.
 func (g *GXDLMSAttributeSettings) CopyTo(target GXDLMSAttributeSettings) {
 	target.Name = g.Name
 	target.Index = g.Index

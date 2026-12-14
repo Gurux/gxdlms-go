@@ -233,7 +233,9 @@ func getValue(bb *GXByteBuffer, objects *[]any, s *gxAsn1Settings, getNext bool)
 			*objects = append(*objects, v)
 		default:
 			tmp2 = make([]byte, len_)
-			bb.Get(tmp2)
+			if err := bb.Get(tmp2); err != nil {
+				return err
+			}
 			*objects = append(*objects, NewGXAsn1Integer(tmp2))
 		}
 		if s != nil && len(*objects) > 0 {
@@ -261,7 +263,9 @@ func getValue(bb *GXByteBuffer, objects *[]any, s *gxAsn1Settings, getNext bool)
 
 	case uint8(constants.BerTypeUtcTime):
 		tmp2 = make([]byte, len_)
-		bb.Get(tmp2)
+		if err := bb.Get(tmp2); err != nil {
+			return err
+		}
 		dateStr := string(tmp2)
 		t, err := getUtcTime(dateStr)
 		if err != nil {
@@ -274,7 +278,9 @@ func getValue(bb *GXByteBuffer, objects *[]any, s *gxAsn1Settings, getNext bool)
 
 	case uint8(constants.BerTypeGeneralizedTime):
 		tmp2 = make([]byte, len_)
-		bb.Get(tmp2)
+		if err := bb.Get(tmp2); err != nil {
+			return err
+		}
 		dateStr := string(tmp2)
 		t, _, err := getGeneralizedTime(dateStr)
 		if err != nil {
@@ -294,7 +300,9 @@ func getValue(bb *GXByteBuffer, objects *[]any, s *gxAsn1Settings, getNext bool)
 		uint8(constants.BerTypeContext) | 6:
 		ctx := &GXAsn1Context{Index: int(type_ & 0xF), Constructed: false}
 		tmp2 = make([]byte, len_)
-		bb.Get(tmp2)
+		if err := bb.Get(tmp2); err != nil {
+			return err
+		}
 		ctx.Items = append(ctx.Items, tmp2)
 		*objects = append(*objects, ctx)
 		if s != nil {
@@ -321,7 +329,9 @@ func getValue(bb *GXByteBuffer, objects *[]any, s *gxAsn1Settings, getNext bool)
 				}
 			default:
 				tmp2 = make([]byte, len_)
-				bb.Get(tmp2)
+				if err := bb.Get(tmp2); err != nil {
+					return err
+				}
 				*objects = append(*objects, tmp2)
 				if s != nil {
 					s.Append(ToHex(tmp2, false))
@@ -465,12 +475,12 @@ func getGeneralizedTime(dateString string) (time.Time, int, error) {
 // dateToString formats a time as an ASN.1 UTCTime string in UTC.
 func dateToString(date time.Time) string {
 	sb := strings.Builder{}
-	sb.WriteString(fmt.Sprintf("%02d", date.Year()-2000))
-	sb.WriteString(fmt.Sprintf("%02d", date.Month()))
-	sb.WriteString(fmt.Sprintf("%02d", date.Day()))
-	sb.WriteString(fmt.Sprintf("%02d", date.Hour()))
-	sb.WriteString(fmt.Sprintf("%02d", date.Minute()))
-	sb.WriteString(fmt.Sprintf("%02d", date.Second()))
+	fmt.Fprintf(&sb, "%02d", date.Year()-2000)
+	fmt.Fprintf(&sb, "%02d", date.Month())
+	fmt.Fprintf(&sb, "%02d", date.Day())
+	fmt.Fprintf(&sb, "%02d", date.Hour())
+	fmt.Fprintf(&sb, "%02d", date.Minute())
+	fmt.Fprintf(&sb, "%02d", date.Second())
 	sb.WriteString("Z")
 	return sb.String()
 }
@@ -502,13 +512,21 @@ func getBytes(bb *GXByteBuffer, target any) (int, error) {
 
 		start2 := bb.Size()
 		if v.Constructed {
-			bb.SetUint8(byte(constants.BerTypeConstructed) | byte(constants.BerTypeContext) | byte(v.Index))
-			SetObjectCount(cnt, bb)
+			if err := bb.SetUint8(byte(constants.BerTypeConstructed) | byte(constants.BerTypeContext) | byte(v.Index)); err != nil {
+				return 0, err
+			}
+			if err := SetObjectCount(cnt, bb); err != nil {
+				return 0, err
+			}
 		} else {
-			tmp.SetUint8At(0, byte(constants.BerTypeContext)|byte(v.Index))
+			if err := tmp.SetUint8At(0, byte(constants.BerTypeContext)|byte(v.Index)); err != nil {
+				return 0, err
+			}
 		}
 		cnt += bb.Size() - start2
-		bb.SetByteBuffer(&tmp)
+		if err := bb.SetByteBuffer(&tmp); err != nil {
+			return 0, err
+		}
 		return cnt, nil
 	case []any:
 		tmp := GXByteBuffer{}
@@ -520,62 +538,134 @@ func getBytes(bb *GXByteBuffer, target any) (int, error) {
 			cnt += n
 		}
 		start2 := bb.Size()
-		bb.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSequence))
-		SetObjectCount(cnt, bb)
+		if err := bb.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSequence)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(cnt, bb); err != nil {
+			return 0, err
+		}
 		cnt += bb.Size() - start2
-		bb.SetByteBuffer(&tmp)
+		if err := bb.SetByteBuffer(&tmp); err != nil {
+			return 0, err
+		}
 		return cnt, nil
 	case string:
-		bb.SetUint8(byte(constants.BerTypePrintableString))
-		SetObjectCount(len(v), bb)
-		bb.Add(v)
+		if err := bb.SetUint8(byte(constants.BerTypePrintableString)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(len(v), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v); err != nil {
+			return 0, err
+		}
 	case int8:
-		bb.SetUint8(byte(constants.BerTypeInteger))
-		SetObjectCount(1, bb)
-		bb.Add(v)
+		if err := bb.SetUint8(byte(constants.BerTypeInteger)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(1, bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v); err != nil {
+			return 0, err
+		}
 	case int16:
-		bb.SetUint8(byte(constants.BerTypeInteger))
-		SetObjectCount(2, bb)
-		bb.Add(v)
+		if err := bb.SetUint8(byte(constants.BerTypeInteger)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(2, bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v); err != nil {
+			return 0, err
+		}
 	case int32:
-		bb.SetUint8(byte(constants.BerTypeInteger))
-		SetObjectCount(4, bb)
-		bb.Add(v)
+		if err := bb.SetUint8(byte(constants.BerTypeInteger)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(4, bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v); err != nil {
+			return 0, err
+		}
 	case int:
-		bb.SetUint8(byte(constants.BerTypeInteger))
-		SetObjectCount(4, bb)
-		bb.Add(int32(v))
+		if err := bb.SetUint8(byte(constants.BerTypeInteger)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(4, bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(int32(v)); err != nil {
+			return 0, err
+		}
 	case *GXAsn1Integer:
-		bb.SetUint8(byte(constants.BerTypeInteger))
-		SetObjectCount(len(v.Value()), bb)
-		bb.Add(v.Value())
+		if err := bb.SetUint8(byte(constants.BerTypeInteger)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(len(v.Value()), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v.Value()); err != nil {
+			return 0, err
+		}
 	case int64:
-		bb.SetUint8(byte(constants.BerTypeInteger))
-		SetObjectCount(8, bb)
-		bb.Add(v)
+		if err := bb.SetUint8(byte(constants.BerTypeInteger)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(8, bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v); err != nil {
+			return 0, err
+		}
 	case []byte:
-		bb.SetUint8(byte(constants.BerTypeOctetString))
-		SetObjectCount(len(v), bb)
-		bb.Add(v)
+		if err := bb.SetUint8(byte(constants.BerTypeOctetString)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(len(v), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v); err != nil {
+			return 0, err
+		}
 	case nil:
-		bb.SetUint8(byte(constants.BerTypeNull))
-		SetObjectCount(0, bb)
+		if err := bb.SetUint8(byte(constants.BerTypeNull)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(0, bb); err != nil {
+			return 0, err
+		}
 	case bool:
-		bb.SetUint8(byte(constants.BerTypeBoolean))
-		bb.SetUint8(1)
+		if err := bb.SetUint8(byte(constants.BerTypeBoolean)); err != nil {
+			return 0, err
+		}
+		if err := bb.SetUint8(1); err != nil {
+			return 0, err
+		}
 		if v {
-			bb.SetUint8(255)
+			if err := bb.SetUint8(255); err != nil {
+				return 0, err
+			}
 		} else {
-			bb.SetUint8(0)
+			if err := bb.SetUint8(0); err != nil {
+				return 0, err
+			}
 		}
 	case *GXAsn1ObjectIdentifier:
 		ret, err := v.Encoded()
 		if err != nil {
 			return 0, err
 		}
-		bb.SetUint8(byte(constants.BerTypeObjectIdentifier))
-		SetObjectCount(len(ret), bb)
-		bb.Add(ret)
+		if err := bb.SetUint8(byte(constants.BerTypeObjectIdentifier)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(len(ret), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(ret); err != nil {
+			return 0, err
+		}
 	case *GXKeyValuePair[any, any]:
 		tmp2 := GXByteBuffer{}
 		if v.Value != nil {
@@ -592,9 +682,15 @@ func getBytes(bb *GXByteBuffer, target any) (int, error) {
 			cnt += n
 
 			tmp := GXByteBuffer{}
-			tmp.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSequence))
-			SetObjectCount(cnt, &tmp)
-			tmp.SetByteBuffer(&tmp2)
+			if err := tmp.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSequence)); err != nil {
+				return 0, err
+			}
+			if err := SetObjectCount(cnt, &tmp); err != nil {
+				return 0, err
+			}
+			if err := tmp.SetByteBuffer(&tmp2); err != nil {
+				return 0, err
+			}
 		} else {
 			list, ok := v.Key.([]any)
 			if !ok || len(list) == 0 {
@@ -608,42 +704,84 @@ func getBytes(bb *GXByteBuffer, target any) (int, error) {
 
 		// Update len.
 		before := bb.Size()
-		bb.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSet))
-		SetObjectCount(tmp.Size(), bb)
-		bb.SetByteBuffer(&tmp)
+		if err := bb.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSet)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(tmp.Size(), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.SetByteBuffer(&tmp); err != nil {
+			return 0, err
+		}
 		return bb.Size() - before, nil
 	case *GXAsn1Utf8String:
-		bb.SetUint8(byte(constants.BerTypeUtf8String))
+		if err := bb.SetUint8(byte(constants.BerTypeUtf8String)); err != nil {
+			return 0, err
+		}
 		s := v.String()
-		SetObjectCount(len(s), bb)
-		bb.Add(s)
+		if err := SetObjectCount(len(s), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(s); err != nil {
+			return 0, err
+		}
 	case *GXAsn1Ia5String:
-		bb.SetUint8(byte(constants.BerTypeIa5String))
+		if err := bb.SetUint8(byte(constants.BerTypeIa5String)); err != nil {
+			return 0, err
+		}
 		s := v.String()
-		SetObjectCount(len(s), bb)
-		bb.Add(s)
+		if err := SetObjectCount(len(s), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(s); err != nil {
+			return 0, err
+		}
 
 	case *GXBitString:
-		bb.SetUint8(byte(constants.BerTypeBitString))
-		SetObjectCount(1+len(v.Value()), bb)
-		bb.SetUint8(uint8(v.PadBits()))
-		bb.Add(v.Value())
+		if err := bb.SetUint8(byte(constants.BerTypeBitString)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(1+len(v.Value()), bb); err != nil {
+			return 0, err
+		}
+		if err := bb.SetUint8(uint8(v.PadBits())); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v.Value()); err != nil {
+			return 0, err
+		}
 	case *GXAsn1PublicKey:
-		bb.SetUint8(byte(constants.BerTypeBitString))
+		if err := bb.SetUint8(byte(constants.BerTypeBitString)); err != nil {
+			return 0, err
+		}
 		// Size = 64 + padding + uncompressed point indicator.
-		SetObjectCount(66, bb)
-		bb.SetUint8(0) // padding
-		bb.SetUint8(4) // uncompressed point indicator 0x04
-		bb.Add(v.Value())
+		if err := SetObjectCount(66, bb); err != nil {
+			return 0, err
+		}
+		if err := bb.SetUint8(0); err != nil {
+			return 0, err
+		}
+		if err := bb.SetUint8(4); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(v.Value()); err != nil {
+			return 0, err
+		}
 		// Count = type + size + 64 + padding + 0x04 => 68
 		return 68, nil
 
 	case time.Time:
 		// Save date time in UTC.
-		bb.SetUint8(byte(constants.BerTypeUtcTime))
+		if err := bb.SetUint8(byte(constants.BerTypeUtcTime)); err != nil {
+			return 0, err
+		}
 		s := dateToString(v.UTC())
-		bb.SetUint8(byte(len(s)))
-		bb.Add(s)
+		if err := bb.SetUint8(byte(len(s))); err != nil {
+			return 0, err
+		}
+		if err := bb.Add(s); err != nil {
+			return 0, err
+		}
 	case *GXAsn1Sequence:
 		tmp := &GXByteBuffer{}
 		for _, it := range *v {
@@ -654,10 +792,16 @@ func getBytes(bb *GXByteBuffer, target any) (int, error) {
 			cnt += n
 		}
 		start2 := bb.Size()
-		bb.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSequence))
-		SetObjectCount(cnt, bb)
+		if err := bb.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSequence)); err != nil {
+			return 0, err
+		}
+		if err := SetObjectCount(cnt, bb); err != nil {
+			return 0, err
+		}
 		cnt += bb.Size() - start2
-		bb.SetByteBuffer(tmp)
+		if err := bb.SetByteBuffer(tmp); err != nil {
+			return 0, err
+		}
 		return cnt, nil
 	default:
 		return 0, fmt.Errorf("invalid type: %T", target)
@@ -760,7 +904,7 @@ func GetFilePath(scheme enums.Ecc, certificateType enums.CertificateType, system
 	case enums.CertificateTypeTLS:
 		path = "T"
 	default:
-		return "", errors.New("Unknown certificate type.")
+		return "", errors.New("unknown certificate type")
 	}
 	path = path + ToHex(systemTitle, false) + ".pem"
 	if scheme == enums.EccP256 {
@@ -849,7 +993,9 @@ func Asn1EncodeSubject(value string) ([]*GXKeyValuePair[*GXAsn1ObjectIdentifier,
 //	Parsed ASN.1 value.
 func Asn1FromByteArray(data []byte) (any, error) {
 	bb := GXByteBuffer{}
-	bb.Set(data)
+	if err := bb.Set(data); err != nil {
+		return nil, err
+	}
 	objects := []any{}
 	for bb.Position() != bb.Size() {
 		err := getValue(&bb, &objects, nil, false)
@@ -934,7 +1080,7 @@ func SystemTitleFromSubject(subject string) ([]byte, error) {
 func HexSystemTitleFromSubject(subject string) (string, error) {
 	index := strings.Index(subject, "CN=")
 	if index == -1 {
-		return "", errors.New("System title not found from the subject.")
+		return "", errors.New("system title not found from the subject")
 	}
 	return subject[index+3 : index+19], nil
 }

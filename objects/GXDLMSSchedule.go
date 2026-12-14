@@ -1,42 +1,33 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"fmt"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -45,11 +36,10 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSSchedule
+// GXDLMSSchedule models the COSEM scheduling or network interface.
 type GXDLMSSchedule struct {
 	GXDLMSObject
-	// Specifies the scripts to be executed at given times.
+	// Entries specifies the scripts to be executed at given times.
 	Entries []GXScheduleEntry
 }
 
@@ -59,12 +49,13 @@ func (g *GXDLMSSchedule) Base() *GXDLMSObject {
 }
 
 func (g *GXDLMSSchedule) removeEntry(index uint16) {
+	items := g.Entries[:0]
 	for _, it := range g.Entries {
-		if it.Index == index {
-			internal.Remove(g.Entries, it)
-			break
+		if it.Index != index {
+			items = append(items, it)
 		}
 	}
+	g.Entries = items
 }
 
 // Invoke returns the invokes method.
@@ -76,39 +67,58 @@ func (g *GXDLMSSchedule) removeEntry(index uint16) {
 func (g *GXDLMSSchedule) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	switch e.Index {
 	case 1:
-
-		tmp := e.Parameters.(types.GXArray)
-		for index := tmp[0].(uint16); index <= tmp[1].(uint16); index++ {
-			if index != 0 {
-				for _, it := range g.Entries {
-					if it.Index == index {
-						it.Enable = false
-					}
-				}
+		a, err := cosemStructure(e.Parameters, 4)
+		if err != nil {
+			return nil, err
+		}
+		var bounds [4]uint64
+		for i, v := range a {
+			bounds[i], err = cosemUint(v, 16)
+			if err != nil {
+				return nil, err
 			}
 		}
-		for index := tmp[2].(uint16); index <= tmp[3].(uint16); index++ {
-			if index != 0 {
-				for _, it := range g.Entries {
-					if it.Index == index {
-						it.Enable = false
-					}
-				}
+		for i := range g.Entries {
+			n := uint64(g.Entries[i].Index)
+			if n != 0 && n >= bounds[0] && n <= bounds[1] {
+				g.Entries[i].Enable = false
+			}
+			if n != 0 && n >= bounds[2] && n <= bounds[3] {
+				g.Entries[i].Enable = true
 			}
 		}
-
 	case 2:
-		entry, err := g.createEntry(settings, e.Parameters.(types.GXStructure))
+		a, err := cosemStructure(e.Parameters, 10)
+		if err != nil {
+			return nil, err
+		}
+		entry, err := g.createEntry(settings, types.GXStructure(a))
 		if err != nil {
 			return nil, err
 		}
 		g.removeEntry(entry.Index)
 		g.Entries = append(g.Entries, *entry)
 	case 3:
-		tmp := e.Parameters.(types.GXArray)
-		for index := tmp[0].(uint16); index <= tmp[1].(uint16); index++ {
-			g.removeEntry(index)
+		a, err := cosemStructure(e.Parameters, 2)
+		if err != nil {
+			return nil, err
 		}
+		from, err := cosemUint(a[0], 16)
+		if err != nil {
+			return nil, err
+		}
+		to, err := cosemUint(a[1], 16)
+		if err != nil {
+			return nil, err
+		}
+		items := g.Entries[:0]
+		for _, it := range g.Entries {
+			n := uint64(it.Index)
+			if n < from || n > to {
+				items = append(items, it)
+			}
+		}
+		g.Entries = items
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
@@ -140,12 +150,12 @@ func (g *GXDLMSSchedule) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSSchedule) GetNames() []string {
-	return []string{"Logical Name", "Entries"}
+	return cosemNames(&g.GXDLMSObject, "AuditScheduleAttributeLogicalName", "AuditScheduleAttributeEntries")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSSchedule) GetMethodNames() []string {
-	return []string{"Enable/disable", "Insert", "Delete"}
+	return cosemNames(&g.GXDLMSObject, "AuditScheduleMethodEnabledisable", "AuditScheduleMethodInsert", "AuditScheduleMethodDelete")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -277,9 +287,13 @@ func (g *GXDLMSSchedule) GetValue(settings *settings.GXDLMSSettings, e *internal
 		if err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(len(g.Entries), data)
+		if err := types.SetObjectCount(len(g.Entries), data); err != nil {
+			return nil, err
+		}
 		for _, it := range g.Entries {
-			g.addEntry(settings, &it, data)
+			if err := g.addEntry(settings, &it, data); err != nil {
+				return nil, err
+			}
 		}
 		return data.Array(), nil
 	}
@@ -289,16 +303,26 @@ func (g *GXDLMSSchedule) GetValue(settings *settings.GXDLMSSettings, e *internal
 
 // createEntry returns the create a new entry.
 func (g *GXDLMSSchedule) createEntry(settings *settings.GXDLMSSettings, it types.GXStructure) (*GXScheduleEntry, error) {
-	item := GXScheduleEntry{}
-	item.Index = it[0].(uint16)
-	item.Enable = it[1].(bool)
+	var item GXScheduleEntry
+	if len(it) != 10 {
+		return nil, errLPWANInvalidValue
+	}
+	n, err := cosemUint(it[0], 16)
+	if err != nil {
+		return nil, err
+	}
+	item.Index = uint16(n)
+	enabled, err := lpwanDecode[bool](it[1])
+	if err != nil {
+		return nil, err
+	}
+	item.Enable = enabled
 	ln, err := helpers.ToLogicalName(it[2])
 	if err != nil {
 		return nil, err
 	}
-	if settings != nil && ln != "0.0.0.0.0.0" {
-		obj := getObjectCollection(settings.Objects).FindByLN(enums.ObjectTypeScriptTable, ln)
-		item.Script = obj.(*GXDLMSScriptTable)
+	if settings != nil {
+		item.Script, _ = getObjectCollection(settings.Objects).FindByLN(enums.ObjectTypeScriptTable, ln).(*GXDLMSScriptTable)
 	}
 	if item.Script == nil {
 		item.Script, err = NewGXDLMSScriptTable(ln, 0)
@@ -306,26 +330,41 @@ func (g *GXDLMSSchedule) createEntry(settings *settings.GXDLMSSettings, it types
 			return nil, err
 		}
 	}
-	item.ScriptSelector = it[3].(uint16)
-	ret, err := internal.ChangeTypeFromByteArray(settings, it[4].([]byte), enums.DataTypeTime)
+	n, err = cosemUint(it[3], 16)
 	if err != nil {
 		return nil, err
 	}
-	item.SwitchTime = ret.(types.GXTime)
-	item.ValidityWindow = it[5].(uint16)
-	bs := it[6].(types.GXBitString)
-	item.ExecWeekdays = enums.Weekdays(bs.ToInteger())
-	item.ExecSpecDays = (fmt.Sprint(it[7]))
-	ret, err = internal.ChangeTypeFromByteArray(settings, it[8].([]byte), enums.DataTypeDate)
+	item.ScriptSelector = uint16(n)
+	v, err := internal.Convert(it[4], enums.DataTypeTime)
 	if err != nil {
 		return nil, err
 	}
-	item.BeginDate = ret.(types.GXDate)
-	ret, err = internal.ChangeTypeFromByteArray(settings, it[9].([]byte), enums.DataTypeDate)
+	item.SwitchTime = v.(types.GXTime)
+	n, err = cosemUint(it[5], 16)
 	if err != nil {
 		return nil, err
 	}
-	item.EndDate = ret.(types.GXDate)
+	item.ValidityWindow = uint16(n)
+	bits, err := lpwanDecode[*types.GXBitString](it[6])
+	if err != nil {
+		return nil, err
+	}
+	item.ExecWeekdays = enums.Weekdays(bits.ToInteger())
+	spec, err := lpwanDecode[*types.GXBitString](it[7])
+	if err != nil {
+		return nil, err
+	}
+	item.ExecSpecDays = spec.String()
+	v, err = internal.Convert(it[8], enums.DataTypeDate)
+	if err != nil {
+		return nil, err
+	}
+	item.BeginDate = v.(types.GXDate)
+	v, err = internal.Convert(it[9], enums.DataTypeDate)
+	if err != nil {
+		return nil, err
+	}
+	item.EndDate = v.(types.GXDate)
 	return &item, nil
 }
 
@@ -336,28 +375,36 @@ func (g *GXDLMSSchedule) createEntry(settings *settings.GXDLMSSettings, it types
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSSchedule) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSSchedule) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
 	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		g.Entries = g.Entries[:0]
-		arr := e.Value.(types.GXArray)
-		if arr != nil {
-			for _, it := range arr {
-				item, err := g.createEntry(settings, it.(types.GXStructure))
-				if err != nil {
-					return err
-				}
-				g.Entries = append(g.Entries, *item)
-			}
-		}
-	} else {
-		e.Error = enums.ErrorCodeReadWriteDenied
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
 	}
+	if e.Index != 2 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	rows, err := cosemArray(e.Value)
+	if err != nil {
+		return err
+	}
+	items := make([]GXScheduleEntry, 0, len(rows))
+	for _, row := range rows {
+		a, err := cosemStructure(row, 10)
+		if err != nil {
+			return err
+		}
+		item, err := g.createEntry(settings, types.GXStructure(a))
+		if err != nil {
+			return err
+		}
+		items = append(items, *item)
+	}
+	g.Entries = items
 	return nil
 }
 
@@ -428,7 +475,9 @@ func (g *GXDLMSSchedule) Load(reader *GXXmlReader) error {
 			}
 			g.Entries = append(g.Entries, it)
 		}
-		reader.ReadEndElement("Entries")
+		if err := reader.ReadEndElement("Entries"); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -441,9 +490,13 @@ func (g *GXDLMSSchedule) Load(reader *GXXmlReader) error {
 func (g *GXDLMSSchedule) Save(writer *GXXmlWriter) error {
 	var err error
 	if g.Entries != nil {
-		writer.WriteStartElement("Entries")
+		if err := writer.WriteStartElement("Entries"); err != nil {
+			return err
+		}
 		for _, it := range g.Entries {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Index", it.Index)
 			if err != nil {
 				return err
@@ -486,9 +539,13 @@ func (g *GXDLMSSchedule) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -528,7 +585,9 @@ func (g *GXDLMSSchedule) GetValues() []any {
 //	Action bytes.
 func (g *GXDLMSSchedule) Insert(client IGXDLMSClient, entry *GXScheduleEntry) ([][]uint8, error) {
 	data := types.NewGXByteBuffer()
-	g.addEntry(client.Settings(), entry, data)
+	if err := g.addEntry(client.Settings(), entry, data); err != nil {
+		return nil, err
+	}
 	return client.Method(g, 2, data.Array(), enums.DataTypeStructure)
 }
 
@@ -667,7 +726,7 @@ func (g *GXDLMSSchedule) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSSchedule creates a new schedule object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSSchedule(ln string, sn int16) (*GXDLMSSchedule, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -681,3 +740,6 @@ func NewGXDLMSSchedule(ln string, sn int16) (*GXDLMSSchedule, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSSchedule) GetMaxSupportedVersion() int { return 0 }

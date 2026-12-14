@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -44,6 +44,7 @@ import (
 // X9ObjectIdentifier enumerates X9 object identifiers.
 type X9ObjectIdentifier int
 
+// Values for X9ObjectIdentifier.
 const (
 	X9ObjectIdentifierNone X9ObjectIdentifier = iota
 	X9ObjectIdentifierIdFieldType

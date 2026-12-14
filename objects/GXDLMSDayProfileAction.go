@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 import (
 	"fmt"
@@ -40,7 +40,7 @@ import (
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// Activity Calendar's Day Profile Action is defined on the standard.
+// GXDLMSDayProfileAction schedules a script within a day profile.
 type GXDLMSDayProfileAction struct {
 	// Defines the time when the script is to be executed.
 	StartTime types.GXTime

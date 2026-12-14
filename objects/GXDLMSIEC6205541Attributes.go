@@ -1,8 +1,33 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
-	"fmt"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -18,20 +43,31 @@ type GXDLMSMeterPrimaryAccountNumber struct {
 	PanCheckDigit          uint8
 }
 
-// GXDLMSIec6205541Attributes contains IEC 62055-41 related attributes.
+// GXDLMSIec6205541Attributes represents the corresponding COSEM account or register interface.
 type GXDLMSIec6205541Attributes struct {
 	GXDLMSObject
-	MeterPan            GXDLMSMeterPrimaryAccountNumber
-	Commodity           string
-	TokenCarrierTypes   []byte
+	// MeterPan stores the MeterPan protocol attribute.
+	MeterPan GXDLMSMeterPrimaryAccountNumber
+	// Commodity stores the Commodity protocol attribute.
+	Commodity string
+	// TokenCarrierTypes stores the TokenCarrierTypes protocol attribute.
+	TokenCarrierTypes []byte
+	// EncryptionAlgorithm stores the EncryptionAlgorithm protocol attribute.
 	EncryptionAlgorithm uint8
-	SupplyGroupCode     uint32
-	TariffIndex         uint8
-	KeyRevisionNumber   uint8
-	KeyType             uint8
-	KeyExpiryNumber     uint8
-	KctSupported        uint8
-	StsCertificate      string
+	// SupplyGroupCode stores the SupplyGroupCode protocol attribute.
+	SupplyGroupCode uint32
+	// TariffIndex stores the TariffIndex protocol attribute.
+	TariffIndex uint8
+	// KeyRevisionNumber stores the KeyRevisionNumber protocol attribute.
+	KeyRevisionNumber uint8
+	// KeyType stores the KeyType protocol attribute.
+	KeyType uint8
+	// KeyExpiryNumber stores the KeyExpiryNumber protocol attribute.
+	KeyExpiryNumber uint8
+	// KctSupported stores the KctSupported protocol attribute.
+	KctSupported uint8
+	// StsCertificate stores the StsCertificate protocol attribute.
+	StsCertificate string
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -39,11 +75,13 @@ func (g *GXDLMSIec6205541Attributes) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes supported server actions and reports protocol errors.
 func (g *GXDLMSIec6205541Attributes) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
 
+// GetAttributeIndexToRead returns readable attributes in their required read order.
 func (g *GXDLMSIec6205541Attributes) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -57,29 +95,21 @@ func (g *GXDLMSIec6205541Attributes) GetAttributeIndexToRead(all bool) []int {
 	return a
 }
 
+// GetNames returns localized attribute labels.
 func (g *GXDLMSIec6205541Attributes) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"MeterPan",
-		"Commodity",
-		"TokenCarrierTypes",
-		"EncryptionAlgorithm",
-		"SupplyGroupCode",
-		"TariffIndex",
-		"KeyRevisionNumber",
-		"KeyType",
-		"KeyExpiryNumber",
-		"KctSupported",
-		"StsCertificate",
-	}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterMeterPan", "CosemAccountRegisterCommodity", "CosemAccountRegisterTokenCarrierTypes", "CosemAccountRegisterEncryptionAlgorithm", "CosemAccountRegisterSupplyGroupCode", "CosemAccountRegisterTariffIndex", "CosemAccountRegisterKeyRevisionNumber", "CosemAccountRegisterKeyType", "CosemAccountRegisterKeyExpiryNumber", "CosemAccountRegisterKctSupported", "CosemAccountRegisterStsCertificate")
 }
 
-func (g *GXDLMSIec6205541Attributes) GetMethodNames() []string { return []string{} }
+// GetMethodNames returns the method labels; this interface exposes no methods.
+func (g *GXDLMSIec6205541Attributes) GetMethodNames() []string { return cosemNames(g.Base()) }
 
+// GetAttributeCount returns the COSEM attribute count.
 func (g *GXDLMSIec6205541Attributes) GetAttributeCount() int { return 12 }
 
+// GetMethodCount returns zero because this interface exposes no methods.
 func (g *GXDLMSIec6205541Attributes) GetMethodCount() int { return 0 }
 
+// GetDataType returns the wire type or an invalid-index error.
 func (g *GXDLMSIec6205541Attributes) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -99,6 +129,7 @@ func (g *GXDLMSIec6205541Attributes) GetDataType(index int) (enums.DataType, err
 	}
 }
 
+// GetValue returns a value in its COSEM protocol representation.
 func (g *GXDLMSIec6205541Attributes) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	switch e.Index {
 	case 1:
@@ -128,7 +159,9 @@ func (g *GXDLMSIec6205541Attributes) GetValue(settings *settings.GXDLMSSettings,
 		if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(len(g.TokenCarrierTypes), bb)
+		if err := types.SetObjectCount(len(g.TokenCarrierTypes), bb); err != nil {
+			return nil, err
+		}
 		for _, it := range g.TokenCarrierTypes {
 			if err := internal.SetData(settings, bb, enums.DataTypeUint8, it); err != nil {
 				return nil, err
@@ -157,116 +190,120 @@ func (g *GXDLMSIec6205541Attributes) GetValue(settings *settings.GXDLMSSettings,
 	}
 }
 
-func (g *GXDLMSIec6205541Attributes) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+// SetValue validates a complete protocol value before updating object state.
+func (g *GXDLMSIec6205541Attributes) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSIec6205541Attributes) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		return g.SetLogicalName(ln)
+		return cosemSetLogicalName(g.Base(), e)
 	case 2:
 		if e.Value == nil {
 			g.MeterPan = GXDLMSMeterPrimaryAccountNumber{}
 			return nil
 		}
-		tmp, ok := e.Value.(types.GXStructure)
-		if !ok || len(tmp) < 3 {
-			return fmt.Errorf("invalid meter pan value: %T", e.Value)
-		}
-		issuerID, err := toUint32(tmp[0])
+		f, err := cosemStructure(e.Value, 3)
 		if err != nil {
 			return err
 		}
-		drn, err := toUint64(tmp[1])
+		issuer, err := cosemUint(f[0], 32)
 		if err != nil {
 			return err
 		}
-		check, err := toUint8(tmp[2])
+		decoder, err := cosemUint(f[1], 64)
 		if err != nil {
 			return err
 		}
-		g.MeterPan.IssuerId = issuerID
-		g.MeterPan.DecoderReferenceNumber = drn
-		g.MeterPan.PanCheckDigit = check
-	case 3:
-		if e.Value == nil {
-			g.Commodity = ""
+		check, err := cosemUint(f[2], 8)
+		if err != nil {
+			return err
+		}
+		g.MeterPan = GXDLMSMeterPrimaryAccountNumber{IssuerId: uint32(issuer), DecoderReferenceNumber: decoder, PanCheckDigit: uint8(check)}
+	case 3, 12:
+		var text string
+		switch v := e.Value.(type) {
+		case nil:
+		case string:
+			text = v
+		case []byte:
+			text = string(v)
+		default:
+			return enums.ErrorCodeUnmatchedType
+		}
+		if e.Index == 3 {
+			g.Commodity = text
 		} else {
-			g.Commodity = fmt.Sprint(e.Value)
+			g.StsCertificate = text
 		}
 	case 4:
-		if e.Value == nil {
-			g.TokenCarrierTypes = nil
-			return nil
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
 		}
-		tmp, ok := e.Value.(types.GXArray)
-		if !ok {
-			return fmt.Errorf("invalid token carrier types: %T", e.Value)
-		}
-		g.TokenCarrierTypes = make([]byte, 0, len(tmp))
-		for _, it := range tmp {
-			v, err := toUint8(it)
+		items := make([]byte, len(rows))
+		for i, row := range rows {
+			n, err := cosemUint(row, 8)
 			if err != nil {
 				return err
 			}
-			g.TokenCarrierTypes = append(g.TokenCarrierTypes, v)
+			items[i] = byte(n)
 		}
+		g.TokenCarrierTypes = items
 	case 5:
-		v, err := toUint8(e.Value)
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
 			return err
 		}
-		g.EncryptionAlgorithm = v
-	case 6:
-		v, err := toUint32(e.Value)
-		if err != nil {
-			return err
-		}
-		g.SupplyGroupCode = v
+		g.EncryptionAlgorithm = uint8(v)
 	case 7:
-		v, err := toUint8(e.Value)
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
 			return err
 		}
-		g.TariffIndex = v
+		g.TariffIndex = uint8(v)
 	case 8:
-		v, err := toUint8(e.Value)
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
 			return err
 		}
-		g.KeyRevisionNumber = v
+		g.KeyRevisionNumber = uint8(v)
 	case 9:
-		v, err := toUint8(e.Value)
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
 			return err
 		}
-		g.KeyType = v
+		g.KeyType = uint8(v)
 	case 10:
-		v, err := toUint8(e.Value)
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
 			return err
 		}
-		g.KeyExpiryNumber = v
+		g.KeyExpiryNumber = uint8(v)
 	case 11:
-		v, err := toUint8(e.Value)
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
 			return err
 		}
-		g.KctSupported = v
-	case 12:
-		if e.Value == nil {
-			g.StsCertificate = ""
-		} else {
-			g.StsCertificate = fmt.Sprint(e.Value)
+		g.KctSupported = uint8(v)
+	case 6:
+		v, err := cosemUint(e.Value, 32)
+		if err != nil {
+			return err
 		}
+		g.SupplyGroupCode = uint32(v)
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
 	}
 	return nil
 }
 
+// Load restores the reference-compatible XML fields.
 func (g *GXDLMSIec6205541Attributes) Load(reader *GXXmlReader) error {
 	var err error
 	g.MeterPan.IssuerId, err = reader.ReadElementContentAsUInt32("IssuerId", 0)
@@ -341,6 +378,7 @@ func (g *GXDLMSIec6205541Attributes) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// Save writes the reference-compatible XML fields.
 func (g *GXDLMSIec6205541Attributes) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("IssuerId", g.MeterPan.IssuerId); err != nil {
 		return err
@@ -389,8 +427,10 @@ func (g *GXDLMSIec6205541Attributes) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("StsCertificate", g.StsCertificate)
 }
 
+// PostLoad resolves references after XML loading.
 func (g *GXDLMSIec6205541Attributes) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the current attributes in protocol order.
 func (g *GXDLMSIec6205541Attributes) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -422,3 +462,6 @@ func NewGXDLMSIec6205541Attributes(ln string, sn int16) (*GXDLMSIec6205541Attrib
 		TokenCarrierTypes: make([]byte, 0),
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSIec6205541Attributes) GetMaxSupportedVersion() int { return 0 }

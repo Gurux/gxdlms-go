@@ -1,16 +1,25 @@
+version: "2"
+run:
+  tests: true
 linters:
   enable:
     - revive
-    - stylecheck
-
-linters-settings:
-  revive:
-    rules:
-      - name: exported 
-        severity: warning
-
-issues:
-  exclude-use-default: false
-
-run:
-  tests: true
+    - staticcheck
+  settings:
+    revive:
+      rules:
+        - name: exported
+          severity: warning
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+formatters:
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

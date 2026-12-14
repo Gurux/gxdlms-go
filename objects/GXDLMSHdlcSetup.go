@@ -1,62 +1,55 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"errors"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 	"github.com/Gurux/gxdlms-go/settings"
-	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSHdlcSetup
+// GXDLMSHdlcSetup represents the corresponding COSEM communication interface.
 type GXDLMSHdlcSetup struct {
 	GXDLMSObject
 	windowSizeTransmit        uint8
 	windowSizeReceive         uint8
 	maximumInfoLengthTransmit uint16
 	maximumInfoLengthReceive  uint16
-	CommunicationSpeed        enums.BaudRate
-	InterCharachterTimeout    uint16
-	InactivityTimeout         uint16
-	DeviceAddress             uint16
+	// CommunicationSpeed selects the serial baud rate.
+	CommunicationSpeed enums.BaudRate
+	// InterCharachterTimeout is the maximum interval between frame characters.
+	InterCharachterTimeout uint16
+	// InactivityTimeout is the connection inactivity interval.
+	InactivityTimeout uint16
+	// DeviceAddress is the HDLC physical address.
+	DeviceAddress uint16
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -64,49 +57,57 @@ func (g *GXDLMSHdlcSetup) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// WindowSizeTransmit returns the negotiated transmit window size.
 func (g *GXDLMSHdlcSetup) WindowSizeTransmit() uint8 {
 	return g.windowSizeTransmit
 }
 
+// SetWindowSizeTransmit sets the transmit window, rejecting values above seven.
 func (g *GXDLMSHdlcSetup) SetWindowSizeTransmit(value uint8) error {
 	if value > 7 {
-		return errors.New("WindowSizeTransmit")
+		return enums.ErrorCodeUnmatchedType
 	}
 	g.windowSizeTransmit = value
 	return nil
 }
 
+// WindowSizeReceive returns the negotiated receive window size.
 func (g *GXDLMSHdlcSetup) WindowSizeReceive() uint8 {
 	return g.windowSizeReceive
 }
 
+// SetWindowSizeReceive sets the receive window, rejecting values above seven.
 func (g *GXDLMSHdlcSetup) SetWindowSizeReceive(value uint8) error {
 	if value > 7 {
-		return errors.New("WindowSizeReceive")
+		return enums.ErrorCodeUnmatchedType
 	}
 	g.windowSizeReceive = value
 	return nil
 }
 
+// MaximumInfoLengthTransmit returns the maximum transmitted information field length.
 func (g *GXDLMSHdlcSetup) MaximumInfoLengthTransmit() uint16 {
 	return g.maximumInfoLengthTransmit
 }
 
+// SetMaximumInfoLengthTransmit sets the transmit information length, rejecting values above 2030.
 func (g *GXDLMSHdlcSetup) SetMaximumInfoLengthTransmit(value uint16) error {
 	if value > 2030 {
-		return errors.New("MaximumInfoLengthTransmit")
+		return enums.ErrorCodeUnmatchedType
 	}
 	g.maximumInfoLengthTransmit = value
 	return nil
 }
 
+// MaximumInfoLengthReceive returns the maximum received information field length.
 func (g *GXDLMSHdlcSetup) MaximumInfoLengthReceive() uint16 {
 	return g.maximumInfoLengthReceive
 }
 
+// SetMaximumInfoLengthReceive sets the receive information length, rejecting values above 2030.
 func (g *GXDLMSHdlcSetup) SetMaximumInfoLengthReceive(value uint16) error {
 	if value > 2030 {
-		return errors.New("MaximumInfoLengthReceive")
+		return enums.ErrorCodeUnmatchedType
 	}
 	g.maximumInfoLengthReceive = value
 	return nil
@@ -165,12 +166,12 @@ func (g *GXDLMSHdlcSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSHdlcSetup) GetNames() []string {
-	return []string{"Logical Name", "Communication Speed", "Window Size Transmit", "Window Size Receive", "Maximum Info Length Transmit", "Maximum Info Length Receive", "InterCharachter Timeout", "Inactivity Timeout", "Device Address"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemCommunicationSpeed", "CosemWindowSizeTransmit", "CosemWindowSizeReceive", "CosemMaximumInfoLengthTransmit", "CosemMaximumInfoLengthReceive", "CosemInterCharachterTimeout", "CosemInactivityTimeout", "CosemDeviceAddress")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSHdlcSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -233,35 +234,43 @@ func (g *GXDLMSHdlcSetup) GetValue(settings *settings.GXDLMSSettings, e *interna
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSHdlcSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
+func (g *GXDLMSHdlcSetup) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		err = g.SetLogicalName(ln)
-		if err != nil {
-			return err
-		}
-	} else if e.Index == 2 {
-		g.CommunicationSpeed = enums.BaudRate(e.Value.(types.GXEnum).Value)
-	} else if e.Index == 3 {
-		g.windowSizeTransmit = e.Value.(byte)
-	} else if e.Index == 4 {
-		g.windowSizeReceive = e.Value.(byte)
-	} else if e.Index == 5 {
-		g.maximumInfoLengthTransmit = e.Value.(uint16)
-	} else if e.Index == 6 {
-		g.maximumInfoLengthReceive = e.Value.(uint16)
-	} else if e.Index == 7 {
-		g.InterCharachterTimeout = e.Value.(uint16)
-	} else if e.Index == 8 {
-		g.InactivityTimeout = e.Value.(uint16)
-	} else if e.Index == 9 {
-		g.DeviceAddress = e.Value.(uint16)
-	} else {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index < 2 || e.Index > 9 {
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	bits := 16
+	if e.Index <= 4 {
+		bits = 8
+	}
+	v, err := cosemUint(e.Value, bits)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	switch e.Index {
+	case 2:
+		g.CommunicationSpeed = enums.BaudRate(v)
+	case 3:
+		err = g.SetWindowSizeTransmit(uint8(v))
+	case 4:
+		err = g.SetWindowSizeReceive(uint8(v))
+	case 5:
+		err = g.SetMaximumInfoLengthTransmit(uint16(v))
+	case 6:
+		err = g.SetMaximumInfoLengthReceive(uint16(v))
+	case 7:
+		g.InterCharachterTimeout = uint16(v)
+	case 8:
+		g.InactivityTimeout = uint16(v)
+	case 9:
+		g.DeviceAddress = uint16(v)
+	}
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
 }
@@ -273,7 +282,8 @@ func (g *GXDLMSHdlcSetup) SetValue(settings *settings.GXDLMSSettings, e *interna
 //	settings: DLMS settings.
 //	e: Invoke parameters.
 func (g *GXDLMSHdlcSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	return nil, errors.New("Invoke method is not supported in GXDLMSGprsSetup object.")
+	e.Error = enums.ErrorCodeReadWriteDenied
+	return nil, nil
 }
 
 // Load returns the load object content from XML.
@@ -393,25 +403,26 @@ func (g *GXDLMSHdlcSetup) GetValues() []any {
 //	Device data type of the object.
 func (g *GXDLMSHdlcSetup) GetDataType(index int) (enums.DataType, error) {
 	var dt enums.DataType
-	if index == 1 {
+	switch index {
+	case 1:
 		dt = enums.DataTypeOctetString
-	} else if index == 2 {
+	case 2:
 		dt = enums.DataTypeEnum
-	} else if index == 3 {
+	case 3:
 		dt = enums.DataTypeUint8
-	} else if index == 4 {
+	case 4:
 		dt = enums.DataTypeUint8
-	} else if index == 5 {
+	case 5:
 		dt = enums.DataTypeUint16
-	} else if index == 6 {
+	case 6:
 		dt = enums.DataTypeUint16
-	} else if index == 7 {
+	case 7:
 		dt = enums.DataTypeUint16
-	} else if index == 8 {
+	case 8:
 		dt = enums.DataTypeUint16
-	} else if index == 9 {
+	case 9:
 		dt = enums.DataTypeUint16
-	} else {
+	default:
 		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
 	}
 	return dt, nil
@@ -431,6 +442,11 @@ func NewGXDLMSHdlcSetup(ln string, sn int16) (*GXDLMSHdlcSetup, error) {
 			objectType:  enums.ObjectTypeIecHdlcSetup,
 			logicalName: ln,
 			ShortName:   sn,
+			Version:     1,
 		},
+		CommunicationSpeed: enums.BaudRate9600, windowSizeTransmit: 1, windowSizeReceive: 1, maximumInfoLengthTransmit: 128, maximumInfoLengthReceive: 128, InterCharachterTimeout: 30, InactivityTimeout: 120,
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSHdlcSetup) GetMaxSupportedVersion() int { return 1 }

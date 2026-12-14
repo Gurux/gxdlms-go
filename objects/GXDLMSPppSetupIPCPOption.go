@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -36,6 +36,7 @@
 
 import "github.com/Gurux/gxdlms-go/enums"
 
+// GXDLMSPppSetupIPCPOption describes a PPP IPCP option.
 type GXDLMSPppSetupIPCPOption struct {
 	Type enums.PppSetupIPCPOptionType
 

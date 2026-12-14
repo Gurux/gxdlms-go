@@ -166,7 +166,7 @@ func X9ObjectIdentifierToString(value enums.X9ObjectIdentifier) (string, error) 
 	case enums.X9ObjectIdentifierSecp384r1:
 		return "1.3.132.0.34", nil
 	default:
-		return "", fmt.Errorf("Invalid X509Name. %s ", value)
+		return "", fmt.Errorf("invalid X509Name. %s", value)
 	}
 }
 

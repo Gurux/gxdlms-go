@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -40,7 +40,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
-// Certificate info.
+// GXDLMSCertificateInfo certificate info.
 type GXDLMSCertificateInfo struct {
 	// Certificate issuer in ASN1 format.
 	issuerRaw []byte

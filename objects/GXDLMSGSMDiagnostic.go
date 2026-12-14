@@ -1,41 +1,33 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"errors"
 	"time"
 
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -46,29 +38,28 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSGSMDiagnostic
+// GXDLMSGSMDiagnostic represents the corresponding COSEM communication interface.
 type GXDLMSGSMDiagnostic struct {
 	GXDLMSObject
-	// Name of network operator.
+	// Operator name of network operator.
 	Operator string
 
-	// Registration status of the modem.
+	// Status registration status of the modem.
 	Status enums.GsmStatus
 
-	// Registration status of the modem.
+	// CircuitSwitchStatus registration status of the modem.
 	CircuitSwitchStatus enums.GsmCircuitSwitchStatus
 
-	// Registration status of the modem.
+	// PacketSwitchStatus registration status of the modem.
 	PacketSwitchStatus enums.GsmPacketSwitchStatus
 
-	// Registration status of the modem.
+	// CellInfo registration status of the modem.
 	CellInfo GXDLMSGSMCellInfo
 
-	// Registration status of the modem.
+	// AdjacentCells registration status of the modem.
 	AdjacentCells []AdjacentCell
 
-	// Date and time when the data have been last captured.
+	// CaptureTime date and time when the data have been last captured.
 	CaptureTime types.GXDateTime
 }
 
@@ -137,12 +128,12 @@ func (g *GXDLMSGSMDiagnostic) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSGSMDiagnostic) GetNames() []string {
-	return []string{"Logical Name", "Operator", "Status", "CircuitSwitchStatus", "PacketSwitchStatus", "CellInfo", "AdjacentCells", "CaptureTime"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemOperator", "CosemStatus", "CosemCircuitSwitchStatus", "CosemPacketSwitchStatus", "CosemCellInfo", "CosemAdjacentCells", "CosemCaptureTime")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSGSMDiagnostic) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -157,31 +148,6 @@ func (g *GXDLMSGSMDiagnostic) GetAttributeCount() int {
 // GetMethodCount returns the amount of methods.
 func (g *GXDLMSGSMDiagnostic) GetMethodCount() int {
 	return 0
-}
-
-func anyToUInt32(v any) uint32 {
-	switch n := v.(type) {
-	case uint8:
-		return uint32(n)
-	case uint16:
-		return uint32(n)
-	case uint32:
-		return n
-	case uint64:
-		return uint32(n)
-	case int8:
-		return uint32(n)
-	case int16:
-		return uint32(n)
-	case int32:
-		return uint32(n)
-	case int:
-		return uint32(n)
-	case types.GXEnum:
-		return uint32(n.Value)
-	default:
-		return 0
-	}
 }
 
 // GetValue returns the value of given attribute.
@@ -297,119 +263,155 @@ func (g *GXDLMSGSMDiagnostic) GetValue(settings *settings.GXDLMSSettings, e *int
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSGSMDiagnostic) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSGSMDiagnostic) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setGSMValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
+}
+func (g *GXDLMSGSMDiagnostic) setGSMValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	case 2:
+		switch v := e.Value.(type) {
+		case nil:
+			g.Operator = ""
+		case []byte:
+			g.Operator = string(v)
+		case string:
+			g.Operator = v
+		default:
+			return enums.ErrorCodeUnmatchedType
+		}
+	case 3, 4, 5:
+		v, err := cosemUint(e.Value, 8)
 		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
 			return err
 		}
-		return g.SetLogicalName(ln)
-	case 2:
-		if e.Value == nil {
-			g.Operator = ""
-		} else if v, ok := e.Value.([]byte); ok {
-			g.Operator = string(v)
-		} else {
-			g.Operator = e.Value.(string)
-		}
-	case 3:
-		if v, ok := e.Value.(types.GXEnum); ok {
-			g.Status = enums.GsmStatus(v.Value)
-		} else {
-			g.Status = enums.GsmStatus(e.Value.(uint8))
-		}
-	case 4:
-		if v, ok := e.Value.(types.GXEnum); ok {
-			g.CircuitSwitchStatus = enums.GsmCircuitSwitchStatus(v.Value)
-		} else {
-			g.CircuitSwitchStatus = enums.GsmCircuitSwitchStatus(e.Value.(uint8))
-		}
-	case 5:
-		if v, ok := e.Value.(types.GXEnum); ok {
-			g.PacketSwitchStatus = enums.GsmPacketSwitchStatus(v.Value)
-		} else {
-			g.PacketSwitchStatus = enums.GsmPacketSwitchStatus(e.Value.(uint8))
+		switch e.Index {
+		case 3:
+			g.Status = enums.GsmStatus(v)
+		case 4:
+			g.CircuitSwitchStatus = enums.GsmCircuitSwitchStatus(v)
+		case 5:
+			g.PacketSwitchStatus = enums.GsmPacketSwitchStatus(v)
 		}
 	case 6:
-		if e.Value != nil {
-			var tmp types.GXStructure
-			switch v := e.Value.(type) {
-			case types.GXStructure:
-				tmp = v
-			case []any:
-				tmp = types.GXStructure(v)
-			default:
-				e.Error = enums.ErrorCodeReadWriteDenied
-				return errors.New("setValue failed. Invalid CellInfo value.")
-			}
-			g.CellInfo.CellId = anyToUInt32(tmp[0])
-			g.CellInfo.LocationId = uint16(anyToUInt32(tmp[1]))
-			g.CellInfo.SignalQuality = uint8(anyToUInt32(tmp[2]))
-			g.CellInfo.Ber = uint8(anyToUInt32(tmp[3]))
-			if g.Version > 0 {
-				g.CellInfo.MobileCountryCode = uint16(anyToUInt32(tmp[4]))
-				g.CellInfo.MobileNetworkCode = uint16(anyToUInt32(tmp[5]))
-				g.CellInfo.ChannelNumber = anyToUInt32(tmp[6])
-			}
-		}
-	case 7:
-		g.AdjacentCells = g.AdjacentCells[:0]
-		if e.Value != nil {
-			var list types.GXArray
-			switch v := e.Value.(type) {
-			case types.GXArray:
-				list = v
-			case []any:
-				list = types.GXArray(v)
-			default:
-				e.Error = enums.ErrorCodeReadWriteDenied
-				return errors.New("setValue failed. Invalid AdjacentCells value.")
-			}
-			for _, tmp := range list {
-				var it types.GXStructure
-				switch v := tmp.(type) {
-				case types.GXStructure:
-					it = v
-				case []any:
-					it = types.GXStructure(v)
-				default:
-					e.Error = enums.ErrorCodeReadWriteDenied
-					return errors.New("setValue failed. Invalid AdjacentCell item.")
-				}
-				g.AdjacentCells = append(g.AdjacentCells, AdjacentCell{
-					CellID:        anyToUInt32(it[0]),
-					SignalQuality: uint8(anyToUInt32(it[1])),
-				})
-			}
-		}
-	case 8:
 		if e.Value == nil {
-			g.CaptureTime = types.GXDateTime{}
 			return nil
 		}
-		if v, ok := e.Value.([]byte); ok {
-			ret, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
+		f, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		count := 4
+		if g.Version > 0 {
+			count = 7
+		}
+		if len(f) != count {
+			return enums.ErrorCodeUnmatchedType
+		}
+		widths := []int{32, 16, 8, 8, 16, 16, 32}
+		if g.Version == 0 {
+			widths[0] = 16
+		}
+		nums := make([]uint64, count)
+		for i, v := range f {
+			nums[i], err = cosemUint(v, widths[i])
 			if err != nil {
-				e.Error = enums.ErrorCodeReadWriteDenied
 				return err
 			}
-			g.CaptureTime = ret.(types.GXDateTime)
-		} else if v, ok := e.Value.(string); ok {
+		}
+		cell := g.CellInfo
+		cell.CellId = uint32(nums[0])
+		cell.LocationId = uint16(nums[1])
+		cell.SignalQuality = uint8(nums[2])
+		cell.Ber = uint8(nums[3])
+		if g.Version > 0 {
+			cell.MobileCountryCode = uint16(nums[4])
+			cell.MobileNetworkCode = uint16(nums[5])
+			cell.ChannelNumber = uint32(nums[6])
+		}
+		g.CellInfo = cell
+	case 7:
+		var rows []any
+		if e.Value != nil {
+			var err error
+			rows, err = cosemArray(e.Value)
+			if err != nil {
+				return err
+			}
+		}
+		cells := make([]AdjacentCell, 0, len(rows))
+		width := 32
+		if g.Version == 0 {
+			width = 16
+		}
+		for _, row := range rows {
+			f, err := cosemArray(row)
+			if err != nil {
+				return err
+			}
+			if len(f) != 2 {
+				return enums.ErrorCodeUnmatchedType
+			}
+			id, err := cosemUint(f[0], width)
+			if err != nil {
+				return err
+			}
+			quality, err := cosemUint(f[1], 8)
+			if err != nil {
+				return err
+			}
+			cells = append(cells, AdjacentCell{CellID: uint32(id), SignalQuality: uint8(quality)})
+		}
+		g.AdjacentCells = cells
+	case 8:
+		switch v := e.Value.(type) {
+		case nil:
+			g.CaptureTime = types.GXDateTime{}
+		case []byte:
+			if len(v) != 12 {
+				return enums.ErrorCodeUnmatchedType
+			}
+			parsed, err := internal.ChangeTypeFromByteArray(conf, v, enums.DataTypeDateTime)
+			if err != nil {
+				return err
+			}
+			switch dt := parsed.(type) {
+			case types.GXDateTime:
+				g.CaptureTime = dt
+			case *types.GXDateTime:
+				if dt == nil {
+					return enums.ErrorCodeUnmatchedType
+				}
+				g.CaptureTime = *dt
+			default:
+				return enums.ErrorCodeUnmatchedType
+			}
+		case string:
 			dt, err := types.NewGXDateTimeFromString(v, nil)
 			if err != nil {
-				e.Error = enums.ErrorCodeReadWriteDenied
 				return err
 			}
 			g.CaptureTime = *dt
-		} else if v, ok := e.Value.(time.Time); ok {
+		case time.Time:
 			g.CaptureTime = *types.NewGXDateTimeFromTime(v)
-		} else {
-			g.CaptureTime = e.Value.(types.GXDateTime)
+		case types.GXDateTime:
+			g.CaptureTime = v
+		case *types.GXDateTime:
+			if v == nil {
+				return enums.ErrorCodeUnmatchedType
+			}
+			g.CaptureTime = *v
+		default:
+			return enums.ErrorCodeUnmatchedType
 		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
 	}
 	return nil
 }
@@ -457,7 +459,9 @@ func (g *GXDLMSGSMDiagnostic) Load(reader *GXXmlReader) error {
 		if err != nil {
 			return err
 		}
-		reader.ReadEndElement("CellInfo")
+		if err := reader.ReadEndElement("CellInfo"); err != nil {
+			return err
+		}
 	}
 	g.AdjacentCells = g.AdjacentCells[:0]
 	if ret, err := reader.IsStartElementNamed("AdjacentCells", true); ret && err == nil {
@@ -480,7 +484,9 @@ func (g *GXDLMSGSMDiagnostic) Load(reader *GXXmlReader) error {
 			}
 			g.AdjacentCells = append(g.AdjacentCells, it)
 		}
-		reader.ReadEndElement("AdjacentCells")
+		if err := reader.ReadEndElement("AdjacentCells"); err != nil {
+			return err
+		}
 	}
 	g.CaptureTime, err = reader.ReadElementContentAsDateTime("CaptureTime", nil)
 	if err != nil {
@@ -511,7 +517,9 @@ func (g *GXDLMSGSMDiagnostic) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("CellInfo")
+	if err := writer.WriteStartElement("CellInfo"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("CellId", g.CellInfo.CellId)
 	if err != nil {
 		return err
@@ -528,11 +536,17 @@ func (g *GXDLMSGSMDiagnostic) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
-	writer.WriteStartElement("AdjacentCells")
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteStartElement("AdjacentCells"); err != nil {
+		return err
+	}
 	if g.AdjacentCells != nil {
 		for _, it := range g.AdjacentCells {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("CellId", it.CellID)
 			if err != nil {
 				return err
@@ -541,10 +555,14 @@ func (g *GXDLMSGSMDiagnostic) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("CaptureTime", g.CaptureTime)
 	if err != nil {
 		return err
@@ -599,7 +617,7 @@ func (g *GXDLMSGSMDiagnostic) GetDataType(index int) (enums.DataType, error) {
 	return 0, dlmserrors.ErrInvalidAttributeIndex
 }
 
-// NewGXDLMGSMDiagnostic creates a new G S M Diagnostic object instance.
+// NewGXDLMSGSMDiagnostic creates a new G S M Diagnostic object instance.
 //
 // The function validates `ln` before creating the object.
 // `ln` is the Logical Name and `sn` is the Short Name of the object.
@@ -613,6 +631,11 @@ func NewGXDLMSGSMDiagnostic(ln string, sn int16) (*GXDLMSGSMDiagnostic, error) {
 			objectType:  enums.ObjectTypeGSMDiagnostic,
 			logicalName: ln,
 			ShortName:   sn,
+			Version:     2,
 		},
+		AdjacentCells: []AdjacentCell{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSGSMDiagnostic) GetMaxSupportedVersion() int { return 2 }

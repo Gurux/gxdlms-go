@@ -50,7 +50,7 @@ func (g GXArray) String() string {
 		if sb.Len() != 1 {
 			sb.WriteString(", ")
 		}
-		sb.WriteString(fmt.Sprint(it))
+		fmt.Fprint(&sb, it)
 	}
 	sb.WriteString("}")
 	return sb.String()

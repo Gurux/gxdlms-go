@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -34,6 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// GXDLMSQosElement represents the qos element.
 type GXDLMSQosElement struct {
 	Precedence     uint8
 	Delay          uint8

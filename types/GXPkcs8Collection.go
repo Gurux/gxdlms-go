@@ -42,7 +42,7 @@ import (
 	"strings"
 )
 
-// List of PKCS #8 certificates.
+// GXPkcs8Collection groups PKCS #8 entries.
 type GXPkcs8Collection []GXPkcs8
 
 // Find returns the find private key certificate by public name.

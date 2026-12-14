@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -66,70 +93,55 @@ type GXDLMSG3PlcMacSetup struct {
 // Base returns the base GXDLMSObject of the object.
 func (g *GXDLMSG3PlcMacSetup) Base() *GXDLMSObject { return &g.GXDLMSObject }
 
+// Invoke executes the supported COSEM action and reports invalid access through the event.
 func (g *GXDLMSG3PlcMacSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	switch e.Index {
-	case 1:
-		address, err := toUint32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return nil, err
-		}
+	if e.Index < 1 || int(e.Index) > g.GetMethodCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, nil
+	}
+	parameter := e.Parameters
+	if parameter == nil {
+		parameter = e.Value
+	}
+	address, err := plcU16(parameter)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, err
+	}
+	if e.Index == 1 {
 		filtered := make([]GXDLMSNeighbourTable, 0)
 		for _, it := range g.NeighbourTable {
-			if it.ShortAddress == uint16(address) {
+			if it.ShortAddress == address {
 				filtered = append(filtered, it)
 			}
 		}
 		return getNeighbourTables(settings, filtered)
-	case 2:
-		address, err := toUint32(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return nil, err
-		}
-		filtered := make([]GXDLMSMacPosTable, 0)
-		for _, it := range g.MacPosTable {
-			if it.ShortAddress == uint16(address) {
-				filtered = append(filtered, it)
-			}
-		}
-		return getPosTables(settings, filtered)
-	default:
-		e.Error = enums.ErrorCodeReadWriteDenied
-		return nil, nil
 	}
+	filtered := make([]GXDLMSMacPosTable, 0)
+	for _, it := range g.MacPosTable {
+		if it.ShortAddress == address {
+			filtered = append(filtered, it)
+		}
+	}
+	return getPosTables(settings, filtered)
 }
 
+// GetAttributeIndexToRead selects the readable attributes for the current version.
 func (g *GXDLMSG3PlcMacSetup) GetAttributeIndexToRead(all bool) []int {
-	var attributes []int
-	if all || g.LogicalName() == "" {
-		attributes = append(attributes, 1)
-	}
-	for i := 2; i <= 25; i++ {
-		if all || g.CanRead(i) {
-			attributes = append(attributes, i)
-		}
-	}
-	if g.Version > 2 && (all || g.CanRead(26)) {
-		attributes = append(attributes, 26)
-	}
-	return attributes
+	return cosemReadIndices(g, all)
 }
 
+// GetNames returns the localized attribute labels.
 func (g *GXDLMSG3PlcMacSetup) GetNames() []string {
-	return []string{
-		"Logical Name", "MacShortAddress", "MacRcCoord", "MacPANId", "MacKeyTable", "MacFrameCounter",
-		"MacToneMask", "MacTmrTtl", "MacMaxFrameRetries", "MacNeighbourTableEntryTtl", "MacNeighbourTable",
-		"MacHighPriorityWindowSize", "MacCscmFairnessLimit", "MacBeaconRandomizationWindowLength", "MacA",
-		"MacK", "MacMinCwAttempts", "MacCenelecLegacyMode", "MacFCCLegacyMode", "MacMaxBe", "MacMaxCsmaBackoffs",
-		"MacMinBe", "MacBroadcastMaxCwEnabled", "MacTransmitAtten", "MacPosTable", "MacDuplicateDetectionTtl",
-	}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemG3MacShortAddress", "CosemG3MacRcCoord", "CosemG3MacPANId", "CosemG3MacKeyTable", "CosemG3MacFrameCounter", "CosemG3MacToneMask", "CosemG3MacTmrTtl", "CosemG3MacMaxFrameRetries", "CosemG3MacNeighbourTableEntryTtl", "CosemG3MacNeighbourTable", "CosemG3MacHighPriorityWindowSize", "CosemG3MacCscmFairnessLimit", "CosemG3MacBeaconRandomizationWindowLength", "CosemG3MacA", "CosemG3MacK", "CosemG3MacMinCwAttempts", "CosemG3MacCenelecLegacyMode", "CosemG3MacFCCLegacyMode", "CosemG3MacMaxBe", "CosemG3MacMaxCsmaBackoffs", "CosemG3MacMinBe", "CosemG3MacBroadcastMaxCwEnabled", "CosemG3MacTransmitAtten", "CosemG3MacPosTable", "CosemG3MacDuplicateDetectionTtl")
 }
 
+// GetMethodNames returns labels for the actions supported by the selected version.
 func (g *GXDLMSG3PlcMacSetup) GetMethodNames() []string {
-	return []string{"MAC get neighbour table entry", "MAC get POS tableentry"}
+	return cosemNames(&g.GXDLMSObject, "CosemG3MACgetneighbourtableentry", "CosemG3MACgetPOStableentry")
 }
 
+// GetAttributeCount returns the number of attributes supported by the selected version.
 func (g *GXDLMSG3PlcMacSetup) GetAttributeCount() int {
 	if g.Version == 3 {
 		return 26
@@ -140,6 +152,7 @@ func (g *GXDLMSG3PlcMacSetup) GetAttributeCount() int {
 	return 22
 }
 
+// GetMethodCount returns the number of actions supported by the selected version.
 func (g *GXDLMSG3PlcMacSetup) GetMethodCount() int {
 	if g.Version == 3 {
 		return 2
@@ -147,7 +160,12 @@ func (g *GXDLMSG3PlcMacSetup) GetMethodCount() int {
 	return 1
 }
 
+// GetDataType returns the A-XDR type or ErrInvalidAttributeIndex.
 func (g *GXDLMSG3PlcMacSetup) GetDataType(index int) (enums.DataType, error) {
+	if index < 1 || index > g.GetAttributeCount() {
+		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
+	}
+
 	switch index {
 	case 1:
 		return enums.DataTypeOctetString, nil
@@ -178,7 +196,13 @@ func (g *GXDLMSG3PlcMacSetup) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
+// GetValue reads a typed attribute or an encoded composite value.
 func (g *GXDLMSG3PlcMacSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, dlmserrors.ErrInvalidAttributeIndex
+	}
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -238,7 +262,7 @@ func (g *GXDLMSG3PlcMacSetup) GetValue(settings *settings.GXDLMSSettings, e *int
 	}
 }
 
-func (g *GXDLMSG3PlcMacSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSG3PlcMacSetup) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -249,61 +273,62 @@ func (g *GXDLMSG3PlcMacSetup) SetValue(settings *settings.GXDLMSSettings, e *int
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.ShortAddress, err = toUint16(e.Value)
+		g.ShortAddress, err = plcU16(e.Value)
 	case 3:
-		g.RcCoord, err = toUint16(e.Value)
+		g.RcCoord, err = plcU16(e.Value)
 	case 4:
-		g.PANId, err = toUint16(e.Value)
+		g.PANId, err = plcU16(e.Value)
 	case 5:
 		g.KeyTable, err = decodeMacKeyTable(e.Value)
 	case 6:
-		g.FrameCounter, err = toUint32(e.Value)
+		g.FrameCounter, err = plcU32(e.Value)
 	case 7:
-		g.ToneMask = toBitStringValue(e.Value)
+		g.ToneMask, err = plcTextBits(e.Value)
 	case 8:
-		g.TmrTtl, err = toUint8(e.Value)
+		g.TmrTtl, err = plcU8(e.Value)
 	case 9:
-		g.MaxFrameRetries, err = toUint8(e.Value)
+		g.MaxFrameRetries, err = plcU8(e.Value)
 	case 10:
-		g.NeighbourTableEntryTtl, err = toUint8(e.Value)
+		g.NeighbourTableEntryTtl, err = plcU8(e.Value)
 	case 11:
 		g.NeighbourTable, err = parseNeighbourTableEntry(e.Value)
 	case 12:
-		g.HighPriorityWindowSize, err = toUint8(e.Value)
+		g.HighPriorityWindowSize, err = plcU8(e.Value)
 	case 13:
-		g.CscmFairnessLimit, err = toUint8(e.Value)
+		g.CscmFairnessLimit, err = plcU8(e.Value)
 	case 14:
-		g.BeaconRandomizationWindowLen, err = toUint8(e.Value)
+		g.BeaconRandomizationWindowLen, err = plcU8(e.Value)
 	case 15:
-		g.A, err = toUint8(e.Value)
+		g.A, err = plcU8(e.Value)
 	case 16:
-		g.K, err = toUint8(e.Value)
+		g.K, err = plcU8(e.Value)
 	case 17:
-		g.MinCwAttempts, err = toUint8(e.Value)
+		g.MinCwAttempts, err = plcU8(e.Value)
 	case 18:
-		g.CenelecLegacyMode, err = toUint8(e.Value)
+		g.CenelecLegacyMode, err = plcU8(e.Value)
 	case 19:
-		g.FccLegacyMode, err = toUint8(e.Value)
+		g.FccLegacyMode, err = plcU8(e.Value)
 	case 20:
-		g.MaxBe, err = toUint8(e.Value)
+		g.MaxBe, err = plcU8(e.Value)
 	case 21:
-		g.MaxCsmaBackoffs, err = toUint8(e.Value)
+		g.MaxCsmaBackoffs, err = plcU8(e.Value)
 	case 22:
-		g.MinBe, err = toUint8(e.Value)
+		g.MinBe, err = plcU8(e.Value)
 	case 23:
-		g.MacBroadcastMaxCwEnabled, err = toBool(e.Value)
+		g.MacBroadcastMaxCwEnabled, err = plcBool(e.Value)
 	case 24:
-		g.MacTransmitAtten, err = toUint8(e.Value)
+		g.MacTransmitAtten, err = plcU8(e.Value)
 	case 25:
 		g.MacPosTable, err = parsePosTableEntry(e.Value)
 	case 26:
-		g.MacDuplicateDetectionTtl, err = toUint8(e.Value)
+		g.MacDuplicateDetectionTtl, err = plcU8(e.Value)
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
 }
 
+// Load loads the reference XML representation and propagates parse errors.
 func (g *GXDLMSG3PlcMacSetup) Load(reader *GXXmlReader) error {
 	var err error
 	g.ShortAddress, err = reader.ReadElementContentAsUInt16("ShortAddress", 0)
@@ -404,6 +429,7 @@ func (g *GXDLMSG3PlcMacSetup) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// Save writes the reference XML representation and propagates writer errors.
 func (g *GXDLMSG3PlcMacSetup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("ShortAddress", g.ShortAddress); err != nil {
 		return err
@@ -480,8 +506,10 @@ func (g *GXDLMSG3PlcMacSetup) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("MacDuplicateDetectionTtl", g.MacDuplicateDetectionTtl)
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSG3PlcMacSetup) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the typed attribute values for the selected version.
 func (g *GXDLMSG3PlcMacSetup) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -548,7 +576,9 @@ func encodeMacKeyTable(settings *settings.GXDLMSSettings, keyTable []types.GXKey
 	if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(keyTable), bb)
+	if err := types.SetObjectCount(len(keyTable), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range keyTable {
 		if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 			return nil, err
@@ -577,14 +607,18 @@ func decodeMacKeyTable(value any) ([]types.GXKeyValuePair[byte, []byte], error) 
 	ret := make([]types.GXKeyValuePair[byte, []byte], 0, len(rows))
 	for _, row := range rows {
 		it, ok := macToAnySlice(row)
-		if !ok || len(it) < 2 {
-			continue
+		if !ok || len(it) != 2 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		k, err := toUint8(it[0])
+		k, err := plcU8(it[0])
 		if err != nil {
 			return nil, err
 		}
-		data, _ := it[1].([]byte)
+		data, ok := it[1].([]byte)
+		if !ok {
+			return nil, fmt.Errorf("invalid MAC key octets")
+		}
+		data = append([]byte(nil), data...)
 		ret = append(ret, *types.NewGXKeyValuePair(byte(k), data))
 	}
 	return ret, nil
@@ -595,7 +629,9 @@ func getNeighbourTables(settings *settings.GXDLMSSettings, tables []GXDLMSNeighb
 	if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(tables), bb)
+	if err := types.SetObjectCount(len(tables), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range tables {
 		if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 			return nil, err
@@ -645,7 +681,9 @@ func getPosTables(settings *settings.GXDLMSSettings, tables []GXDLMSMacPosTable)
 	if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(tables), bb)
+	if err := types.SetObjectCount(len(tables), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range tables {
 		if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 			return nil, err
@@ -677,47 +715,61 @@ func parseNeighbourTableEntry(value any) ([]GXDLMSNeighbourTable, error) {
 	ret := make([]GXDLMSNeighbourTable, 0, len(rows))
 	for _, row := range rows {
 		it, ok := macToAnySlice(row)
-		if !ok || len(it) < 11 {
-			continue
+		if !ok || len(it) != 11 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		sa, err := toUint16(it[0])
+		sa, err := plcU16(it[0])
 		if err != nil {
 			return nil, err
 		}
-		mod := it[3].(types.GXEnum).Value
-		txr := it[5].(types.GXEnum).Value
-		lqi, err := toUint8(it[7])
+		mod, err := plcU8(it[3])
 		if err != nil {
 			return nil, err
 		}
-		tmr, err := toUint8(it[9])
+		txr, err := plcU8(it[5])
 		if err != nil {
 			return nil, err
 		}
-		nvt, err := toUint8(it[10])
+		lqi, err := plcU8(it[7])
 		if err != nil {
 			return nil, err
 		}
-		en, err := toBool(it[1])
+		tmr, err := plcU8(it[9])
 		if err != nil {
 			return nil, err
 		}
-		txg, err := toInt8(it[4])
+		nvt, err := plcU8(it[10])
 		if err != nil {
 			return nil, err
 		}
-		pd, err := toInt8(it[8])
+		en, err := plcBool(it[1])
+		if err != nil {
+			return nil, err
+		}
+		txg, err := plcI8(it[4])
+		if err != nil {
+			return nil, err
+		}
+		pd, err := plcI8(it[8])
+		if err != nil {
+			return nil, err
+		}
+		tone, err := plcTextBits(it[2])
+		if err != nil {
+			return nil, err
+		}
+		coeff, err := plcTextBits(it[6])
 		if err != nil {
 			return nil, err
 		}
 		ret = append(ret, GXDLMSNeighbourTable{
 			ShortAddress:       sa,
 			Enabled:            en,
-			ToneMap:            toBitStringValue(it[2]),
+			ToneMap:            tone,
 			Modulation:         enums.Modulation(mod),
 			TxGain:             txg,
 			TxRes:              enums.GainResolution(txr),
-			TxCoeff:            toBitStringValue(it[6]),
+			TxCoeff:            coeff,
 			Lqi:                lqi,
 			PhaseDifferential:  pd,
 			TMRValidTime:       tmr,
@@ -738,44 +790,24 @@ func parsePosTableEntry(value any) ([]GXDLMSMacPosTable, error) {
 	ret := make([]GXDLMSMacPosTable, 0, len(rows))
 	for _, row := range rows {
 		it, ok := macToAnySlice(row)
-		if !ok || len(it) < 3 {
-			continue
+		if !ok || len(it) != 3 {
+			return nil, fmt.Errorf("invalid PLC table row")
 		}
-		sa, err := toUint16(it[0])
+		sa, err := plcU16(it[0])
 		if err != nil {
 			return nil, err
 		}
-		lqi, err := toUint8(it[1])
+		lqi, err := plcU8(it[1])
 		if err != nil {
 			return nil, err
 		}
-		vt, err := toUint8(it[2])
+		vt, err := plcU8(it[2])
 		if err != nil {
 			return nil, err
 		}
 		ret = append(ret, GXDLMSMacPosTable{ShortAddress: sa, LQI: lqi, ValidTime: vt})
 	}
 	return ret, nil
-}
-
-func toBitStringValue(value any) string {
-	switch v := value.(type) {
-	case nil:
-		return ""
-	case string:
-		return v
-	case []byte:
-		return string(v)
-	case types.GXBitString:
-		return v.String()
-	case *types.GXBitString:
-		if v == nil {
-			return ""
-		}
-		return v.String()
-	default:
-		return fmt.Sprint(v)
-	}
 }
 
 func (g *GXDLMSG3PlcMacSetup) loadKeyTable(reader *GXXmlReader) error {
@@ -1060,3 +1092,22 @@ func NewGXDLMSG3PlcMacSetup(ln string, sn int16) (*GXDLMSG3PlcMacSetup, error) {
 		MacPosTable:                  make([]GXDLMSMacPosTable, 0),
 	}, nil
 }
+
+// SetValue validates the complete decoded value and commits it atomically.
+// Invalid indexes return ErrInvalidAttributeIndex and malformed values set UnmatchedType.
+func (g *GXDLMSG3PlcMacSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the highest G3 PLC class version implemented.
+func (g *GXDLMSG3PlcMacSetup) GetMaxSupportedVersion() int { return 3 }

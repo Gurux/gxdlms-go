@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"bytes"
@@ -52,6 +45,8 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSAssociationLogicalName describes the logical-name association view and negotiated context.
+//
 // Online help:
 // https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSAssociationLogicalName
 type GXDLMSAssociationLogicalName struct {
@@ -196,18 +191,24 @@ func (g *GXDLMSAssociationLogicalName) replyToHlsAuthentication(s *settings.GXDL
 		pub := s.Cipher.SigningKeyPair().Key
 		if key == nil {
 			key = s.GetKey(enums.CertificateTypeDigitalSignature, s.Cipher.SystemTitle(), true).(*ecdsa.PrivateKey)
-			s.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, key))
+			if err := s.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, key)); err != nil {
+				return nil, err
+			}
 		}
 		if pub == nil {
 			pub = s.GetKey(enums.CertificateTypeDigitalSignature, s.SourceSystemTitle(), false).(*ecdsa.PublicKey)
-			s.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, key))
+			if err := s.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, key)); err != nil {
+				return nil, err
+			}
 		}
 		if pub == nil {
 			pub = s.GetKey(enums.CertificateTypeDigitalSignature, s.SourceSystemTitle(), false).(*ecdsa.PublicKey)
-			s.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, key))
+			if err := s.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, key)); err != nil {
+				return nil, err
+			}
 		}
 		if key == nil {
-			return nil, errors.New("Signing key is not set.")
+			return nil, errors.New("signing key is not set")
 		}
 		sig, err := types.NewGXEcdsaFromPublicKey(pub)
 		if err != nil {
@@ -227,11 +228,20 @@ func (g *GXDLMSAssociationLogicalName) replyToHlsAuthentication(s *settings.GXDL
 		}
 		equals = serverChallenge != nil && clientChallenge != nil && bytes.Equal(serverChallenge, clientChallenge)
 	}
+	if equals && s.Authentication == enums.AuthenticationHighGMAC {
+		if len(clientChallenge) != 17 || clientChallenge[0] != 0x10 || (s.Cipher.Security() == 0 && uint64(ic) < s.ExpectedInvocationCounter()) {
+			equals = false
+		} else {
+			s.SetExpectedInvocationCounter(max(s.ExpectedInvocationCounter(), uint64(ic)+1))
+		}
+	}
 	if equals {
 		if s.Authentication == enums.AuthenticationHighGMAC {
 			secret = s.Cipher.SystemTitle()
 			ic = s.Cipher.InvocationCounter()
-			s.Cipher.SetInvocationCounter(s.Cipher.InvocationCounter() + 1)
+			if err := s.Cipher.SetInvocationCounter(s.Cipher.InvocationCounter() + 1); err != nil {
+				return nil, err
+			}
 		} else {
 			secret = g.Secret
 		}
@@ -499,7 +509,9 @@ func (g *GXDLMSAssociationLogicalName) getObjects(settings *settings.GXDLMSSetti
 		if err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(int(count), &data)
+		if err := types.SetObjectCount(int(count), &data); err != nil {
+			return nil, err
+		}
 		// If default association view is not found.
 		if !found {
 			settings.Count--
@@ -511,7 +523,7 @@ func (g *GXDLMSAssociationLogicalName) getObjects(settings *settings.GXDLMSSetti
 			if err != nil {
 				return nil, err
 			}
-			err := internal.SetData(settings, &data, enums.DataTypeUint16, g.ObjectType)
+			err := internal.SetData(settings, &data, enums.DataTypeUint16, g.ObjectType())
 			if err != nil {
 				return nil, err
 			}
@@ -536,9 +548,9 @@ func (g *GXDLMSAssociationLogicalName) getObjects(settings *settings.GXDLMSSetti
 	pos := uint32(0)
 	for _, it := range g.ObjectList {
 		pos++
-		if !(pos <= settings.Index) {
+		if pos > settings.Index {
 			if it.Base().ObjectType() == enums.ObjectTypeAssociationLogicalName {
-				if !g.MultipleAssociationViews && !(it.Base() == g.Base() || it.Base().LogicalName() == "0.0.40.0.0.255") {
+				if !g.MultipleAssociationViews && it.Base() != g.Base() && it.Base().LogicalName() != "0.0.40.0.0.255" {
 					settings.Index++
 					continue
 				}
@@ -589,6 +601,8 @@ func (g *GXDLMSAssociationLogicalName) getObjects(settings *settings.GXDLMSSetti
 	return &data, nil
 }
 
+// GetAccessRights appends the object's attribute and method permissions to data.
+// The association version selects the permission representation; buffer errors are returned.
 func (g *GXDLMSAssociationLogicalName) GetAccessRights(settings *settings.GXDLMSSettings, item IGXDLMSBase, server internal.IGXDLMSServer, data *types.GXByteBuffer) error {
 	err := data.SetUint8(uint8(enums.DataTypeStructure))
 	if err != nil {
@@ -654,9 +668,13 @@ func (g *GXDLMSAssociationLogicalName) GetAccessRights(settings *settings.GXDLMS
 					list = append(list, int32(index))
 				}
 			}
-			internal.SetData(settings, data, enums.DataTypeArray, list)
+			if err := internal.SetData(settings, data, enums.DataTypeArray, list); err != nil {
+				return err
+			}
 		} else {
-			internal.SetData(settings, data, enums.DataTypeNone, nil)
+			if err := internal.SetData(settings, data, enums.DataTypeNone, nil); err != nil {
+				return err
+			}
 		}
 	}
 	err = data.SetUint8(uint8(enums.DataTypeArray))
@@ -699,6 +717,8 @@ func (g *GXDLMSAssociationLogicalName) GetAccessRights(settings *settings.GXDLMS
 	return err
 }
 
+// UpdateAccessRights applies decoded attribute and method permissions to obj.
+// buff must contain the two protocol arrays describing those permissions.
 func (g *GXDLMSAssociationLogicalName) UpdateAccessRights(obj IGXDLMSBase, buff types.GXStructure) {
 	// Some meters return only supported access rights.All access rights are set to NoAccess.
 	if g.Version < 3 {
@@ -706,7 +726,7 @@ func (g *GXDLMSAssociationLogicalName) UpdateAccessRights(obj IGXDLMSBase, buff 
 			obj.Base().SetAccess(pos+1, enums.AccessModeNoAccess)
 		}
 		for pos := 0; pos != obj.GetMethodCount(); pos++ {
-			obj.Base().SetMethodAccess(pos+1, enums.MethodAccessModeNoAccess)
+			_ = obj.Base().SetMethodAccess(pos+1, enums.MethodAccessModeNoAccess)
 		}
 	} else {
 		for pos := 0; pos != obj.GetAttributeCount(); pos++ {
@@ -744,7 +764,7 @@ func (g *GXDLMSAssociationLogicalName) UpdateAccessRights(obj IGXDLMSBase, buff 
 				tmp2 = int(it[1].(types.GXEnum).Value)
 			}
 			if g.Version < 3 {
-				obj.Base().SetMethodAccess(id, enums.MethodAccessMode(tmp2))
+				_ = obj.Base().SetMethodAccess(id, enums.MethodAccessMode(tmp2))
 			} else {
 				obj.Base().SetMethodAccess3(id, enums.MethodAccessMode3(tmp2))
 			}
@@ -762,12 +782,14 @@ func (g *GXDLMSAssociationLogicalName) getUserList(settings *settings.GXDLMSSett
 		if err != nil {
 			return nil, err
 		}
-		types.SetObjectCount(len(g.UserList), &data)
+		if err := types.SetObjectCount(len(g.UserList), &data); err != nil {
+			return nil, err
+		}
 	}
 	pos := 0
 	for k, v := range g.UserList {
 		pos++
-		if !(pos <= int(settings.Index)) {
+		if pos > int(settings.Index) {
 			settings.Index++
 			err := data.SetUint8(uint8(enums.DataTypeStructure))
 			if err != nil {
@@ -807,7 +829,11 @@ func (g *GXDLMSAssociationLogicalName) GetValue(settings *settings.GXDLMSSetting
 	}
 	if e.Index == 2 {
 		e.ByteArray = true
-		return g.getObjects(settings, e)
+		data, err := g.getObjects(settings, e)
+		if err != nil {
+			return nil, err
+		}
+		return data.Array(), nil
 	}
 	if e.Index == 3 {
 		e.ByteArray = true
@@ -836,7 +862,7 @@ func (g *GXDLMSAssociationLogicalName) GetValue(settings *settings.GXDLMSSetting
 		if err != nil {
 			return nil, err
 		}
-		return data, nil
+		return data.Array(), nil
 	}
 	if e.Index == 4 {
 		e.ByteArray = true
@@ -1469,6 +1495,8 @@ func (g *GXDLMSAssociationLogicalName) SetValue(settings *settings.GXDLMSSetting
 	return nil
 }
 
+// UpdateObjectList replaces the association view from the decoded value in e.
+// Existing collection objects are reused when their class and logical name match.
 func (g *GXDLMSAssociationLogicalName) UpdateObjectList(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) {
 	g.ObjectList.Clear()
 	if e.Value != nil {
@@ -1502,7 +1530,9 @@ func (g *GXDLMSAssociationLogicalName) Load(reader *GXXmlReader) error {
 				target = reader.Name()
 				if strings.HasPrefix(target, "GXDLMS") {
 					str = target[6:]
-					reader.Read()
+					if err := reader.Read(); err != nil {
+						return err
+					}
 					type_, err := enums.ObjectTypeParse(str)
 					if err != nil {
 						return err
@@ -1587,7 +1617,9 @@ func (g *GXDLMSAssociationLogicalName) Load(reader *GXXmlReader) error {
 				if target == "ObjectList" {
 					break
 				}
-				reader.Read()
+				if err := reader.Read(); err != nil {
+					return err
+				}
 			}
 		}
 		err := reader.ReadEndElement("ObjectList")
@@ -1795,7 +1827,9 @@ func (g *GXDLMSAssociationLogicalName) Load(reader *GXXmlReader) error {
 			}
 			g.UserList = append(g.UserList, types.NewGXKeyValuePair(byte(id), name))
 		}
-		reader.ReadEndElement("Users")
+		if err := reader.ReadEndElement("Users"); err != nil {
+			return err
+		}
 	}
 	g.MultipleAssociationViews, err = reader.ReadElementContentAsBool("MultipleAssociationViews", false)
 	if err != nil {
@@ -1812,7 +1846,9 @@ func (g *GXDLMSAssociationLogicalName) Load(reader *GXXmlReader) error {
 func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 	// Save objects.
 	if g.ObjectList != nil {
-		writer.WriteStartElement("ObjectList")
+		if err := writer.WriteStartElement("ObjectList"); err != nil {
+			return err
+		}
 		sb := strings.Builder{}
 		if g.accessRights == nil {
 			g.accessRights = make(map[IGXDLMSBase][]int)
@@ -1822,9 +1858,11 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 		}
 		for _, it := range g.ObjectList {
 			// Default association view is not saved.
-			if !(it.Base().ObjectType() == enums.ObjectTypeAssociationLogicalName && (it.Base().LogicalName() == "0.0.40.0.0.255")) {
+			if it.Base().ObjectType() != enums.ObjectTypeAssociationLogicalName || (it.Base().LogicalName() != "0.0.40.0.0.255") {
 				if g.MultipleAssociationViews || it.Base().ObjectType() != enums.ObjectTypeAssociationLogicalName {
-					writer.WriteStartElement("GXDLMS" + it.Base().ObjectType().String())
+					if err := writer.WriteStartElement("GXDLMS" + it.Base().ObjectType().String()); err != nil {
+						return err
+					}
 					err := writer.WriteElementString("LN", it.Base().LogicalName())
 					if err != nil {
 						return err
@@ -1852,7 +1890,7 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 						} else {
 							for _, v := range buff {
 								// Set highest bit so value is written with two bytes.
-								sb.WriteString(fmt.Sprintf("%04X", 0x8000|v))
+								fmt.Fprintf(&sb, "%04X", 0x8000|v)
 							}
 							err = writer.WriteElementString("Access3", sb.String())
 						}
@@ -1882,7 +1920,7 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 						} else {
 							for _, v := range buff {
 								// Set highest bit so value is written with two bytes.
-								sb.WriteString(fmt.Sprintf("%04X", 0x8000|v))
+								fmt.Fprintf(&sb, "%04X", 0x8000|v)
 							}
 							err = writer.WriteElementString("MethodAccess3", sb.String())
 						}
@@ -1890,11 +1928,15 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 							return err
 						}
 					}
-					writer.WriteEndElement()
+					if err := writer.WriteEndElement(); err != nil {
+						return err
+					}
 				}
 			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	err := writer.WriteElementString("ClientSAP", g.ClientSAP)
 	if err != nil {
@@ -1904,7 +1946,9 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("ApplicationContextName")
+	if err := writer.WriteStartElement("ApplicationContextName"); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("JointIsoCtt", g.ApplicationContextName.JointIsoCtt)
 	if err != nil {
 		return err
@@ -2001,7 +2045,9 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	ret := types.ToHex(g.Secret, false)
 	err = writer.WriteElementString("Secret", ret)
 	if err != nil {
@@ -2024,9 +2070,13 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 	}
 	// Save users.
 	if g.UserList != nil {
-		writer.WriteStartElement("Users")
+		if err := writer.WriteStartElement("Users"); err != nil {
+			return err
+		}
 		for k, v := range g.UserList {
-			writer.WriteStartElement("User")
+			if err := writer.WriteStartElement("User"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Id", k)
 			if err != nil {
 				return err
@@ -2035,9 +2085,13 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return writer.WriteElementString("MultipleAssociationViews", g.MultipleAssociationViews)
 }
@@ -2170,10 +2224,10 @@ func (g *GXDLMSAssociationLogicalName) GetValues() []any {
 //	Action bytes.
 func (g *GXDLMSAssociationLogicalName) UpdateSecret(client IGXDLMSClient) ([][]byte, error) {
 	if g.AuthenticationMechanismName.MechanismID == enums.AuthenticationNone {
-		return nil, errors.New("Invalid authentication level in MechanismId.")
+		return nil, errors.New("invalid authentication level in MechanismId")
 	}
 	if g.AuthenticationMechanismName.MechanismID == enums.AuthenticationHighGMAC {
-		return nil, errors.New("HighGMAC secret is updated using Security setup.")
+		return nil, errors.New("highGMAC secret is updated using Security setup")
 	}
 	if g.AuthenticationMechanismName.MechanismID == enums.AuthenticationLow {
 		return client.Write(g, 7)
@@ -2218,7 +2272,9 @@ func (g *GXDLMSAssociationLogicalName) AddObject(client IGXDLMSClient, obj IGXDL
 	if err != nil {
 		return nil, err
 	}
-	g.GetAccessRights(nil, obj, nil, &data)
+	if err := g.GetAccessRights(nil, obj, nil, &data); err != nil {
+		return nil, err
+	}
 	return client.Method(g, 3, data.Array(), enums.DataTypeStructure)
 }
 
@@ -2258,7 +2314,9 @@ func (g *GXDLMSAssociationLogicalName) RemoveObject(client IGXDLMSClient, obj IG
 	if err != nil {
 		return nil, err
 	}
-	g.GetAccessRights(nil, obj, nil, &data)
+	if err := g.GetAccessRights(nil, obj, nil, &data); err != nil {
+		return nil, err
+	}
 	return client.Method(g, 4, data.Array(), enums.DataTypeStructure)
 }
 
@@ -2435,7 +2493,7 @@ func (g *GXDLMSAssociationLogicalName) SetAccess(target IGXDLMSBase, index int, 
 func (g *GXDLMSAssociationLogicalName) SetAccessArray(target IGXDLMSBase, access []enums.AccessMode) error {
 	count := target.GetAttributeCount()
 	if count < len(access) {
-		return errors.New("Invalid access buffer.")
+		return errors.New("invalid access buffer")
 	}
 	buff := make([]int, count)
 	for pos := 0; pos != len(access); pos++ {
@@ -2453,7 +2511,7 @@ func (g *GXDLMSAssociationLogicalName) SetAccessArray(target IGXDLMSBase, access
 //	mode: Defaule method access mode.
 func (g *GXDLMSAssociationLogicalName) SetDefaultAccess(mode enums.AccessMode) error {
 	if g.Version > 2 {
-		return errors.New("Use SetDefaultMethodAccess3 to set default method access for logical name association version 3.")
+		return errors.New("use SetDefaultMethodAccess3 to set default method access for logical name association version 3")
 	}
 	for _, obj := range g.ObjectList {
 		count := obj.GetAttributeCount()
@@ -2474,7 +2532,7 @@ func (g *GXDLMSAssociationLogicalName) SetDefaultAccess(mode enums.AccessMode) e
 //	mode: Defaule method access mode.
 func (g *GXDLMSAssociationLogicalName) SetDefaultAccess3(mode enums.AccessMode3) error {
 	if g.Version < 3 {
-		return errors.New("Use SetDefaultMethodAccess to set default method access for logical name association version 3.")
+		return errors.New("use SetDefaultMethodAccess to set default method access for logical name association version 3")
 	}
 	for _, obj := range g.ObjectList {
 		count := obj.GetAttributeCount()
@@ -2495,7 +2553,7 @@ func (g *GXDLMSAssociationLogicalName) SetDefaultAccess3(mode enums.AccessMode3)
 //	mode: Defaule method access mode.
 func (g *GXDLMSAssociationLogicalName) SetDefaultMethodAccess(mode enums.MethodAccessMode) error {
 	if g.Version > 2 {
-		return errors.New("Use SetDefaultMethodAccess3 to set default method access for logical name association version 3.")
+		return errors.New("use SetDefaultMethodAccess3 to set default method access for logical name association version 3")
 	}
 	for _, obj := range g.ObjectList {
 		count := obj.GetMethodCount()
@@ -2516,7 +2574,7 @@ func (g *GXDLMSAssociationLogicalName) SetDefaultMethodAccess(mode enums.MethodA
 //	mode: Defaule method access mode.
 func (g *GXDLMSAssociationLogicalName) SetDefaultMethodAccess3(mode enums.MethodAccessMode3) error {
 	if g.Version < 3 {
-		return errors.New("Use SetDefaultMethodAccess to set default method access for logical name association version 1 or 2.")
+		return errors.New("use SetDefaultMethodAccess to set default method access for logical name association version 1 or 2")
 	}
 	for _, obj := range g.ObjectList {
 		count := obj.GetMethodCount()
@@ -2529,7 +2587,7 @@ func (g *GXDLMSAssociationLogicalName) SetDefaultMethodAccess3(mode enums.Method
 	return nil
 }
 
-// GetMethodAccess returns the method access mode for given object.
+// GetObjectMethodAccess returns the method access mode for the selected object.
 //
 // Parameters:
 //
@@ -2556,7 +2614,7 @@ func (g *GXDLMSAssociationLogicalName) GetObjectMethodAccess(target IGXDLMSBase,
 	return enums.MethodAccessModeNoAccess
 }
 
-// SetMethodAccess returns the sets method access mode for given object.
+// SetObjectMethodAccess sets one method's access mode for the selected object.
 //
 // Parameters:
 //
@@ -2587,7 +2645,7 @@ func (g *GXDLMSAssociationLogicalName) SetObjectMethodAccess(target IGXDLMSBase,
 	g.methodAccessRights[target] = list
 }
 
-// SetMethodAccess returns the sets method access mode for given object.
+// SetMethodAccessArray sets the method access modes for the selected object.
 //
 // Parameters:
 //
@@ -2596,7 +2654,7 @@ func (g *GXDLMSAssociationLogicalName) SetObjectMethodAccess(target IGXDLMSBase,
 func (g *GXDLMSAssociationLogicalName) SetMethodAccessArray(target IGXDLMSBase, access []enums.MethodAccessMode) error {
 	count := target.GetMethodCount()
 	if count < len(access) {
-		return errors.New("Invalid access buffer.")
+		return errors.New("invalid access buffer")
 	}
 	buff := make([]int, count)
 	for pos := 0; pos != len(access); pos++ {
@@ -2613,7 +2671,7 @@ func (g *GXDLMSAssociationLogicalName) String() string {
 	return str
 }
 
-// GetAccess3 returns the access mode for given object.
+// GetObjectAccess3 returns the version-three attribute permissions for the selected object.
 //
 // Parameters:
 //
@@ -2639,7 +2697,7 @@ func (g *GXDLMSAssociationLogicalName) GetObjectAccess3(target IGXDLMSBase, inde
 	return enums.AccessMode3NoAccess
 }
 
-// SetAccess3 returns the sets access mode for given object.
+// SetAccess3 sets one attribute's version-three permissions for the selected object.
 //
 // Parameters:
 //
@@ -2656,7 +2714,7 @@ func (g *GXDLMSAssociationLogicalName) SetAccess3(target IGXDLMSBase, index int,
 	}
 }
 
-// SetAccess3 returns the sets access mode for given object.
+// SetAccess3Array sets the version-three attribute permissions for the selected object.
 //
 // Parameters:
 //
@@ -2665,7 +2723,7 @@ func (g *GXDLMSAssociationLogicalName) SetAccess3(target IGXDLMSBase, index int,
 func (g *GXDLMSAssociationLogicalName) SetAccess3Array(target IGXDLMSBase, access []enums.AccessMode3) error {
 	count := target.GetAttributeCount()
 	if count < len(access) {
-		return errors.New("Invalid access buffer.")
+		return errors.New("invalid access buffer")
 	}
 	buff := make([]int, count)
 	for pos := 0; pos != len(access); pos++ {
@@ -2675,7 +2733,7 @@ func (g *GXDLMSAssociationLogicalName) SetAccess3Array(target IGXDLMSBase, acces
 	return nil
 }
 
-// GetMethodAccess3 returns the method access mode for given object.
+// GetObjectMethodAccess3 returns the version-three method permissions for the selected object.
 //
 // Parameters:
 //
@@ -2698,7 +2756,7 @@ func (g *GXDLMSAssociationLogicalName) GetObjectMethodAccess3(target IGXDLMSBase
 	return enums.MethodAccessMode3(g.methodAccessRights[target][index-1])
 }
 
-// SetMethodAccess3 returns the sets method access mode for given object.
+// SetObjectMethodAccess3 sets one method's version-three permissions for the selected object.
 //
 // Parameters:
 //
@@ -2725,7 +2783,7 @@ func (g *GXDLMSAssociationLogicalName) SetObjectMethodAccess3(target IGXDLMSBase
 func (g *GXDLMSAssociationLogicalName) SetMethodAccess3(target IGXDLMSBase, access []enums.MethodAccessMode3) error {
 	count := target.GetMethodCount()
 	if count < len(access) {
-		return errors.New("Invalid access buffer.")
+		return errors.New("invalid access buffer")
 	}
 	buff := make([]int, count)
 	for pos := 0; pos != len(access); pos++ {
@@ -2737,6 +2795,8 @@ func (g *GXDLMSAssociationLogicalName) SetMethodAccess3(target IGXDLMSBase, acce
 
 // NewGXDLMSAssociationLogicalName creates a new association logical name object instance.
 //
+// It initializes the version-three application and authentication OIDs, xDLMS
+// version six, empty object and user collections, and an anonymous current user.
 // The function validates `ln` before creating the object.
 // `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSAssociationLogicalName(ln string, sn int16) (*GXDLMSAssociationLogicalName, error) {
@@ -2750,11 +2810,18 @@ func NewGXDLMSAssociationLogicalName(ln string, sn int16) (*GXDLMSAssociationLog
 	}
 	return &GXDLMSAssociationLogicalName{
 		GXDLMSObject: GXDLMSObject{
+			Version:     3,
 			objectType:  enums.ObjectTypeAssociationLogicalName,
 			logicalName: ln,
 			ShortName:   sn,
 		},
-		accessRights:       make(map[IGXDLMSBase][]int),
-		methodAccessRights: make(map[IGXDLMSBase][]int),
+		accessRights:                make(map[IGXDLMSBase][]int),
+		methodAccessRights:          make(map[IGXDLMSBase][]int),
+		ObjectList:                  GXDLMSObjectCollection{},
+		ApplicationContextName:      *NewGXApplicationContextName(),
+		XDLMSContextInfo:            *NewGXxDLMSContextType(),
+		AuthenticationMechanismName: *NewGXAuthenticationMechanismName(),
+		UserList:                    []*types.GXKeyValuePair[byte, string]{},
+		CurrentUser:                 types.NewGXKeyValuePair(byte(0), ""),
 	}, nil
 }

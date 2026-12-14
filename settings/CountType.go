@@ -1,22 +1,22 @@
 package settings
 
-//
+// CountType selects which parts of the protected message to include.
 // --------------------------------------------------------------------------
-//  Gurux Ltd
 //
-//
+//	Gurux Ltd
 //
 // Filename:        $HeadURL$
 //
 // Version:         $Revision$,
-//                  $Date$
-//                  $Author$
 //
-// Copyright (c) Gurux Ltd
+//	$Date$
+//	$Author$
 //
-//---------------------------------------------------------------------------
+// # Copyright (c) Gurux Ltd
 //
-//  DESCRIPTION
+// ---------------------------------------------------------------------------
+//
+//	DESCRIPTION
 //
 // This file is a part of Gurux Device Framework.
 //
@@ -32,9 +32,10 @@ package settings
 //
 // This code is licensed under the GNU General Public License v2.
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 type CountType int
 
+// Values for CountType.
 const (
 	CountTypePacket CountType = -1
 	CountTypeTag    CountType = 1

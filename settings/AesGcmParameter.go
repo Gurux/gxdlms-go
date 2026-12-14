@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxdlms-go/internal/buffer"
 )
 
+// AesGcmParameter holds AES-GCM parameters.
 type AesGcmParameter struct {
 	tag byte
 	// Enumerated security level.
@@ -156,13 +157,14 @@ func (g *AesGcmParameter) SetRecipientSystemTitle(value []byte) error {
 		if len(value) == 0 {
 			value = nil
 		} else if len(value) != 8 {
-			return fmt.Errorf("Invalid recipient system title. Recipient system title size is 8 bytes.")
+			return fmt.Errorf("invalid recipient system title. Recipient system title size is 8 bytes")
 		}
 	}
 	g.recipientSystemTitle = value
 	return nil
 }
 
+// NewAesGcmParameter creates AES-GCM parameters with explicit security settings.
 func NewAesGcmParameter(
 	tag byte,
 	settings *GXDLMSSettings,
@@ -175,6 +177,7 @@ func NewAesGcmParameter(
 ) *AesGcmParameter {
 	return &AesGcmParameter{
 		tag:               tag,
+		Type:              CountTypePacket,
 		Settings:          settings,
 		security:          security,
 		InvocationCounter: invocationCounter,
@@ -185,6 +188,7 @@ func NewAesGcmParameter(
 	}
 }
 
+// NewAesGcmParameter2 creates AES-GCM parameters with key derivation data.
 func NewAesGcmParameter2(
 	tag byte,
 	settings *GXDLMSSettings,
@@ -214,6 +218,7 @@ func NewAesGcmParameter2(
 	}
 }
 
+// NewAesGcmParameter3 uses the current cipher settings to create AES-GCM parameters.
 func NewAesGcmParameter3(
 	settings *GXDLMSSettings,
 	systemTitle []byte,
@@ -236,7 +241,7 @@ func (g *AesGcmParameter) String() string {
 	sb.WriteString("Security: ")
 	sb.WriteString(g.Security().String())
 	sb.WriteString(" Invocation Counter: ")
-	sb.WriteString(fmt.Sprintf("%d", g.InvocationCounter))
+	fmt.Fprintf(&sb, "%d", g.InvocationCounter)
 	sb.WriteString(" SystemTitle: ")
 	sb.WriteString(buffer.ToHex(g.systemTitle, true))
 	sb.WriteString(" AuthenticationKey: ")

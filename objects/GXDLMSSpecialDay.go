@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -39,6 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSSpecialDay represents the special day.
 type GXDLMSSpecialDay struct {
 	Index uint16
 

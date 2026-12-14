@@ -1,4 +1,4 @@
-﻿package internal
+package internal
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Enumerates Set request types.
+// SetCommandType enumerates the set command type values.
 type SetCommandType int
 
 const (

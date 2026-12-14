@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -44,6 +44,7 @@ import (
 // PppSetupIPCPOptionType PPP Setup IPCP option types.
 type PppSetupIPCPOptionType int
 
+// Values for PppSetupIPCPOptionType.
 const (
 	PppSetupIPCPOptionTypeIPCompressionProtocol PppSetupIPCPOptionType = 2
 	PppSetupIPCPOptionTypePrefLocalIP           PppSetupIPCPOptionType = 3

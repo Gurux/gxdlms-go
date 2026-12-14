@@ -1,40 +1,33 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
-// --------------------------------------------------------------------------
-//
-//	Gurux Ltd
-//
-// Filename:        $HeadURL$
-//
-// Version:         $Revision$,
-//
-//	$Date$
-//	$Author$
-//
-// # Copyright (c) Gurux Ltd
-//
-// ---------------------------------------------------------------------------
-//
-//	DESCRIPTION
-//
-// This file is a part of Gurux Device Framework.
-//
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-// ---------------------------------------------------------------------------
-
 import (
-	"errors"
 	"reflect"
 
 	"github.com/Gurux/gxdlms-go/dlmserrors"
@@ -45,11 +38,10 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// GXDLMSData Online is available at:
-//	https://www.gurux.fi/Gurux.internal.Objects.GXDLMSData
+// GXDLMSData represents the corresponding COSEM account or register interface.
 type GXDLMSData struct {
 	GXDLMSObject
-	// Value of COSEM Data object.
+	// Value value of COSEM Data object.
 	Value any
 }
 
@@ -79,12 +71,12 @@ func (g *GXDLMSData) GetAttributeIndexToRead(all bool) []int {
 //
 //	Returns:
 func (g *GXDLMSData) GetNames() []string {
-	return []string{"Logical Name", "Value"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterValue")
 }
 
-// getMethodNames returns the returns names of method indexes.
+// GetMethodNames returns no method labels because Data exposes no actions.
 func (g *GXDLMSData) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(g.Base())
 }
 
 // GetAttributeCount returns the returns amount of attributes.
@@ -122,7 +114,7 @@ func (g *GXDLMSData) GetValue(settings *settings.GXDLMSSettings, e *internal.Val
 	return ret, err
 }
 
-// setValue returns the set value of given attribute.settings: DLMS settings.
+// SetValue updates the logical name or dynamic value for the requested attribute.
 // e: Set parameters.
 func (g *GXDLMSData) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
@@ -210,7 +202,7 @@ func (g *GXDLMSData) GetUIDataType(index int) enums.DataType {
 // NewGXDLMSData creates a new data object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSData(ln string, sn int16) (*GXDLMSData, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -242,10 +234,16 @@ func (g *GXDLMSData) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementObject("Value", g.Value, dt, g.GetUIDataType(2))
 }
 
-func (g *GXDLMSData) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	return nil, errors.New("Invoke method is not supported in GXDLMSData object.")
+// Invoke executes supported server actions and reports protocol errors.
+func (g *GXDLMSData) Invoke(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
+	e.Error = enums.ErrorCodeReadWriteDenied
+	return nil, nil
 }
 
+// PostLoad resolves references after XML loading.
 func (g *GXDLMSData) PostLoad(reader *GXXmlReader) error {
 	return nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSData) GetMaxSupportedVersion() int { return 0 }

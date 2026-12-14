@@ -238,7 +238,7 @@ func (g *GXAsn1ObjectIdentifier) OidStringtoBytes(oid string) ([]byte, error) {
 				return nil, err
 			}
 		} else {
-			return nil, errors.New("Invalid OID.")
+			return nil, errors.New("invalid OID")
 		}
 	}
 	return tmp.Array(), nil

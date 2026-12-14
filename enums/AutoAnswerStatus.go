@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// AutoAnswerStatus represents the auto answer status.
 type AutoAnswerStatus int
 
 const (
@@ -93,8 +94,8 @@ func (g AutoAnswerStatus) String() string {
 // AllAutoAnswerStatus returns a slice containing all defined AutoAnswerStatus values.
 func AllAutoAnswerStatus() []AutoAnswerStatus {
 	return []AutoAnswerStatus{
-	AutoAnswerStatusInactive,
-	AutoAnswerStatusActive,
-	AutoAnswerStatusLocked,
+		AutoAnswerStatusInactive,
+		AutoAnswerStatusActive,
+		AutoAnswerStatusLocked,
 	}
 }

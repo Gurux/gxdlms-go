@@ -51,7 +51,7 @@ import (
 //go:embed resources/*
 var resourcesFS embed.FS
 
-// DLMS Converter is used to get string value for enumeration types.
+// GXDLMSConverter converts DLMS values and resolves OBIS descriptions.
 type GXDLMSConverter struct {
 	// Collection of standard OBIS codes.
 	codes    GXStandardObisCodeCollection
@@ -64,12 +64,12 @@ func NewGXDLMSConverter(standard enums.Standard) *GXDLMSConverter {
 	return &GXDLMSConverter{Standard: standard}
 }
 
-// Converts byte array to logical name string.
+// ToLogicalName converts byte array to logical name string.
 func ToLogicalName(value any) (string, error) {
 	return helpers.ToLogicalName(value)
 }
 
-// Converts logical name string to byte array.
+// LogicalNameToBytes converts logical name string to byte array.
 func LogicalNameToBytes(value string) ([]byte, error) {
 	return helpers.LogicalNameToBytes(value)
 }
@@ -199,7 +199,9 @@ func (g *GXDLMSConverter) updateOBISCodeInfo(codes GXStandardObisCodeCollection,
 //	    Array of descriptions that match given OBIS code.
 func (g *GXDLMSConverter) GetDescription(logicalName string, ot enums.ObjectType, description string) ([]string, error) {
 	if len(g.codes) == 0 {
-		g.readStandardObisInfo()
+		if err := g.readStandardObisInfo(); err != nil {
+			return nil, err
+		}
 	}
 	tmp2, err := g.codes.Find(logicalName, ot, g.Standard)
 	if err != nil {
@@ -215,7 +217,7 @@ func (g *GXDLMSConverter) GetDescription(logicalName string, ot enums.ObjectType
 			list = append(list, "A="+it.OBIS[0]+", B="+it.OBIS[1]+", C="+it.OBIS[2]+", D="+it.OBIS[3]+", E="+it.OBIS[4]+", F="+it.OBIS[5]+"\n"+it.Description)
 		} else {
 			if g.Standard == enums.StandardSaudiArabia {
-				list = append(list, strings.Replace(it.Description, "U(", "V(", -1))
+				list = append(list, strings.ReplaceAll(it.Description, "U(", "V("))
 			} else {
 				list = append(list, it.Description)
 			}
@@ -232,7 +234,7 @@ func (g *GXDLMSConverter) GetDescription(logicalName string, ot enums.ObjectType
 //	    Array of data types that match given OBIS code.
 func (g *GXDLMSConverter) GetAllowedDataTypes(logicalName string, ot enums.ObjectType) ([]enums.DataType, error) {
 	if logicalName == "" {
-		return nil, fmt.Errorf("Invalid logical name.")
+		return nil, fmt.Errorf("invalid logical name")
 	}
 	codes, err := g.codes.Find(logicalName, ot, g.Standard)
 	if err != nil {
@@ -559,6 +561,7 @@ func (g *GXDLMSConverter) GetDLMSDataType(value any) (enums.DataType, error) {
 	return internal.GetDLMSDataType(reflect.TypeOf(value))
 }
 
+// GetBytes encodes a value using the specified DLMS data type.
 func (g *GXDLMSConverter) GetBytes(value any, dt enums.DataType) ([]byte, error) {
 	bb := types.GXByteBuffer{}
 	err := internal.SetData(nil, &bb, dt, value)
@@ -574,14 +577,15 @@ func (g *GXDLMSConverter) GetObjects() error {
 	var rows []string
 	var resourcesFS embed.FS
 	var redsourcePath string
-	if g.Standard == enums.StandardItaly {
-	} else if g.Standard == enums.StandardIndia {
+	switch g.Standard {
+	case enums.StandardItaly:
+	case enums.StandardIndia:
 		redsourcePath = "resources/Italy.txt"
-	} else if g.Standard == enums.StandardSaudiArabia {
+	case enums.StandardSaudiArabia:
 		redsourcePath = "resources/SaudiArabia.txt"
-	} else if g.Standard == enums.StandardSpain {
+	case enums.StandardSpain:
 		redsourcePath = "resources/Spain.txt"
-	} else {
+	default:
 		return nil
 	}
 	data, err := resourcesFS.ReadFile(redsourcePath)
@@ -616,6 +620,7 @@ func (g *GXDLMSConverter) GetObjects() error {
 	return nil
 }
 
+// ChangeValueType converts a value to the requested type.
 func ChangeValueType(value any, dt enums.DataType, language *language.Tag) (any, error) {
 	var ret any
 	var err error

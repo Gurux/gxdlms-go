@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -32,11 +59,13 @@ func (g *GXDLMSSFSKMacCounters) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSSFSKMacCounters) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
 
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSSFSKMacCounters) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -50,25 +79,23 @@ func (g *GXDLMSSFSKMacCounters) GetAttributeIndexToRead(all bool) []int {
 	return a
 }
 
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSSFSKMacCounters) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"SynchronizationRegister",
-		"Desynchronization listing",
-		"BroadcastFramesCounter",
-		"RepetitionsCounter",
-		"TransmissionsCounter",
-		"CrcOkFramesCounter",
-		"CrcNOkFramesCounter",
-	}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacySynchronizationRegister", "CosemPlcLegacyDesynchronizationlisting", "CosemPlcLegacyBroadcastFramesCounter", "CosemPlcLegacyRepetitionsCounter", "CosemPlcLegacyTransmissionsCounter", "CosemPlcLegacyCrcOkFramesCounter", "CosemPlcLegacyCrcNOkFramesCounter")
 }
 
-func (g *GXDLMSSFSKMacCounters) GetMethodNames() []string { return []string{"Reset"} }
+// GetMethodNames returns localized method labels with English fallback.
+func (g *GXDLMSSFSKMacCounters) GetMethodNames() []string {
+	return cosemNames(&g.GXDLMSObject, "CosemPlcLegacyReset")
+}
 
+// GetAttributeCount returns the number of attributes in class version zero.
 func (g *GXDLMSSFSKMacCounters) GetAttributeCount() int { return 8 }
 
+// GetMethodCount returns the number of actions in class version zero.
 func (g *GXDLMSSFSKMacCounters) GetMethodCount() int { return 1 }
 
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSSFSKMacCounters) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -86,7 +113,11 @@ func (g *GXDLMSSFSKMacCounters) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSSFSKMacCounters) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -132,7 +163,7 @@ func (g *GXDLMSSFSKMacCounters) GetValue(settings *settings.GXDLMSSettings, e *i
 	}
 }
 
-func (g *GXDLMSSFSKMacCounters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSSFSKMacCounters) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
@@ -156,28 +187,28 @@ func (g *GXDLMSSFSKMacCounters) SetValue(settings *settings.GXDLMSSettings, e *i
 			g.WrongInitiatorDesynchronization = 0
 			return nil
 		}
-		tmp, ok := e.Value.(types.GXStructure)
-		if !ok || len(tmp) < 5 {
+		tmp, parseErr := cosemStructure(e.Value, 5)
+		if parseErr != nil {
 			return fmt.Errorf("invalid desynchronization listing: %T", e.Value)
 		}
 		var err error
-		g.PhysicalLayerDesynchronization, err = toUint32(tmp[0])
+		g.PhysicalLayerDesynchronization, err = plcU32(tmp[0])
 		if err != nil {
 			return err
 		}
-		g.TimeOutNotAddressedDesynchronization, err = toUint32(tmp[1])
+		g.TimeOutNotAddressedDesynchronization, err = plcU32(tmp[1])
 		if err != nil {
 			return err
 		}
-		g.TimeOutFrameNotOkDesynchronization, err = toUint32(tmp[2])
+		g.TimeOutFrameNotOkDesynchronization, err = plcU32(tmp[2])
 		if err != nil {
 			return err
 		}
-		g.WriteRequestDesynchronization, err = toUint32(tmp[3])
+		g.WriteRequestDesynchronization, err = plcU32(tmp[3])
 		if err != nil {
 			return err
 		}
-		g.WrongInitiatorDesynchronization, err = toUint32(tmp[4])
+		g.WrongInitiatorDesynchronization, err = plcU32(tmp[4])
 		if err != nil {
 			return err
 		}
@@ -188,25 +219,25 @@ func (g *GXDLMSSFSKMacCounters) SetValue(settings *settings.GXDLMSSettings, e *i
 		}
 		g.BroadcastFramesCounter = pairs
 	case 5:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.RepetitionsCounter = v
 	case 6:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.TransmissionsCounter = v
 	case 7:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
 		g.CrcOkFramesCounter = v
 	case 8:
-		v, err := toUint32(e.Value)
+		v, err := plcU32(e.Value)
 		if err != nil {
 			return err
 		}
@@ -217,6 +248,7 @@ func (g *GXDLMSSFSKMacCounters) SetValue(settings *settings.GXDLMSSettings, e *i
 	return nil
 }
 
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSSFSKMacCounters) Load(reader *GXXmlReader) error {
 	g.SynchronizationRegister = g.SynchronizationRegister[:0]
 	ok, err := reader.IsStartElementNamed("SynchronizationRegisters", true)
@@ -232,11 +264,11 @@ func (g *GXDLMSSFSKMacCounters) Load(reader *GXXmlReader) error {
 			if !ok {
 				break
 			}
-			k, err := reader.ReadElementContentAsUInt16("Key", 0)
+			k, err := plcLegacyReadU16(reader, "Key", 0)
 			if err != nil {
 				return err
 			}
-			v, err := reader.ReadElementContentAsUInt32("Value", 0)
+			v, err := plcLegacyReadU32(reader, "Value", 0)
 			if err != nil {
 				return err
 			}
@@ -246,23 +278,23 @@ func (g *GXDLMSSFSKMacCounters) Load(reader *GXXmlReader) error {
 			return err
 		}
 	}
-	g.PhysicalLayerDesynchronization, err = reader.ReadElementContentAsUInt32("PhysicalLayerDesynchronization", 0)
+	g.PhysicalLayerDesynchronization, err = plcLegacyReadU32(reader, "PhysicalLayerDesynchronization", 0)
 	if err != nil {
 		return err
 	}
-	g.TimeOutNotAddressedDesynchronization, err = reader.ReadElementContentAsUInt32("TimeOutNotAddressedDesynchronization", 0)
+	g.TimeOutNotAddressedDesynchronization, err = plcLegacyReadU32(reader, "TimeOutNotAddressedDesynchronization", 0)
 	if err != nil {
 		return err
 	}
-	g.TimeOutFrameNotOkDesynchronization, err = reader.ReadElementContentAsUInt32("TimeOutFrameNotOkDesynchronization", 0)
+	g.TimeOutFrameNotOkDesynchronization, err = plcLegacyReadU32(reader, "TimeOutFrameNotOkDesynchronization", 0)
 	if err != nil {
 		return err
 	}
-	g.WriteRequestDesynchronization, err = reader.ReadElementContentAsUInt32("WriteRequestDesynchronization", 0)
+	g.WriteRequestDesynchronization, err = plcLegacyReadU32(reader, "WriteRequestDesynchronization", 0)
 	if err != nil {
 		return err
 	}
-	g.WrongInitiatorDesynchronization, err = reader.ReadElementContentAsUInt32("WrongInitiatorDesynchronization", 0)
+	g.WrongInitiatorDesynchronization, err = plcLegacyReadU32(reader, "WrongInitiatorDesynchronization", 0)
 	if err != nil {
 		return err
 	}
@@ -281,11 +313,11 @@ func (g *GXDLMSSFSKMacCounters) Load(reader *GXXmlReader) error {
 			if !ok {
 				break
 			}
-			k, err := reader.ReadElementContentAsUInt16("Key", 0)
+			k, err := plcLegacyReadU16(reader, "Key", 0)
 			if err != nil {
 				return err
 			}
-			v, err := reader.ReadElementContentAsUInt32("Value", 0)
+			v, err := plcLegacyReadU32(reader, "Value", 0)
 			if err != nil {
 				return err
 			}
@@ -295,22 +327,23 @@ func (g *GXDLMSSFSKMacCounters) Load(reader *GXXmlReader) error {
 			return err
 		}
 	}
-	g.RepetitionsCounter, err = reader.ReadElementContentAsUInt32("RepetitionsCounter", 0)
+	g.RepetitionsCounter, err = plcLegacyReadU32(reader, "RepetitionsCounter", 0)
 	if err != nil {
 		return err
 	}
-	g.TransmissionsCounter, err = reader.ReadElementContentAsUInt32("TransmissionsCounter", 0)
+	g.TransmissionsCounter, err = plcLegacyReadU32(reader, "TransmissionsCounter", 0)
 	if err != nil {
 		return err
 	}
-	g.CrcOkFramesCounter, err = reader.ReadElementContentAsUInt32("CrcOkFramesCounter", 0)
+	g.CrcOkFramesCounter, err = plcLegacyReadU32(reader, "CrcOkFramesCounter", 0)
 	if err != nil {
 		return err
 	}
-	g.CrcNOkFramesCounter, err = reader.ReadElementContentAsUInt32("CrcNOkFramesCounter", 0)
+	g.CrcNOkFramesCounter, err = plcLegacyReadU32(reader, "CrcNOkFramesCounter", 0)
 	return err
 }
 
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSSFSKMacCounters) Save(writer *GXXmlWriter) error {
 	if len(g.SynchronizationRegister) != 0 {
 		if err := writer.WriteStartElement("SynchronizationRegisters"); err != nil {
@@ -383,8 +416,10 @@ func (g *GXDLMSSFSKMacCounters) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("CrcNOkFramesCounter", g.CrcNOkFramesCounter)
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSSFSKMacCounters) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSSFSKMacCounters) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -409,7 +444,9 @@ func (g *GXDLMSSFSKMacCounters) encodeCounterPairs(settings *settings.GXDLMSSett
 	if err := bb.SetUint8(uint8(enums.DataTypeArray)); err != nil {
 		return nil, err
 	}
-	types.SetObjectCount(len(pairs), bb)
+	if err := types.SetObjectCount(len(pairs), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range pairs {
 		if err := bb.SetUint8(uint8(enums.DataTypeStructure)); err != nil {
 			return nil, err
@@ -431,21 +468,21 @@ func sfskParseCounterPairs(value any) ([]types.GXKeyValuePair[uint16, uint32], e
 	if value == nil {
 		return make([]types.GXKeyValuePair[uint16, uint32], 0), nil
 	}
-	rows, ok := value.(types.GXArray)
-	if !ok {
+	rows, parseErr := cosemArray(value)
+	if parseErr != nil {
 		return nil, fmt.Errorf("invalid counter pair array: %T", value)
 	}
 	ret := make([]types.GXKeyValuePair[uint16, uint32], 0, len(rows))
 	for _, row := range rows {
-		it, ok := row.(types.GXStructure)
-		if !ok || len(it) < 2 {
+		it, parseErr := cosemStructure(row, 2)
+		if parseErr != nil {
 			return nil, fmt.Errorf("invalid counter pair item: %T", row)
 		}
-		k32, err := toUint16(it[0])
+		k32, err := plcU16(it[0])
 		if err != nil {
 			return nil, err
 		}
-		v, err := toUint32(it[1])
+		v, err := plcU32(it[1])
 		if err != nil {
 			return nil, err
 		}
@@ -472,3 +509,22 @@ func NewGXDLMSSFSKMacCounters(ln string, sn int16) (*GXDLMSSFSKMacCounters, erro
 		BroadcastFramesCounter:  make([]types.GXKeyValuePair[uint16, uint32], 0),
 	}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSSFSKMacCounters) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSSFSKMacCounters) GetMaxSupportedVersion() int { return 0 }

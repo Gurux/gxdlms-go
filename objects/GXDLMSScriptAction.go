@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXDLMSScriptAction represents the script action.
 type GXDLMSScriptAction struct {
 	// Executed object
 	Target IGXDLMSBase

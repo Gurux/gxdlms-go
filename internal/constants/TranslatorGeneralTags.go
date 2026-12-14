@@ -1,4 +1,4 @@
-﻿package constants
+package constants
 
 //
 // --------------------------------------------------------------------------
@@ -41,8 +41,10 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// TranslatorGeneralTags represents the translator general tags.
 type TranslatorGeneralTags int
 
+// Values for TranslatorGeneralTags.
 const (
 	TranslatorGeneralTagsApplicationContextName        TranslatorGeneralTags = 0xA1
 	TranslatorGeneralTagsNegotiatedQualityOfService    TranslatorGeneralTags = 0xBE00

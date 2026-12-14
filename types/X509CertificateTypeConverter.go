@@ -97,7 +97,7 @@ func X509CertificateTypeToString(value enums.X509CertificateType) (string, error
 	case enums.X509CertificateTypeFreshestCrl:
 		ret = "2.5.29.46"
 	default:
-		return "", fmt.Errorf("Invalid X509 Certificate Type. %s ", value)
+		return "", fmt.Errorf("invalid X509 Certificate Type. %s", value)
 	}
 	return ret, nil
 }

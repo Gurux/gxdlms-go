@@ -1,48 +1,42 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
-	"errors"
-
+	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 	"github.com/Gurux/gxdlms-go/settings"
 )
 
+// GXDLMSLlcSscsSetup configures the registered service and base node addresses.
+//
 // Online help:
 // https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSLlcSscsSetup
 type GXDLMSLlcSscsSetup struct {
@@ -104,12 +98,12 @@ func (g *GXDLMSLlcSscsSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSLlcSscsSetup) GetNames() []string {
-	return []string{"Logical Name", "ServiceNodeAddress", "BaseNodeAddress"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyServiceNodeAddress", "CosemPlcLegacyBaseNodeAddress")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSLlcSscsSetup) GetMethodNames() []string {
-	return []string{"Reset"}
+	return cosemNames(&g.GXDLMSObject, "CosemPlcLegacyReset")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -138,6 +132,9 @@ func (g *GXDLMSLlcSscsSetup) GetMethodCount() int {
 //
 //	Value of the attribute index.
 func (g *GXDLMSLlcSscsSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	var ret any
 	var err error
 	switch e.Index {
@@ -160,18 +157,27 @@ func (g *GXDLMSLlcSscsSetup) GetValue(settings *settings.GXDLMSSettings, e *inte
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSLlcSscsSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSLlcSscsSetup) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
 		if err != nil {
 			e.Error = enums.ErrorCodeReadWriteDenied
+			return err
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.ServiceNodeAddress = e.Value.(uint16)
+		v, err := plcU16(e.Value)
+		if err != nil {
+			return err
+		}
+		g.ServiceNodeAddress = v
 	case 3:
-		g.BaseNodeAddress = e.Value.(uint16)
+		v, err := plcU16(e.Value)
+		if err != nil {
+			return err
+		}
+		g.BaseNodeAddress = v
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
@@ -185,11 +191,11 @@ func (g *GXDLMSLlcSscsSetup) SetValue(settings *settings.GXDLMSSettings, e *inte
 //	reader: XML reader.
 func (g *GXDLMSLlcSscsSetup) Load(reader *GXXmlReader) error {
 	var err error
-	g.ServiceNodeAddress, err = reader.ReadElementContentAsUInt16("ServiceNodeAddress", 0)
+	g.ServiceNodeAddress, err = plcLegacyReadU16(reader, "ServiceNodeAddress", 0)
 	if err != nil {
 		return err
 	}
-	g.BaseNodeAddress, err = reader.ReadElementContentAsUInt16("BaseNodeAddress", 0)
+	g.BaseNodeAddress, err = plcLegacyReadU16(reader, "BaseNodeAddress", 0)
 	if err != nil {
 		return err
 	}
@@ -261,7 +267,7 @@ func (g *GXDLMSLlcSscsSetup) GetDataType(index int) (enums.DataType, error) {
 	case 3:
 		ret = enums.DataTypeUint16
 	default:
-		err = errors.New("GetDataType failed. Invalid attribute index.")
+		err = dlmserrors.ErrInvalidAttributeIndex
 	}
 	return ret, err
 }
@@ -283,3 +289,22 @@ func NewGXDLMSLlcSscsSetup(ln string, sn int16) (*GXDLMSLlcSscsSetup, error) {
 		},
 	}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSLlcSscsSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSLlcSscsSetup) GetMaxSupportedVersion() int { return 0 }

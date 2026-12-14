@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,6 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// AutoAnswerMode represents the auto answer mode.
 type AutoAnswerMode int
 
 const (
@@ -98,9 +99,9 @@ func (g AutoAnswerMode) String() string {
 // AllAutoAnswerMode returns a slice containing all defined AutoAnswerMode values.
 func AllAutoAnswerMode() []AutoAnswerMode {
 	return []AutoAnswerMode{
-	AutoAnswerModeDevice,
-	AutoAnswerModeCall,
-	AutoAnswerModeConnected,
-	AutoAnswerModeNone,
+		AutoAnswerModeDevice,
+		AutoAnswerModeCall,
+		AutoAnswerModeConnected,
+		AutoAnswerModeNone,
 	}
 }

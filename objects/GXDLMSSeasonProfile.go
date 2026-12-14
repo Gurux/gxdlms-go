@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 import (
 	"strings"
@@ -40,6 +40,7 @@ import (
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// GXDLMSSeasonProfile represents the season profile.
 type GXDLMSSeasonProfile struct {
 	// Name of season profile.
 	// Some manufacturers are using non ASCII names.

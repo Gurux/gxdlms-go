@@ -42,10 +42,12 @@ import (
 	"strings"
 )
 
+// Compare returns the compare.
 func Compare(arr1 []byte, arr2 []byte) bool {
 	return bytes.Equal(arr1, arr2)
 }
 
+// GetObjectCountSizeInBytes gets object count size in bytes.
 func GetObjectCountSizeInBytes(count int) int {
 	switch {
 	case count < 0x80:
@@ -59,6 +61,7 @@ func GetObjectCountSizeInBytes(count int) int {
 	}
 }
 
+// ToLogicalName returns the to logical name.
 func ToLogicalName(value any) (string, error) {
 	switch v := value.(type) {
 	case string:
@@ -75,6 +78,7 @@ func ToLogicalName(value any) (string, error) {
 	}
 }
 
+// LogicalNameToBytes returns the logical name to bytes.
 func LogicalNameToBytes(value string) ([]byte, error) {
 	if value == "" {
 		return make([]byte, 6), nil

@@ -40,12 +40,12 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
-// GXTimeOSOS is used to write time as a octet string.
+// GXTimeOS is used to write time as a octet string.
 type GXTimeOS struct {
 	GXTime
 }
 
-// Constructor.
+// NewGXTimeOSFromTime creates an octet-string time from a time value.
 func NewGXTimeOSFromTime(value time.Time) *GXTimeOS {
 	ret := &GXTimeOS{}
 	ret.Value = value

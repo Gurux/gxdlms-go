@@ -36,7 +36,7 @@ import "github.com/Gurux/gxdlms-go/enums"
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// GXDLMSServer is used to implement server side of DLMS/COSEM protocol. It is used to handle incoming requests and send responses back to client.
+// IGXDLMSServer is used to implement server side of DLMS/COSEM protocol. It is used to handle incoming requests and send responses back to client.
 type IGXDLMSServer interface {
 	NotifyGetAttributeAccess(args *ValueEventArgs) int
 

@@ -34,11 +34,8 @@ package settings
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// PLC communication settings.
+// GXPlcSettings holds PLC communication settings.
 type GXPlcSettings struct {
-	_systemTitle []byte
-
-	settings GXDLMSSettings
 
 	// Initial credit (IC) tells how many times the frame must be repeated. Maximum value is 7.
 	InitialCredit uint8

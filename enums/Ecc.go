@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// Used ECC scheme.
+// Ecc used ECC scheme.
 type Ecc int
 
 const (
@@ -85,7 +85,7 @@ func (g Ecc) String() string {
 // AllEcc returns a slice containing all defined Ecc values.
 func AllEcc() []Ecc {
 	return []Ecc{
-	EccP256,
-	EccP384,
+		EccP256,
+		EccP384,
 	}
 }

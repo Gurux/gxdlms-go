@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"fmt"
@@ -45,33 +38,32 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSIECLocalPortSetup
+// GXDLMSIECLocalPortSetup represents the corresponding COSEM communication interface.
 type GXDLMSIECLocalPortSetup struct {
 	GXDLMSObject
-	// Start communication mode.
+	// DefaultMode start communication mode.
 	DefaultMode enums.OpticalProtocolMode
 
-	// Default Baudrate.
+	// DefaultBaudrate default Baudrate.
 	DefaultBaudrate enums.BaudRate
 
-	// Proposed Baudrate.
+	// ProposedBaudrate proposed Baudrate.
 	ProposedBaudrate enums.BaudRate
 
-	// Defines the minimum time between the reception of a request
+	// ResponseTime defines the minimum time between the reception of a request
 	// (end of request telegram) and the transmission of the response (begin of response telegram).
 	ResponseTime enums.LocalPortResponseTime
 
-	// Device address according to IEC 62056-21.
+	// DeviceAddress device address according to IEC 62056-21.
 	DeviceAddress string
 
-	// Password 1 according to IEC 62056-21.
+	// Password1 password 1 according to IEC 62056-21.
 	Password1 string
 
-	// Password 2 according to IEC 62056-21.
+	// Password2 password 2 according to IEC 62056-21.
 	Password2 string
 
-	// Password W5 reserved for national applications.
+	// Password5 password W5 reserved for national applications.
 	Password5 string
 }
 
@@ -133,12 +125,12 @@ func (g *GXDLMSIECLocalPortSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSIECLocalPortSetup) GetNames() []string {
-	return []string{"Logical Name", "Default Mode", "Default Baud rate", "Proposed Baud rate", "Response Time", "Device Address", "Password 1", "Password 2", "Password 5"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemDefaultMode", "CosemDefaultBaudrate", "CosemProposedBaudrate", "CosemResponseTime", "CosemDeviceAddress", "CosemPassword1", "CosemPassword2", "CosemPassword5")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSIECLocalPortSetup) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -417,6 +409,10 @@ func NewGXDLMSIECLocalPortSetup(ln string, sn int16) (*GXDLMSIECLocalPortSetup, 
 			objectType:  enums.ObjectTypeIecLocalPortSetup,
 			logicalName: ln,
 			ShortName:   sn,
+			Version:     1,
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported COSEM class version.
+func (g *GXDLMSIECLocalPortSetup) GetMaxSupportedVersion() int { return 1 }

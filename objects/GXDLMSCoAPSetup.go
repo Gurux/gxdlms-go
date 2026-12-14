@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -14,18 +41,30 @@ import (
 // GXDLMSCoAPSetup contains CoAP setup parameters.
 type GXDLMSCoAPSetup struct {
 	GXDLMSObject
-	UdpReference       *GXDLMSTcpUdpSetup
-	AckTimeout         uint16
-	AckRandomFactor    uint16
-	MaxRetransmit      uint16
-	NStart             uint16
-	DelayAckTimeout    uint16
+	// UdpReference identifies the UDP transport setup used by CoAP.
+	UdpReference *GXDLMSTcpUdpSetup
+	// AckTimeout is the acknowledgement timeout in milliseconds.
+	AckTimeout uint16
+	// AckRandomFactor is the configured acknowledgement timeout randomization factor.
+	AckRandomFactor uint16
+	// MaxRetransmit limits retransmissions of a confirmable message.
+	MaxRetransmit uint16
+	// NStart limits simultaneous outstanding CoAP interactions.
+	NStart uint16
+	// DelayAckTimeout is the delayed acknowledgement timeout.
+	DelayAckTimeout uint16
+	// ExponentialBackOff controls retransmission timeout growth.
 	ExponentialBackOff uint16
-	ProbingRate        uint16
-	CoAPUriPath        string
-	TransportMode      enums.TransportMode
-	WrapperVersion     any
-	TokenLength        uint8
+	// ProbingRate is the allowed probing rate for unresponsive peers.
+	ProbingRate uint16
+	// CoAPUriPath is the resource path represented as UTF-8 octets on the wire.
+	CoAPUriPath string
+	// TransportMode selects the CoAP transport mode.
+	TransportMode enums.TransportMode
+	// WrapperVersion retains the instance-specific wrapper version CHOICE.
+	WrapperVersion any
+	// TokenLength is the generated CoAP token length.
+	TokenLength uint8
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -33,11 +72,13 @@ func (g *GXDLMSCoAPSetup) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke denies local execution because this interface has no actions.
 func (g *GXDLMSCoAPSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
 
+// GetAttributeIndexToRead returns readable attributes that need refreshing.
 func (g *GXDLMSCoAPSetup) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -51,30 +92,21 @@ func (g *GXDLMSCoAPSetup) GetAttributeIndexToRead(all bool) []int {
 	return a
 }
 
+// GetNames returns attribute display names.
 func (g *GXDLMSCoAPSetup) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"UdpReference",
-		"AckTimeout",
-		"AckRandomFactor",
-		"MaxRetransmit",
-		"NStart",
-		"DelayAckTimeout",
-		"ExponentialBackOff",
-		"ProbingRate",
-		"CoAPUriPath",
-		"TransportMode",
-		"WrapperVersion",
-		"TokenLength",
-	}
+	return cosemNames(&g.GXDLMSObject, "AuditCoAPSetupAttributeLogicalName", "AuditCoAPSetupAttributeUdpReference", "AuditCoAPSetupAttributeAckTimeout", "AuditCoAPSetupAttributeAckRandomFactor", "AuditCoAPSetupAttributeMaxRetransmit", "AuditCoAPSetupAttributeNStart", "AuditCoAPSetupAttributeDelayAckTimeout", "AuditCoAPSetupAttributeExponentialBackOff", "AuditCoAPSetupAttributeProbingRate", "AuditCoAPSetupAttributeCoAPUriPath", "AuditCoAPSetupAttributeTransportMode", "AuditCoAPSetupAttributeWrapperVersion", "AuditCoAPSetupAttributeTokenLength")
 }
 
-func (g *GXDLMSCoAPSetup) GetMethodNames() []string { return []string{} }
+// GetMethodNames returns action display names.
+func (g *GXDLMSCoAPSetup) GetMethodNames() []string { return cosemNames(&g.GXDLMSObject) }
 
+// GetAttributeCount returns the supported attribute count.
 func (g *GXDLMSCoAPSetup) GetAttributeCount() int { return 13 }
 
+// GetMethodCount returns the supported action count.
 func (g *GXDLMSCoAPSetup) GetMethodCount() int { return 0 }
 
+// GetDataType returns the normative wire type of an attribute.
 func (g *GXDLMSCoAPSetup) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1, 2, 10:
@@ -99,6 +131,7 @@ func (g *GXDLMSCoAPSetup) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
+// GetValue returns attribute values with protocol wire representations.
 func (g *GXDLMSCoAPSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
 	switch e.Index {
 	case 1:
@@ -136,7 +169,8 @@ func (g *GXDLMSCoAPSetup) GetValue(settings *settings.GXDLMSSettings, e *interna
 	}
 }
 
-func (g *GXDLMSCoAPSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+// setValue resolves references and assigns a previously validated value to a temporary object.
+func (g *GXDLMSCoAPSetup) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -209,6 +243,7 @@ func (g *GXDLMSCoAPSetup) SetValue(settings *settings.GXDLMSSettings, e *interna
 	return err
 }
 
+// Load restores the C# XML representation.
 func (g *GXDLMSCoAPSetup) Load(reader *GXXmlReader) error {
 	var err error
 	ln, err := reader.ReadElementContentAsString("UdpReference", "")
@@ -274,6 +309,7 @@ func (g *GXDLMSCoAPSetup) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// Save persists attributes and the underlying UDP reference.
 func (g *GXDLMSCoAPSetup) Save(writer *GXXmlWriter) error {
 	if g.UdpReference != nil {
 		if err := writer.WriteElementString("UdpReference", g.UdpReference.LogicalName()); err != nil {
@@ -317,6 +353,7 @@ func (g *GXDLMSCoAPSetup) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("TokenLength", g.TokenLength)
 }
 
+// PostLoad resolves the underlying UDP setup from the loaded collection.
 func (g *GXDLMSCoAPSetup) PostLoad(reader *GXXmlReader) error {
 	if g.UdpReference == nil || reader.Objects == nil {
 		return nil
@@ -329,6 +366,7 @@ func (g *GXDLMSCoAPSetup) PostLoad(reader *GXXmlReader) error {
 	return nil
 }
 
+// GetValues returns attributes in normative order.
 func (g *GXDLMSCoAPSetup) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -359,4 +397,71 @@ func NewGXDLMSCoAPSetup(ln string, sn int16) (*GXDLMSCoAPSetup, error) {
 			ShortName:   sn,
 		},
 	}, nil
+}
+
+// GetMaxSupportedVersion returns the highest implemented CoAP setup version.
+func (g *GXDLMSCoAPSetup) GetMaxSupportedVersion() int { return 0 }
+
+// SetValue validates scalar widths and reference values before assignment.
+func (g *GXDLMSCoAPSetup) SetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	next := *g
+	switch e.Index {
+	case 3, 4, 5, 6, 7, 8, 9:
+		n, err := cosemUint(e.Value, 16)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+		switch e.Index {
+		case 3:
+			next.AckTimeout = uint16(n)
+		case 4:
+			next.AckRandomFactor = uint16(n)
+		case 5:
+			next.MaxRetransmit = uint16(n)
+		case 6:
+			next.NStart = uint16(n)
+		case 7:
+			next.DelayAckTimeout = uint16(n)
+		case 8:
+			next.ExponentialBackOff = uint16(n)
+		case 9:
+			next.ProbingRate = uint16(n)
+		}
+	case 11, 13:
+		n, err := cosemUint(e.Value, 8)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+		if e.Index == 11 {
+			next.TransportMode = enums.TransportMode(n)
+		} else {
+			next.TokenLength = uint8(n)
+		}
+	case 10:
+		if e.Value != nil {
+			if _, ok := e.Value.([]byte); !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return errLPWANInvalidValue
+			}
+		}
+		if err := next.setValue(s, e); err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+	case 2, 12:
+		if err := next.setValue(s, e); err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+	default:
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	*g = next
+	return nil
 }

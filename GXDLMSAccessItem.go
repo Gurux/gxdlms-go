@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -39,7 +39,7 @@ import (
 	"github.com/Gurux/gxdlms-go/objects"
 )
 
-// Access item is used to generate Access Service message.
+// GXDLMSAccessItem describes one operation in an access request.
 type GXDLMSAccessItem struct {
 	// COSEM target object.
 	Target objects.IGXDLMSBase
@@ -57,6 +57,7 @@ type GXDLMSAccessItem struct {
 	Value any
 }
 
+// NewGXDLMSAccessItem creates an access request entry.
 func NewGXDLMSAccessItem(command enums.AccessServiceCommandType, target objects.IGXDLMSBase, index uint8) *GXDLMSAccessItem {
 	return &GXDLMSAccessItem{
 		Command: command,

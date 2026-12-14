@@ -273,7 +273,7 @@ func PkcsObjectIdentifierToString(value enums.PkcsObjectIdentifier) (string, err
 	case enums.PkcsObjectIdentifierPbewithShaAnd40BitRC2Cbc:
 		ret = "1.2.840.113549.1.12.1.6"
 	default:
-		return "", fmt.Errorf("Invalid PKCS Object Identifier. %s ", value)
+		return "", fmt.Errorf("invalid PKCS Object Identifier. %s", value)
 	}
 	return ret, nil
 }

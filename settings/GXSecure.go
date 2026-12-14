@@ -1,38 +1,30 @@
-package settings
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+//  1. GNU General Public License, version 2 only (GPL-2.0-only).
+//     See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+//  2. A commercial license granted by Gurux Ltd under a separate written
+//     agreement. Use under this option requires a valid commercial license
+//     and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+package settings
 
 import (
 	"crypto/aes"
@@ -54,10 +46,12 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// AesEncrypt encrypts data with AES.
 func AesEncrypt(data []byte, secret []byte) ([]byte, error) {
 	return ecbCrypt(data, secret, true)
 }
 
+// AesDecrypt decrypts data with AES.
 func AesDecrypt(data []byte, secret []byte) ([]byte, error) {
 	return ecbCrypt(data, secret, false)
 }
@@ -86,6 +80,7 @@ func ecbCrypt(data []byte, secret []byte, encrypt bool) ([]byte, error) {
 	return out, nil
 }
 
+// Secure computes the authentication response for a challenge.
 func Secure(conf *GXDLMSSettings, cipher GXICipher, ic uint32, data []byte, secret []byte) ([]byte, error) {
 	if conf == nil {
 		return nil, errors.New("settings is nil")
@@ -142,6 +137,7 @@ func appendBytes(a []byte, b []byte) []byte {
 	return out
 }
 
+// GenerateChallenge generates an authentication challenge.
 func GenerateChallenge(authentication enums.Authentication, size byte) []byte {
 	randReader := rand.Reader
 	length := int(size)
@@ -168,6 +164,7 @@ func pseudoRand(r io.Reader, max int) int {
 	return int(b[0]) % max
 }
 
+// GenerateKDF derives key material for the selected security suite.
 func GenerateKDF(securitySuite enums.SecuritySuite, z []byte, otherInfo []byte) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	err := bb.SetUint32(1)
@@ -194,6 +191,7 @@ func GenerateKDF(securitySuite enums.SecuritySuite, z []byte, otherInfo []byte) 
 	}
 }
 
+// GenerateKDFWithInfo derives key material using the supplied context.
 func GenerateKDFWithInfo(securitySuite enums.SecuritySuite, z []byte, algorithmID enums.AlgorithmID, partyUInfo []byte, partyVInfo []byte, suppPubInfo []byte, suppPrivInfo []byte) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	_ = bb.Set([]byte{0x60, 0x85, 0x74, 0x05, 0x08, 0x03, byte(algorithmID)})
@@ -226,6 +224,9 @@ func invocationCounterBytes(counter uint64) []byte {
 }
 
 func nonceFrom(param *AesGcmParameter) ([]byte, error) {
+	if param.InvocationCounter > 0xffffffff {
+		return nil, errors.New("invocation counter exhausted")
+	}
 	if len(param.SystemTitle()) != 8 {
 		return nil, errors.New("invalid system title length")
 	}
@@ -245,6 +246,7 @@ func buildAAD(sc byte, authKey []byte, data []byte, sec enums.Security) []byte {
 	return aad
 }
 
+// EncryptAesGcm protects a message using AES-GCM.
 func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 	if param == nil {
 		return nil, errors.New("param is nil")
@@ -282,7 +284,16 @@ func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 		if param.Type == CountTypePacket || (param.Type&CountTypeTag) != 0 {
 			_ = out.Set(tag)
 		}
-	case enums.SecurityEncryption, enums.SecurityAuthenticationEncryption:
+	case enums.SecurityEncryption:
+		counter := make([]byte, 16)
+		copy(counter, nonce)
+		binary.BigEndian.PutUint32(counter[12:], 2)
+		encrypted := make([]byte, len(plainText))
+		cipher.NewCTR(block, counter).XORKeyStream(encrypted, plainText)
+		if param.Type == CountTypePacket || param.Type&CountTypeData != 0 {
+			_ = out.Set(encrypted)
+		}
+	case enums.SecurityAuthenticationEncryption:
 		full := gcm.Seal(nil, nonce, plainText, aad)
 		ct := full[:len(full)-12]
 		tag := full[len(full)-12:]
@@ -305,15 +316,23 @@ func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 	}
 	if param.Type == CountTypePacket {
 		tmp2 := types.NewGXByteBufferWithCapacity(10 + out.Size())
-		tmp2.SetUint8(param.tag)
+		if err := tmp2.SetUint8(param.tag); err != nil {
+			return nil, err
+		}
 		if param.tag == uint8(enums.CommandGeneralGloCiphering) ||
 			param.tag == uint8(enums.CommandGeneralDedCiphering) ||
 			param.tag == uint8(enums.CommandDataNotification) {
 			if !param.IgnoreSystemTitle {
-				types.SetObjectCount(len(param.SystemTitle()), tmp2)
-				tmp2.Set(param.SystemTitle())
+				if err := types.SetObjectCount(len(param.SystemTitle()), tmp2); err != nil {
+					return nil, err
+				}
+				if err := tmp2.Set(param.SystemTitle()); err != nil {
+					return nil, err
+				}
 			} else {
-				tmp2.SetUint8(0)
+				if err := tmp2.SetUint8(0); err != nil {
+					return nil, err
+				}
 			}
 		}
 		err = types.SetObjectCount(out.Size(), tmp2)
@@ -329,18 +348,14 @@ func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 	return out.Array(), nil
 }
 
-func compareTag(a []byte, b []byte) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	var v byte
-	for i := range a {
-		v |= a[i] ^ b[i]
-	}
-	return v == 0
-}
-
+// DecryptAesGcm processes a message protected with AES-GCM.
 func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error) {
+	if p != nil && p.SecuritySuite <= enums.SecuritySuite2 && data != nil {
+		tag, err := data.Uint8At(data.Position())
+		if p.Type != CountTypePacket || (err == nil && tag != byte(enums.CommandGeneralCiphering) && tag != byte(enums.CommandGeneralSigning)) {
+			return decryptSuite0(p, data)
+		}
+	}
 	if data == nil || data.Size() < 2 {
 		return nil, errors.New("data is nil or empty")
 	}
@@ -423,7 +438,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			if err != nil {
 				return nil, err
 			}
-			transactionId.SetByteBufferByCount(data, len_)
+			if err := transactionId.SetByteBufferByCount(data, len_); err != nil {
+				return nil, err
+			}
 			p.TransactionId, err = transactionId.Uint64At(1)
 			if err != nil {
 				return nil, err
@@ -440,7 +457,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			if err = data.Get(tmp); err != nil {
 				return nil, err
 			}
-			p.SetSystemTitle(tmp)
+			if err := p.SetSystemTitle(tmp); err != nil {
+				return nil, err
+			}
 		}
 		if len(p.SystemTitle()) != 8 {
 			if p.Xml == nil {
@@ -457,7 +476,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 		if err = data.Get(tmp); err != nil {
 			return nil, err
 		}
-		p.SetRecipientSystemTitle(tmp)
+		if err := p.SetRecipientSystemTitle(tmp); err != nil {
+			return nil, err
+		}
 		// Get date time.
 		len_, err = types.GetObjectCount(data)
 		if err != nil {
@@ -477,16 +498,24 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 		}
 		if len_ != 0 {
 			tmp = make([]byte, len_)
-			data.Get(tmp)
+			if err := data.Get(tmp); err != nil {
+				return nil, err
+			}
 			p.OtherInformation = tmp
 		}
 		if cmd == enums.CommandGeneralCiphering {
 			// KeyInfo OPTIONAL
-			data.Uint8()
+			if _, err := data.Uint8(); err != nil {
+				return nil, err
+			}
 			// AgreedKey CHOICE tag.
-			data.Uint8()
+			if _, err := data.Uint8(); err != nil {
+				return nil, err
+			}
 			// key-parameters
-			data.Uint8()
+			if _, err := data.Uint8(); err != nil {
+				return nil, err
+			}
 			value, err = types.GetObjectCount(data)
 			if err != nil {
 				return nil, err
@@ -494,14 +523,18 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			p.KeyParameters = value
 			if value == int(enums.KeyAgreementSchemeOnePassDiffieHellman) {
 				//Update security because server needs it and client when push message is received.
-				p.Settings.Cipher.SetSigning(enums.SigningOnePassDiffieHellman)
+				if err := p.Settings.Cipher.SetSigning(enums.SigningOnePassDiffieHellman); err != nil {
+					return nil, err
+				}
 				// key-ciphered-data
 				len_, err = types.GetObjectCount(data)
 				if err != nil {
 					return nil, err
 				}
 				bb := types.NewGXByteBuffer()
-				bb.SetByteBufferByCount(data, len_)
+				if err := bb.SetByteBufferByCount(data, len_); err != nil {
+					return nil, err
+				}
 				if p.Xml != nil {
 					p.KeyCipheredData = bb.Array()
 				}
@@ -521,7 +554,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 					}
 					if pub != nil {
 						pk := p.Settings.Cipher.KeyAgreementKeyPair().Value
-						p.Settings.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, pk))
+						if err := p.Settings.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(pub, pk)); err != nil {
+							return nil, err
+						}
 					}
 				}
 				if kp.Value == nil {
@@ -540,7 +575,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 						key = nil
 					}
 					if key != nil {
-						p.Settings.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(p.Settings.Cipher.KeyAgreementKeyPair().Key, key))
+						if err := p.Settings.Cipher.SetKeyAgreementKeyPair(types.NewGXKeyValuePair(p.Settings.Cipher.KeyAgreementKeyPair().Key, key)); err != nil {
+							return nil, err
+						}
 					}
 				}
 				if kp.Key != nil {
@@ -558,7 +595,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 				}
 			} else if value == int(enums.KeyAgreementSchemeStaticUnifiedModel) {
 				//Update security because server needs it and client when push message is received.
-				p.Settings.Cipher.SetSigning(enums.SigningStaticUnifiedModel)
+				if err := p.Settings.Cipher.SetSigning(enums.SigningStaticUnifiedModel); err != nil {
+					return nil, err
+				}
 				len_, err = types.GetObjectCount(data)
 				if err != nil {
 					return nil, err
@@ -604,7 +643,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 				}
 				if kp.Key == nil || kp.Value == nil {
 					kp = types.NewGXKeyValuePair(pub, key)
-					p.Settings.Cipher.SetKeyAgreementKeyPair(kp)
+					if err := p.Settings.Cipher.SetKeyAgreementKeyPair(kp); err != nil {
+						return nil, err
+					}
 				}
 			}
 		} else {
@@ -627,7 +668,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 						pub = nil
 					}
 					kp = types.NewGXKeyValuePair(pub, key)
-					p.Settings.Cipher.SetSigningKeyPair(kp)
+					if err := p.Settings.Cipher.SetSigningKeyPair(kp); err != nil {
+						return nil, err
+					}
 				}
 				if kp.Value == nil {
 					pub := p.Settings.Cipher.SigningKeyPair().Key
@@ -646,7 +689,9 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 						key = nil
 					}
 					kp = types.NewGXKeyValuePair(pub, key)
-					p.Settings.Cipher.SetSigningKeyPair(kp)
+					if err := p.Settings.Cipher.SetSigningKeyPair(kp); err != nil {
+						return nil, err
+					}
 				}
 			}
 		}
@@ -658,23 +703,15 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 		return nil, err
 	}
 	if len_ > data.Available() {
-		return nil, errors.New("Not enought data.")
+		return nil, errors.New("not enought data")
 	}
 	p.CipheredContent, err = data.SubArray(data.Position(), len_)
 	if err != nil {
 		return nil, err
 	}
-	if cmd == enums.CommandGeneralSigning && p.Xml != nil {
-		/*TODO:
-		p.Xml.AppendLine(internal.TranslatorTagsTransactionId, nil, p.Xml.IntegerToHex(p.TransactionId, 16, true))
-		p.Xml.AppendLine(internal.TranslatorTagsOriginatorSystemTitle, nil, types.ToHex(p.SystemTitle, false))
-		p.Xml.AppendLine(internal.TranslatorTagsRecipientSystemTitle, nil, types.ToHex(p.RecipientSystemTitle, false))
-		p.Xml.AppendLine(internal.TranslatorTagsDateTime, nil, types.ToHex(p.DateTime, false))
-		p.Xml.AppendLine(internal.TranslatorTagsOtherInformation, nil, types.ToHex(p.OtherInformation, false))
-		*/
-	}
+
 	if cmd == enums.CommandGeneralSigning {
-		ch, err = data.Uint8()
+		_, err = data.Uint8()
 		if err != nil {
 			return nil, err
 		}
@@ -695,7 +732,7 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			return nil, err
 		}
 		if len_ > data.Available() {
-			return nil, errors.New("Not enought data.")
+			return nil, errors.New("not enought data")
 		}
 	}
 	sc, err := data.Uint8()
@@ -705,24 +742,23 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 	p.SecuritySuite = enums.SecuritySuite(sc & 0x3)
 	if p.Xml == nil && p.SecuritySuite != p.Settings.Cipher.SecuritySuite() {
 		//If client try to connect with wrong security suite version.
-		return nil, errors.New("Service not allowed: wrong security suite version")
+		return nil, errors.New("service not allowed: wrong security suite version")
 
 	}
-	p.SetSecurity(enums.Security(sc & 0x30))
+	if err := p.SetSecurity(enums.Security(sc & 0x30)); err != nil {
+		return nil, err
+	}
 	if (sc & 0x80) != 0 {
 		log.DebugPrintln("Compression is used.")
 		p.Compression = true
 	}
 	if (sc & 0x40) != 0 {
 		log.DebugPrintln("Broacast is used.")
-		if p.Xml == nil && p.Settings.Cipher.BroadcastBlockCipherKey == nil {
-			/*TODO:
-			return nil, NewGXDLMSExceptionResponse(enums.ExceptionStateErrorServiceNotAllowed,
-				enums.ExceptionServiceErrorDecipheringError, 0)
-			*/
-		}
+
 		p.Broadcast = true
-		p.SetBlockCipherKey(p.Settings.Cipher.BroadcastBlockCipherKey())
+		if err := p.SetBlockCipherKey(p.Settings.Cipher.BroadcastBlockCipherKey()); err != nil {
+			return nil, err
+		}
 	}
 	if (sc & 0x20) != 0 {
 		log.DebugPrintln("Encryption is applied.")
@@ -734,7 +770,7 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 		return p.CipheredContent, nil
 	}
 	if cmd == enums.CommandGeneralSigning && p.Security() != enums.SecurityNone {
-		if !(p.Xml != nil && (kp.Value == nil || kp.Key == nil)) {
+		if p.Xml == nil || (kp.Value != nil && kp.Key != nil) {
 			if kp.Value != nil {
 				log.DebugPrintln("Private signing key: " + types.PrivateKeyToHex(kp.Value))
 			}
@@ -768,10 +804,14 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 		if err != nil {
 			return nil, err
 		}
-		kdf.Set(v)
+		if err := kdf.Set(v); err != nil {
+			return nil, err
+		}
 		log.DebugPrintln("KDF:" + kdf.String())
 		v, err = kdf.SubArray(0, 16)
-		p.SetBlockCipherKey(v)
+		if err := p.SetBlockCipherKey(v); err != nil {
+			return nil, err
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -801,14 +841,18 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 		if err != nil {
 			return nil, err
 		}
-		kdf.Set(v)
+		if err := kdf.Set(v); err != nil {
+			return nil, err
+		}
 		log.DebugPrintln("KDF: " + kdf.String())
 		log.DebugPrintln("Authentication key: " + types.ToHex(p.AuthenticationKey(), true))
 		v, err = kdf.SubArray(0, 16)
 		if err != nil {
 			return nil, err
 		}
-		p.SetBlockCipherKey(v)
+		if err := p.SetBlockCipherKey(v); err != nil {
+			return nil, err
+		}
 	}
 	if p.Xml == nil && value != 0 && kp.Key == nil {
 		return nil, gxcommon.ErrArgumentOutOfRangeError("Invalid Key-id value.")
@@ -820,19 +864,11 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			return nil, err
 		}
 	}
-	if p.Settings != nil && p.Settings.InvocationCounter != nil {
-		/*TODO:
-		if invocationCounter < uint32(p.Settings.InvocationCounter.Value) {
-			  throw new GXDLMSExceptionResponse(ExceptionStateError.ServiceNotAllowed,
-			          ExceptionServiceError.InvocationCounterError, p.Settings.InvocationCounter.Value);
-		}
-		// Update IC value.
-		p.Settings.InvocationCounter.Value = invocationCounter
-		*/
-	}
+	// TODO: Validate the received invocation counter.
+
 	p.InvocationCounter = uint64(invocationCounter)
 
-	if p.AuthenticationKey == nil || p.BlockCipherKey == nil {
+	if p.AuthenticationKey() == nil || p.BlockCipherKey() == nil {
 		/*TODO:
 		if p.Settings.CryptoNotifier() == nil || p.Settings.CryptoNotifier.keys == nil {
 			return nil, Newerrors.New("Failed to get the block cipher key.")
@@ -850,13 +886,17 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			if args.BlockCipherKey == nil || (len(args.BlockCipherKey) != 16 && len(args.BlockCipherKey) != 32) {
 				return nil, gxcommon.ErrInvalidArgumentError("Invalid Block cipher key.")
 			}
-			p.SetBlockCipherKey(args.BlockCipherKey)
+			if err := p.SetBlockCipherKey(args.BlockCipherKey); err != nil {
+				return nil, err
+			}
 		}
 		if p.AuthenticationKey() == nil {
 			if args.AuthenticationKey == nil || (len(args.AuthenticationKey) != 16 && len(args.AuthenticationKey) != 32) {
 				return nil, gxcommon.ErrInvalidArgumentError("Invalid authentication key.")
 			}
-			p.SetAuthenticationKey(args.AuthenticationKey)
+			if err := p.SetAuthenticationKey(args.AuthenticationKey); err != nil {
+				return nil, err
+			}
 		}
 	}
 	log.DebugPrintln("Decrypt settings: " + p.String())
@@ -867,10 +907,16 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 	if p.Security() == enums.SecurityAuthentication {
 		length = len_ - 12 - 5
 		encryptedData = make([]byte, length)
-		data.Get(encryptedData)
-		data.Get(tag)
+		if err := data.Get(encryptedData); err != nil {
+			return nil, err
+		}
+		if err := data.Get(tag); err != nil {
+			return nil, err
+		}
 		// Check tag.
-		EncryptAesGcm(p, encryptedData)
+		if _, err := EncryptAesGcm(p, encryptedData); err != nil {
+			return nil, err
+		}
 		/*TODO:
 		if !TagsEquals(tag, p.CountTag) {
 			if p.Xml == nil {
@@ -905,13 +951,17 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 	} else {
 		length = len_
 		decrypted := make([]byte, length)
-		data.Get(decrypted)
+		if err := data.Get(decrypted); err != nil {
+			return nil, err
+		}
 	}
 	if cmd == enums.CommandGeneralSigning {
 		//Content length is not add for the signed data.
 		signedData := types.NewGXByteBuffer()
 		//TODO: signedData.SetByteBufferByCount(data.Data, 1, contentStart-1)
-		signedData.Set(p.CipheredContent)
+		if err := signedData.Set(p.CipheredContent); err != nil {
+			return nil, err
+		}
 		len_, err := types.GetObjectCount(data)
 		if err != nil {
 			return nil, err
@@ -920,11 +970,13 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			return nil, gxcommon.ErrArgumentOutOfRangeError("Invalid signing.")
 		}
 		p.Signature = make([]byte, len_)
-		data.Get(p.Signature)
+		if err := data.Get(p.Signature); err != nil {
+			return nil, err
+		}
 		log.DebugPrintln("Verifying signature for sender:" + types.ToHex(p.SystemTitle(), true))
 		if p.Xml == nil {
 			if kp.Key == nil {
-				return nil, errors.New("Public key is not set.")
+				return nil, errors.New("public key is not set")
 			}
 			/*TODO:
 			if !bytes.Equal(kp.Key.SystemTitle(), p.SystemTitle()) {
@@ -976,56 +1028,7 @@ func DecryptAesGcm(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 	return decrypted, nil
 }
 
-func validateAesGcmKeys(p *AesGcmParameter) error {
-	if l := len(p.BlockCipherKey()); l != 16 && l != 32 {
-		return errors.New("invalid block cipher key")
-	}
-	if l := len(p.AuthenticationKey()); l != 16 && l != 32 {
-		return errors.New("invalid authentication key")
-	}
-	return nil
-}
-
-func aesGcmTag(p *AesGcmParameter, aad []byte) ([]byte, error) {
-	block, err := aes.NewCipher(p.BlockCipherKey())
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCMWithTagSize(block, 12)
-	if err != nil {
-		return nil, err
-	}
-	nonce, err := nonceFrom(p)
-	if err != nil {
-		return nil, err
-	}
-	return gcm.Seal(nil, nonce, nil, aad), nil
-}
-
-func aesGcmOpen(p *AesGcmParameter, sc byte, data []byte) ([]byte, error) {
-	block, err := aes.NewCipher(p.BlockCipherKey())
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCMWithTagSize(block, 12)
-	if err != nil {
-		return nil, err
-	}
-	nonce, err := nonceFrom(p)
-	if err != nil {
-		return nil, err
-	}
-	aad := buildAAD(sc, p.AuthenticationKey(), nil, p.Security())
-	plain, err := gcm.Open(nil, nonce, data, aad)
-	if err != nil {
-		return nil, errors.New("decrypt failed. invalid authentication tag")
-	}
-	if len(data) >= 12 {
-		p.CountTag = append([]byte(nil), data[len(data)-12:]...)
-	}
-	return plain, nil
-}
-
+// GetEphemeralPublicKeyData gets ephemeral public key data.
 func GetEphemeralPublicKeyData(keyID int, ephemeralKey *ecdsa.PublicKey) ([]byte, error) {
 	if ephemeralKey == nil {
 		return nil, errors.New("ephemeral key is nil")
@@ -1038,6 +1041,7 @@ func GetEphemeralPublicKeyData(keyID int, ephemeralKey *ecdsa.PublicKey) ([]byte
 	return raw, nil
 }
 
+// GetEphemeralPublicKeySignature gets ephemeral public key signature.
 func GetEphemeralPublicKeySignature(keyID int, ephemeralKey *ecdsa.PublicKey, signKey *ecdsa.PrivateKey) ([]byte, error) {
 	epk, err := GetEphemeralPublicKeyData(keyID, ephemeralKey)
 	if err != nil {
@@ -1050,6 +1054,7 @@ func GetEphemeralPublicKeySignature(keyID int, ephemeralKey *ecdsa.PublicKey, si
 	return signer.Sign(epk)
 }
 
+// ValidateEphemeralPublicKeySignature validates ephemeral public key signature.
 func ValidateEphemeralPublicKeySignature(data []byte, sign []byte, publicSigningKey *ecdsa.PublicKey) (bool, error) {
 	verifier, err := types.NewGXEcdsaFromPublicKey(publicSigningKey)
 	if err != nil {

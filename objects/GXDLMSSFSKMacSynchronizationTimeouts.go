@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -22,11 +49,13 @@ func (g *GXDLMSSFSKMacSynchronizationTimeouts) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
 
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -40,16 +69,21 @@ func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetAttributeIndexToRead(all bool)
 	return a
 }
 
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetNames() []string {
-	return []string{"Logical Name", "SearchInitiatorTimeout", "SynchronizationConfirmationTimeout", "TimeOutNotAddressed", "TimeOutFrameNotOK"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacySearchInitiatorTimeout", "CosemPlcLegacySynchronizationConfirmationTimeout", "CosemPlcLegacyTimeOutNotAddressed", "CosemPlcLegacyTimeOutFrameNotOK")
 }
 
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetMethodNames() []string { return []string{} }
 
+// GetAttributeCount returns the number of attributes in class version zero.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetAttributeCount() int { return 5 }
 
+// GetMethodCount returns the number of actions in class version zero.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetMethodCount() int { return 0 }
 
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -61,7 +95,11 @@ func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetDataType(index int) (enums.Dat
 	}
 }
 
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -79,7 +117,7 @@ func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetValue(settings *settings.GXDLM
 	}
 }
 
-func (g *GXDLMSSFSKMacSynchronizationTimeouts) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSSFSKMacSynchronizationTimeouts) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -90,37 +128,39 @@ func (g *GXDLMSSFSKMacSynchronizationTimeouts) SetValue(settings *settings.GXDLM
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.SearchInitiatorTimeout, err = toUint16(e.Value)
+		g.SearchInitiatorTimeout, err = plcU16(e.Value)
 	case 3:
-		g.SynchronizationConfirmationTimeout, err = toUint16(e.Value)
+		g.SynchronizationConfirmationTimeout, err = plcU16(e.Value)
 	case 4:
-		g.TimeOutNotAddressed, err = toUint16(e.Value)
+		g.TimeOutNotAddressed, err = plcU16(e.Value)
 	case 5:
-		g.TimeOutFrameNotOK, err = toUint16(e.Value)
+		g.TimeOutFrameNotOK, err = plcU16(e.Value)
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
 	}
 	return err
 }
 
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) Load(reader *GXXmlReader) error {
 	var err error
-	g.SearchInitiatorTimeout, err = reader.ReadElementContentAsUInt16("SearchInitiatorTimeout", 0)
+	g.SearchInitiatorTimeout, err = plcLegacyReadU16(reader, "SearchInitiatorTimeout", 0)
 	if err != nil {
 		return err
 	}
-	g.SynchronizationConfirmationTimeout, err = reader.ReadElementContentAsUInt16("SynchronizationConfirmationTimeout", 0)
+	g.SynchronizationConfirmationTimeout, err = plcLegacyReadU16(reader, "SynchronizationConfirmationTimeout", 0)
 	if err != nil {
 		return err
 	}
-	g.TimeOutNotAddressed, err = reader.ReadElementContentAsUInt16("TimeOutNotAddressed", 0)
+	g.TimeOutNotAddressed, err = plcLegacyReadU16(reader, "TimeOutNotAddressed", 0)
 	if err != nil {
 		return err
 	}
-	g.TimeOutFrameNotOK, err = reader.ReadElementContentAsUInt16("TimeOutFrameNotOK", 0)
+	g.TimeOutFrameNotOK, err = plcLegacyReadU16(reader, "TimeOutFrameNotOK", 0)
 	return err
 }
 
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("SearchInitiatorTimeout", g.SearchInitiatorTimeout); err != nil {
 		return err
@@ -134,8 +174,10 @@ func (g *GXDLMSSFSKMacSynchronizationTimeouts) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("TimeOutFrameNotOK", g.TimeOutFrameNotOK)
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -162,3 +204,22 @@ func NewGXDLMSSFSKMacSynchronizationTimeouts(ln string, sn int16) (*GXDLMSSFSKMa
 		},
 	}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSSFSKMacSynchronizationTimeouts) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSSFSKMacSynchronizationTimeouts) GetMaxSupportedVersion() int { return 0 }

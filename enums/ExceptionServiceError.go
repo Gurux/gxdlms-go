@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -41,7 +41,7 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
-// ServiceError enumerates exception service errors.
+// ExceptionServiceError enumerates exception service errors.
 type ExceptionServiceError int
 
 const (

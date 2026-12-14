@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -45,6 +45,7 @@ import (
 type X509Name int
 
 const (
+	// X509NameNone returns the x509name none.
 	X509NameNone X509Name = iota
 	// X509NameC defines that the country code - StringType(SIZE(2))
 	X509NameC

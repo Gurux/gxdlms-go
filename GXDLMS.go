@@ -1,42 +1,36 @@
-package dlms
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package dlms
 
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"reflect"
@@ -63,6 +57,9 @@ const defaultWindowSizeRX = 1
 const defaultWindowSizeTX = 1
 
 func getObjectCollection(value interface{}) *objects.GXDLMSObjectCollection {
+	if items, ok := value.(objects.GXDLMSObjectCollection); ok {
+		return &items
+	}
 	return value.(*objects.GXDLMSObjectCollection)
 }
 
@@ -85,7 +82,7 @@ func getInvokeIDPriority(settings *settings.GXDLMSSettings, increase bool) uint8
 		value |= 0x40
 	}
 	if increase {
-		settings.SetInvokeID(uint8(((settings.InvokeID() + 1) & 0xF)))
+		_ = settings.SetInvokeID(uint8(((settings.InvokeID() + 1) & 0xF)))
 	}
 	value |= uint8((settings.InvokeID() & 0xF))
 	return value
@@ -150,9 +147,8 @@ func getGloMessage(cmd enums.Command) (uint8, error) {
 		cmd = enums.CommandReleaseRequest
 	case enums.CommandReleaseResponse:
 		cmd = enums.CommandReleaseResponse
-	case enums.CommandAccessRequest:
-	case enums.CommandAccessResponse:
-		cmd = enums.CommandGeneralCiphering
+	case enums.CommandAccessRequest, enums.CommandAccessResponse:
+		cmd = enums.CommandGeneralGloCiphering
 	default:
 		return 0, dlmserrors.ErrInvalidGloCommand
 	}
@@ -188,11 +184,10 @@ func getDedMessage(cmd enums.Command) (uint8, error) {
 		cmd = enums.CommandReleaseRequest
 	case enums.CommandReleaseResponse:
 		cmd = enums.CommandReleaseResponse
-	case enums.CommandAccessRequest:
-	case enums.CommandAccessResponse:
+	case enums.CommandAccessRequest, enums.CommandAccessResponse:
 		cmd = enums.CommandGeneralDedCiphering
 	default:
-		return 0, errors.New("Invalid DED enums.Command")
+		return 0, errors.New("invalid DED enums.Command")
 	}
 	return uint8(cmd), nil
 }
@@ -226,10 +221,10 @@ func multipleBlocks(p *GXDLMSLNParameters, reply *types.GXByteBuffer, ciphering 
 		p.multipleBlocks = 2+reply.Size()+len > int(p.settings.MaxPduSize())
 	}
 	if p.multipleBlocks {
-		p.lastBlock = !(8+reply.Available()+len > int(p.settings.MaxPduSize()))
+		p.lastBlock = 8+reply.Available()+len <= int(p.settings.MaxPduSize())
 	}
 	if p.lastBlock {
-		p.lastBlock = !(8+reply.Available()+len > int(p.settings.MaxPduSize()))
+		p.lastBlock = 8+reply.Available()+len <= int(p.settings.MaxPduSize())
 	}
 }
 
@@ -240,7 +235,7 @@ func isGloMessage(cmd enums.Command) bool {
 func getBlockCipherKey(settings *settings.GXDLMSSettings) ([]byte, error) {
 	if settings.Broadcast {
 		if len(settings.Cipher.BroadcastBlockCipherKey()) == 0 {
-			return nil, errors.New("Invalid Broadcast block cipher key.")
+			return nil, errors.New("invalid Broadcast block cipher key")
 		}
 		return settings.Cipher.BroadcastBlockCipherKey(), nil
 	}
@@ -319,7 +314,9 @@ func appendMultipleSNBlocks(p *GXDLMSSNParameters, reply *types.GXByteBuffer) (i
 	}
 	if p.Command == enums.CommandWriteRequest {
 		p.BlockIndex++
-		types.SetObjectCount(p.Count, reply)
+		if err := types.SetObjectCount(p.Count, reply); err != nil {
+			return 0, err
+		}
 		err = reply.SetUint8(enums.DataTypeOctetString)
 		if err != nil {
 			return 0, err
@@ -328,7 +325,9 @@ func appendMultipleSNBlocks(p *GXDLMSSNParameters, reply *types.GXByteBuffer) (i
 	if p.Command == enums.CommandReadRequest {
 		p.BlockIndex++
 	}
-	types.SetObjectCount(maxSize, reply)
+	if err := types.SetObjectCount(maxSize, reply); err != nil {
+		return 0, err
+	}
 	return maxSize, nil
 }
 
@@ -352,7 +351,9 @@ func getPlcFrame(settings *settings.GXDLMSSettings, creditFields uint8, data *ty
 	// PAD Length.
 	padLen := (36 - ((11 + frameSize) % 36)) % 36
 	bb := types.GXByteBuffer{}
-	bb.SetCapacity(15 + frameSize + padLen)
+	if err := bb.SetCapacity(15 + frameSize + padLen); err != nil {
+		return nil, err
+	}
 	err = bb.SetUint8(2)
 	if err != nil {
 		return nil, err
@@ -417,8 +418,12 @@ func getPlcFrame(settings *settings.GXDLMSSettings, creditFields uint8, data *ty
 		if data.Size() == data.Position() {
 			data.Clear()
 		} else {
-			data.Move(data.Position(), 0, data.Size()-data.Position())
-			data.SetPosition(0)
+			if err := data.Move(data.Position(), 0, data.Size()-data.Position()); err != nil {
+				return nil, err
+			}
+			if err := data.SetPosition(0); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return bb.Array(), nil
@@ -486,7 +491,9 @@ func getHdlcData(server bool,
 		return 0, err
 	}
 	if (frame & 0xF0) != 0xA0 {
-		reply.SetPosition(reply.Position() - 1)
+		if err := reply.SetPosition(reply.Position() - 1); err != nil {
+			return 0, err
+		}
 		return getHdlcData(server, settings, reply, data, notify)
 	}
 	// Check frame length.
@@ -502,7 +509,9 @@ func getHdlcData(server bool,
 	frameLen = frameLen + int(ch)
 	if reply.Size()-reply.Position()+1 < frameLen {
 		data.isComplete = false
-		reply.SetPosition(packetStartID)
+		if err := reply.SetPosition(packetStartID); err != nil {
+			return 0, err
+		}
 		// Not enough data to parse
 		return 0, nil
 	}
@@ -513,7 +522,9 @@ func getHdlcData(server bool,
 	}
 
 	if ch != internal.HDLCFrameStartEnd {
-		reply.SetPosition(reply.Position() - 2)
+		if err := reply.SetPosition(reply.Position() - 2); err != nil {
+			return 0, err
+		}
 		return getHdlcData(server, settings, reply, data, notify)
 	}
 	// Check addresses.
@@ -522,6 +533,9 @@ func getHdlcData(server bool,
 	var ret bool
 	ret, err = checkHdlcAddress(server, settings, reply, eopPos, &source, &target)
 	if err != nil {
+		if server {
+			return 0, err
+		}
 		ret = false
 		source = 0
 		target = 0
@@ -537,8 +551,10 @@ func getHdlcData(server bool,
 		if err != nil {
 			return 0, err
 		}
-		if !(reply.Position() < reply.Size() && (ch1 == 0x13 || ch2 == 0x3)) {
-			reply.SetPosition(1 + eopPos)
+		if reply.Position() >= reply.Size() || (ch1 != 0x13 && ch2 != 0x3) {
+			if err := reply.SetPosition(1 + eopPos); err != nil {
+				return 0, err
+			}
 			return getHdlcData(server, settings, reply, data, notify)
 		}
 		if notify != nil {
@@ -553,13 +569,7 @@ func getHdlcData(server bool,
 	if err != nil {
 		return 0, err
 	}
-	if data.xml == nil && !settings.CheckFrame(frame, data.xml) {
-		err = reply.SetPosition(eopPos + 1)
-		if err != nil {
-			return 0, err
-		}
-		return getHdlcData(server, settings, reply, data, notify)
-	}
+
 	// If server is using same client and server address for notifications.
 	if (frame == 0x13 || frame == 0x3) && !isNotify && notify != nil {
 		isNotify = true
@@ -594,7 +604,7 @@ func getHdlcData(server bool,
 			return getHdlcData(server, settings, reply, data, notify)
 		}
 		if data.xml == nil {
-			return 0, errors.New("Invalid header checksum.")
+			return 0, errors.New("invalid header checksum")
 		}
 		data.xml.AppendComment("Invalid header checksum.")
 	}
@@ -607,7 +617,7 @@ func getHdlcData(server bool,
 		}
 		if crc != crcRead {
 			if data.xml == nil {
-				return 0, errors.New("Invalid data checksum.")
+				return 0, errors.New("invalid data checksum")
 			}
 			data.xml.AppendComment("Invalid data checksum.")
 		}
@@ -624,6 +634,17 @@ func getHdlcData(server bool,
 			data.PacketLength = reply.Position() + 1
 		}
 	}
+	if server && frame&1 == 0 && data.PacketLength-reply.Position() > int(settings.Hdlc.MaxInfoRX()) {
+		settings.HDLCSequenceError = 4
+		return frame, nil
+	}
+	if data.xml == nil && !settings.CheckFrame(frame, nil) {
+		err = reply.SetPosition(eopPos + 1)
+		if err != nil {
+			return 0, err
+		}
+		return getHdlcData(server, settings, reply, data, notify)
+	}
 	// If client want to know used server and client address.
 	if data.TargetAddress == 0 && data.SourceAddress == 0 {
 		data.TargetAddress = target
@@ -632,7 +653,9 @@ func getHdlcData(server bool,
 	if frame != 0x13 && frame != 0x3 && (frame&uint8(constants.HdlcFrameTypeUframe)) == uint8(constants.HdlcFrameTypeUframe) {
 		// Get Eop if there is no data.
 		if reply.Position() == packetStartID+frameLen+1 {
-			reply.Uint8()
+			if _, err := reply.Uint8(); err != nil {
+				return 0, err
+			}
 		}
 		switch frame {
 		case 0x97:
@@ -658,12 +681,16 @@ func getHdlcData(server bool,
 		}
 		// Get Eop if there is no data.
 		if reply.Position() == packetStartID+frameLen+1 {
-			reply.Uint8()
+			if _, err := reply.Uint8(); err != nil {
+				return 0, err
+			}
 		}
 	} else {
 		// Get Eop if there is no data.
 		if reply.Position() == packetStartID+frameLen+1 {
-			reply.Uint8()
+			if _, err := reply.Uint8(); err != nil {
+				return 0, err
+			}
 			if (frame & 0x1) == 0x1 {
 				data.moreData = enums.RequestTypes((data.moreData | enums.RequestTypesFrame))
 			}
@@ -675,7 +702,7 @@ func getHdlcData(server bool,
 						llc = getLLCBytes(!server, reply)
 					}
 					if !llc {
-						return 0, errors.New("LLC bytes are missing from the message.")
+						return 0, errors.New("lLC bytes are missing from the message")
 					}
 				} else if !llc {
 					getLLCBytes(!server, reply)
@@ -686,14 +713,11 @@ func getHdlcData(server bool,
 	return frame, nil
 }
 
-func getServerAddress(address int, logical int, physical int) {
+func getServerAddress(address int) (int, int) {
 	if address < 0x4000 {
-		logical = address >> 7
-		physical = address & 0x7F
-	} else {
-		logical = address >> 14
-		physical = address & 0x3FFF
+		return address >> 7, address & 0x7f
 	}
+	return address >> 14, address & 0x3fff
 }
 
 // checkHdlcAddress returns the check that client and server address match.
@@ -714,9 +738,13 @@ func checkHdlcAddress(server bool, settings *settings.GXDLMSSettings, reply *typ
 	if err != nil {
 		return false, err
 	}
+	sourceStart := reply.Position()
 	*source, err = GetHDLCAddressFromByteBuffer(reply)
 	if err != nil {
 		return false, err
+	}
+	if server && reply.Position()-sourceStart != 1 {
+		return false, errors.New("HDLC client address must have one octet")
 	}
 	if server {
 		// Check that server addresses match.
@@ -725,7 +753,7 @@ func checkHdlcAddress(server bool, settings *settings.GXDLMSSettings, reply *typ
 			if err != nil {
 				return false, err
 			}
-			if value == uint8(enums.CommandSnrm) {
+			if value == uint8(enums.CommandSnrm) || value == uint8(enums.CommandDisconnectRequest) {
 				settings.ServerAddress = *target
 			} else {
 				return false, errors.New("Destination addresses do not match. It is " + fmt.Sprint(target) + ". It should be " + fmt.Sprint() + ".")
@@ -739,7 +767,7 @@ func checkHdlcAddress(server bool, settings *settings.GXDLMSSettings, reply *typ
 			if err != nil {
 				return false, err
 			}
-			if value == uint8(enums.CommandSnrm) {
+			if value == uint8(enums.CommandSnrm) || value == uint8(enums.CommandDisconnectRequest) {
 				settings.ClientAddress = *source
 			} else {
 				return false, errors.New("Source addresses do not match. It is " + fmt.Sprint(source) + ". It should be " + fmt.Sprint() + ".")
@@ -752,7 +780,9 @@ func checkHdlcAddress(server bool, settings *settings.GXDLMSSettings, reply *typ
 		if settings.ClientAddress != *target {
 			// If echo.
 			if settings.ClientAddress == *source && settings.ServerAddress == *target {
-				reply.SetPosition(index + 1)
+				if err := reply.SetPosition(index + 1); err != nil {
+					return false, err
+				}
 			} else if settings.ClientAddress == 0 && (settings.ServerAddress == 0x7F || settings.ServerAddress == 0) {
 				//If client wants to know used client and server address.
 				return true, nil
@@ -762,12 +792,8 @@ func checkHdlcAddress(server bool, settings *settings.GXDLMSSettings, reply *typ
 		// Check that server addresses match.
 		if settings.ServerAddress != *source && (settings.ServerAddress&0x7F) != 0x7F && (settings.ServerAddress&0x3FFF) != 0x3FFF {
 			// Check logical and physical address separately.This is done because some meters might send four byteswhen only two bytes is needed.
-			var readLogical int
-			var readPhysical int
-			var logical int
-			var physical int
-			getServerAddress(*source, readLogical, readPhysical)
-			getServerAddress(settings.ServerAddress, logical, physical)
+			readLogical, readPhysical := getServerAddress(*source)
+			logical, physical := getServerAddress(settings.ServerAddress)
 			if readLogical != logical || readPhysical != physical {
 				return false, nil
 			}
@@ -811,15 +837,15 @@ func getTcpData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffer, dat
 				isData = false
 			}
 			value, _ := buff.Uint16()
-			data.isComplete = !(uint16(buff.Size()-buff.Position()) < value)
+			data.isComplete = uint16(buff.Size()-buff.Position()) >= value
 			if !data.isComplete {
-				buff.SetPosition(pos)
+				_ = buff.SetPosition(pos)
 			} else {
 				data.PacketLength = int(buff.Position()) + int(value)
 			}
 			break
 		} else {
-			buff.SetPosition(buff.Position() - 1)
+			_ = buff.SetPosition(buff.Position() - 1)
 		}
 	}
 	return isData
@@ -856,44 +882,11 @@ func getSmsData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffer, dat
 	}
 	data.isComplete = buff.Available() != 0
 	if !data.isComplete {
-		buff.SetPosition(pos)
+		_ = buff.SetPosition(pos)
 	} else {
 		data.PacketLength = buff.Size()
 	}
 	return isData
-}
-
-func getCoAPValueAsInteger(buff *types.GXByteBuffer, len int) (uint64, error) {
-	var token uint64
-	switch len {
-	case 1:
-		v, err := buff.Uint8()
-		if err != nil {
-			return 0, err
-		}
-		token = uint64(v)
-	case 2:
-		v, err := buff.Uint16()
-		if err != nil {
-			return 0, err
-		}
-		token = uint64(v)
-	case 4:
-		v, err := buff.Uint32()
-		if err != nil {
-			return 0, err
-		}
-		token = uint64(v)
-	case 8:
-		v, err := buff.Uint64()
-		if err != nil {
-			return 0, err
-		}
-		token = uint64(v)
-	default:
-		return 0, errors.New("Invalid Coap data.")
-	}
-	return token, nil
 }
 
 // validateCheckSum returns the validate M-Bus checksum
@@ -926,7 +919,7 @@ func getWiredMBusData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffe
 	}
 	if ch != 0x68 || buff.Available() < 5 {
 		data.isComplete = false
-		buff.SetPosition(buff.Position() - 1)
+		_ = buff.SetPosition(buff.Position() - 1)
 	} else {
 		// L-field.
 		len, err := buff.Uint8()
@@ -947,12 +940,12 @@ func getWiredMBusData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffe
 		}
 		if ch != len || buff.Available() < 3+int(len) || ch2 != 0x68 {
 			data.isComplete = false
-			buff.SetPosition(packetStartID)
+			_ = buff.SetPosition(packetStartID)
 		} else {
 			crc := validateCheckSum(buff, int(len))
 			if !crc && data.xml == nil {
 				data.isComplete = false
-				buff.SetPosition(packetStartID)
+				_ = buff.SetPosition(packetStartID)
 			} else {
 				if !crc {
 					data.xml.AppendComment("Invalid checksum.")
@@ -965,7 +958,7 @@ func getWiredMBusData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffe
 				}
 				if ch != 0x16 {
 					data.isComplete = false
-					buff.SetPosition(packetStartID)
+					_ = buff.SetPosition(packetStartID)
 					return
 				}
 				data.PacketLength = buff.Position() + int(len)
@@ -974,7 +967,7 @@ func getWiredMBusData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffe
 				tmp, err := buff.Uint8()
 				if err != nil {
 					data.isComplete = false
-					buff.SetPosition(packetStartID)
+					_ = buff.SetPosition(packetStartID)
 					return
 				}
 				cmd := constants.MBusCommand(tmp & 0xF)
@@ -982,14 +975,14 @@ func getWiredMBusData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffe
 				id, err := buff.Uint8()
 				if err != nil {
 					data.isComplete = false
-					buff.SetPosition(packetStartID)
+					_ = buff.SetPosition(packetStartID)
 					return
 				}
 				// The Control Information Field (CI-field)
 				ci, err := buff.Uint8()
 				if err != nil {
 					data.isComplete = false
-					buff.SetPosition(packetStartID)
+					_ = buff.SetPosition(packetStartID)
 					return
 				}
 				if ci == 0x0 {
@@ -1060,7 +1053,9 @@ func getWirelessMBusData(settings *settings.GXDLMSSettings,
 	// Some meters are counting length to frame size.
 	if buff.Size() < int(len_)-1 {
 		data.isComplete = false
-		buff.SetPosition(buff.Position() - 1)
+		if err := buff.SetPosition(buff.Position() - 1); err != nil {
+			return err
+		}
 	} else {
 		// Some meters are counting length to frame size.
 		if buff.Size() < int(len_) {
@@ -1081,7 +1076,9 @@ func getWirelessMBusData(settings *settings.GXDLMSSettings,
 		}
 		man := internal.DecryptManufacturer(manufacturerID)
 		// A-Field.
-		buff.Uint32()
+		if _, err := buff.Uint32(); err != nil {
+			return err
+		}
 
 		meterVersion, err := buff.Uint8()
 		if err != nil {
@@ -1167,7 +1164,9 @@ func getPlcData(settings *settings.GXDLMSSettings,
 	// Not a PLC frame.
 	if buff.Position() == buff.Size() {
 		data.isComplete = false
-		buff.SetPosition(packetStartID)
+		if err := buff.SetPosition(packetStartID); err != nil {
+			return err
+		}
 		return nil
 	}
 	len, err := buff.Uint8()
@@ -1177,11 +1176,17 @@ func getPlcData(settings *settings.GXDLMSSettings,
 	index := buff.Position()
 	if buff.Available() < int(len) {
 		data.isComplete = false
-		buff.SetPosition(buff.Position() - 2)
+		if err := buff.SetPosition(buff.Position() - 2); err != nil {
+			return err
+		}
 	} else {
-		buff.Uint8()
+		if _, err := buff.Uint8(); err != nil {
+			return err
+		}
 		// Credit fields.  IC, CC, DC
-		buff.Uint8()
+		if _, err := buff.Uint8(); err != nil {
+			return err
+		}
 		// MAC Addresses.
 		mac, err := buff.Uint24()
 		if err != nil {
@@ -1198,7 +1203,9 @@ func getPlcData(settings *settings.GXDLMSSettings,
 		}
 		if buff.Size() < int(len)+int(padLen)+2 {
 			data.isComplete = false
-			buff.SetPosition(index + 6)
+			if err := buff.SetPosition(index + 6); err != nil {
+				return err
+			}
 		} else {
 			// DL.Data.request
 			ch, err := buff.Uint8()
@@ -1206,7 +1213,7 @@ func getPlcData(settings *settings.GXDLMSSettings,
 				return err
 			}
 			if int(ch) != int(enums.PlcDataLinkDataRequest) {
-				return errors.New("Parsing MAC LLC data failed. Invalid DataLink data request.")
+				return errors.New("parsing MAC LLC data failed. Invalid DataLink data request")
 			}
 			//da
 			_, err = buff.Uint8()
@@ -1237,13 +1244,15 @@ func getPlcData(settings *settings.GXDLMSSettings,
 				// Check CRC.
 				if crc != crcCount {
 					if data.xml == nil {
-						return errors.New("Invalid data checksum.")
+						return errors.New("invalid data checksum")
 					}
 					data.xml.AppendComment("Invalid data checksum.")
 				}
 				data.PacketLength = int(len)
 			} else {
-				buff.SetPosition(packetStartID)
+				if err := buff.SetPosition(packetStartID); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -1266,12 +1275,14 @@ func getPlcHdlcData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffer,
 	// SN field.
 	frameLen := getPlcSfskFrameSize(buff)
 	if frameLen == 0 {
-		return 0, errors.New("Invalid PLC frame size.")
+		return 0, errors.New("invalid PLC frame size")
 	}
 	if buff.Available() < int(frameLen) {
 		data.isComplete = false
 	} else {
-		buff.SetPosition(2)
+		if err := buff.SetPosition(2); err != nil {
+			return 0, err
+		}
 		index := buff.Position()
 		// Credit fields.  IC, CC, DC
 		_, err := buff.Uint8()
@@ -1306,8 +1317,12 @@ func getPlcHdlcData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffer,
 			if err != nil {
 				return 0, err
 			}
-			getDataFromFrame(buff, data, enums.InterfaceTypeHDLC)
-			buff.SetPosition(int(padLen))
+			if err := getDataFromFrame(buff, data, enums.InterfaceTypeHDLC); err != nil {
+				return 0, err
+			}
+			if err := buff.SetPosition(int(padLen)); err != nil {
+				return 0, err
+			}
 			crcCount := countFCS24(buff.Array(), index, buff.Position()-index)
 			crc, err := buff.Uint24At(buff.Position())
 			if err != nil {
@@ -1316,13 +1331,15 @@ func getPlcHdlcData(settings *settings.GXDLMSSettings, buff *types.GXByteBuffer,
 			// Check CRC.
 			if crc != int(crcCount) {
 				if data.xml == nil {
-					return 0, errors.New("Invalid data checksum.")
+					return 0, errors.New("invalid data checksum")
 				}
 				data.xml.AppendComment("Invalid data checksum.")
 			}
 			data.PacketLength = 2 + buff.Position() - index + 3
 		} else {
-			buff.SetPosition(int(frameLen) - index - 4)
+			if err := buff.SetPosition(int(frameLen) - index - 4); err != nil {
+				return 0, err
+			}
 		}
 	}
 	return frame, nil
@@ -1361,7 +1378,7 @@ func readResponseDataBlockResult(settings *settings.GXDLMSSettings, reply *GXRep
 	}
 	expectedIndex := settings.BlockIndex
 	if uint32(number) != expectedIndex {
-		return false, fmt.Errorf("Invalid Block number. It is %d and it should be %d.", number, expectedIndex)
+		return false, fmt.Errorf("invalid Block number. It is %d and it should be %d", number, expectedIndex)
 	}
 	// If whole block is not read.
 	if (reply.moreData & enums.RequestTypesFrame) != 0 {
@@ -1370,15 +1387,15 @@ func readResponseDataBlockResult(settings *settings.GXDLMSSettings, reply *GXRep
 	}
 	// Check block length when all data is received.
 	if blockLength != reply.Data.Size()-reply.Data.Position() {
-		return false, errors.New("Invalid block length.")
+		return false, errors.New("invalid block length")
 	}
 	reply.command = enums.CommandNone
 	if reply.xml != nil {
 		reply.Data.Trim()
 		reply.xml.AppendStartTag(enums.CommandReadResponse<<8|int(constants.SingleReadResponseDataBlockResult), "", "", false)
-		reply.xml.AppendLine(internal.TranslatorTagsLastBlock.String(), "Value", reply.xml.IntegerToHex(lastBlock, 2, false))
-		reply.xml.AppendLine(internal.TranslatorTagsBlockNumber.String(), "Value", reply.xml.IntegerToHex(number, 4, false))
-		reply.xml.AppendLine(internal.TranslatorTagsRawData.String(), "Value", buffer.ToHexWithRange(reply.Data.Array(), false, 0, reply.Data.Size()))
+		reply.xml.AppendLineFromTag(int(internal.TranslatorTagsLastBlock), "Value", reply.xml.IntegerToHex(lastBlock, 2, false))
+		reply.xml.AppendLineFromTag(int(internal.TranslatorTagsBlockNumber), "Value", reply.xml.IntegerToHex(number, 4, false))
+		reply.xml.AppendLineFromTag(int(internal.TranslatorTagsRawData), "Value", buffer.ToHexWithRange(reply.Data.Array(), false, 0, reply.Data.Size()))
 		reply.xml.AppendEndTag(enums.CommandReadResponse<<8|int(constants.SingleReadResponseDataBlockResult), false)
 		return false, nil
 	}
@@ -1401,7 +1418,8 @@ func handleReadResponse(settings *settings.GXDLMSSettings, reply *GXReplyData, i
 	// If we are reading value first time or block is handed.
 	first := cnt == 0 || reply.commandType == uint8(constants.SingleReadResponseDataBlockResult)
 	if first {
-		cnt, err := types.GetObjectCount(reply.Data)
+		var err error
+		cnt, err = types.GetObjectCount(reply.Data)
 		if err != nil {
 			return false, err
 		}
@@ -1416,7 +1434,9 @@ func handleReadResponse(settings *settings.GXDLMSSettings, reply *GXReplyData, i
 			return false, nil
 		}
 		if !first {
-			reply.Data.SetPosition(0)
+			if err := reply.Data.SetPosition(0); err != nil {
+				return false, err
+			}
 		}
 		values = []any{}
 		if _, ok := reply.Value.([]any); ok {
@@ -1462,8 +1482,12 @@ func handleReadResponse(settings *settings.GXDLMSSettings, reply *GXReplyData, i
 				getDataFromBlock(reply.Data, 0)
 			} else {
 				reply.ReadPosition = reply.Data.Position()
-				getValueFromData(settings, reply)
-				reply.Data.SetPosition(reply.ReadPosition)
+				if err := getValueFromData(settings, reply); err != nil {
+					return false, err
+				}
+				if err := reply.Data.SetPosition(reply.ReadPosition); err != nil {
+					return false, err
+				}
 				values = append(values, reply.Value)
 				reply.Value = nil
 			}
@@ -1508,12 +1532,12 @@ func handleReadResponse(settings *settings.GXDLMSSettings, reply *GXReplyData, i
 				return false, err
 			}
 			if uint32(number) != settings.BlockIndex {
-				return false, fmt.Errorf("Invalid Block number. It is %d and it should be %d.", number, settings.BlockIndex)
+				return false, fmt.Errorf("invalid Block number. It is %d and it should be %d", number, settings.BlockIndex)
 			}
 			settings.IncreaseBlockIndex()
 			reply.moreData = (enums.RequestTypes)(reply.moreData | enums.RequestTypesDataBlock)
 		default:
-			return false, errors.New("handleReadResponse failed. Invalid tag.")
+			return false, errors.New("handleReadResponse failed. Invalid tag")
 		}
 	}
 	if reply.xml != nil {
@@ -1552,9 +1576,10 @@ func handleActionResponseNormal(settings *settings.GXDLMSSettings, data *GXReply
 			return false, err
 		}
 		// If data.
-		if ret == 0 {
+		switch ret {
+		case 0:
 			getDataFromBlock(data.Data, 0)
-		} else if ret == 1 {
+		case 1:
 			ret, err = data.Data.Uint8()
 			if err != nil {
 				return false, err
@@ -1567,7 +1592,9 @@ func handleActionResponseNormal(settings *settings.GXDLMSSettings, data *GXReply
 				data.Error = int(ret)
 				// Handle Texas Instrument missing byte here.
 				if ret == 9 && data.Error == 16 {
-					data.Data.SetPosition(2)
+					if err := data.Data.SetPosition(2); err != nil {
+						return false, err
+					}
 					getDataFromBlock(data.Data, 0)
 					data.Error = 0
 					ret = 0
@@ -1575,8 +1602,8 @@ func handleActionResponseNormal(settings *settings.GXDLMSSettings, data *GXReply
 			} else {
 				getDataFromBlock(data.Data, 0)
 			}
-		} else {
-			return false, errors.New("handleActionResponseNormal failed. Invalid tag.")
+		default:
+			return false, errors.New("handleActionResponseNormal failed. Invalid tag")
 		}
 		if data.xml != nil && (ret != 0 || data.Data.Position() < data.Data.Size()) {
 			data.xml.AppendStartTag(int(internal.TranslatorTagsReturnParameters), "", "", false)
@@ -1590,14 +1617,17 @@ func handleActionResponseNormal(settings *settings.GXDLMSSettings, data *GXReply
 				data.xml.AppendStartTag(int(internal.TranslatorTagsData), "", "", false)
 				di := internal.GXDataInfo{}
 				di.Xml = data.xml
-				internal.GetData(settings, data.Data, &di)
+				if _, err := internal.GetData(settings, data.Data, &di); err != nil {
+					return false, err
+				}
 				data.xml.AppendEndTag(int(internal.TranslatorTagsData), false)
 			}
 			data.xml.AppendEndTag(int(internal.TranslatorTagsReturnParameters), false)
-			if data.xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
-				data.xml.AppendEndTag(int(internal.TranslatorTagsSingleResponse), false)
-			}
+
 		}
+	}
+	if data.xml != nil && data.xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
+		data.xml.AppendEndTag(int(internal.TranslatorTagsSingleResponse), false)
 	}
 	return true, nil
 }
@@ -1629,7 +1659,7 @@ func handleActionResponseWithBlock(settings *settings.GXDLMSSettings, reply *GXR
 			settings.ResetBlockIndex()
 		}
 		if number != settings.BlockIndex {
-			return false, fmt.Errorf("Invalid Block number. It is %d and it should be %d.", number, settings.BlockIndex)
+			return false, fmt.Errorf("invalid Block number. It is %d and it should be %d", number, settings.BlockIndex)
 		}
 	}
 	// Note! There is no status!!
@@ -1668,14 +1698,18 @@ func handleActionResponseWithBlock(settings *settings.GXDLMSSettings, reply *GXR
 			}
 		}
 		if blockLength == 0 {
-			reply.Data.SetSize(index)
+			if err := reply.Data.SetSize(index); err != nil {
+				return false, err
+			}
 		} else {
 			getDataFromBlock(reply.Data, index)
 		}
 		// If last packet and data is not try to peek.
 		if reply.moreData == enums.RequestTypesNone {
 			if !reply.Peek {
-				reply.Data.SetPosition(0)
+				if err := reply.Data.SetPosition(0); err != nil {
+					return false, err
+				}
 			}
 			settings.ResetBlockIndex()
 		}
@@ -1706,15 +1740,21 @@ func handleMethodResponse(settings *settings.GXDLMSSettings, data *GXReplyData, 
 		return err
 	}
 	data.invokeId = uint32(ret)
-	verifyInvokeId(settings, data)
+	if err := verifyInvokeId(settings, data); err != nil {
+		return err
+	}
 	addInvokeId(data.xml, enums.CommandMethodResponse, int(type_), data.invokeId)
 	switch type_ {
 	case constants.ActionResponseTypeNormal:
-		handleActionResponseNormal(settings, data)
+		if _, err := handleActionResponseNormal(settings, data); err != nil {
+			return err
+		}
 	case constants.ActionResponseTypeWithBlock:
-		handleActionResponseWithBlock(settings, data, index)
+		if _, err := handleActionResponseWithBlock(settings, data, index); err != nil {
+			return err
+		}
 	case constants.ActionResponseTypeWithList:
-		return errors.New("Invalid enums.Command")
+		return errors.New("invalid enums.Command")
 	case constants.ActionResponseTypeNextBlock:
 		number, err := data.Data.Uint32()
 		if err != nil {
@@ -1723,11 +1763,11 @@ func handleMethodResponse(settings *settings.GXDLMSSettings, data *GXReplyData, 
 		if data.xml != nil {
 			data.xml.AppendLine(data.xml.GetTag(int(internal.TranslatorTagsBlockNumber)), "Value", data.xml.IntegerToHex(number, 8, false))
 		} else if number != settings.BlockIndex {
-			return fmt.Errorf("Invalid Block number. It is %d and it should be %d.", number, settings.BlockIndex)
+			return fmt.Errorf("invalid Block number. It is %d and it should be %d", number, settings.BlockIndex)
 		}
 		settings.IncreaseBlockIndex()
 	default:
-		return errors.New("Invalid enums.Command")
+		return errors.New("invalid enums.Command")
 	}
 	if data.xml != nil {
 		data.xml.AppendEndTag(int(enums.CommandMethodResponse)<<8|int(type_), false)
@@ -1747,10 +1787,13 @@ func handleSetResponse(settings *settings.GXDLMSSettings, data *GXReplyData) err
 		return err
 	}
 	data.invokeId = uint32(ch)
-	verifyInvokeId(settings, data)
+	if err := verifyInvokeId(settings, data); err != nil {
+		return err
+	}
 	addInvokeId(data.xml, enums.CommandSetResponse, int(type_), data.invokeId)
 	// SetResponseNormal
-	if type_ == constants.SetResponseTypeNormal {
+	switch type_ {
+	case constants.SetResponseTypeNormal:
 		ch, err = data.Data.Uint8()
 		if err != nil {
 			return err
@@ -1763,7 +1806,7 @@ func handleSetResponse(settings *settings.GXDLMSSettings, data *GXReplyData) err
 			}
 			data.xml.AppendLine(data.xml.GetTag(int(internal.TranslatorTagsResult)), "Value", ret)
 		}
-	} else if type_ == constants.SetResponseTypeDataBlock {
+	case constants.SetResponseTypeDataBlock:
 		number, err := data.Data.Uint32()
 		if err != nil {
 			return err
@@ -1771,7 +1814,7 @@ func handleSetResponse(settings *settings.GXDLMSSettings, data *GXReplyData) err
 		if data.xml != nil {
 			data.xml.AppendLine(data.xml.GetTag(int(internal.TranslatorTagsBlockNumber)), "Value", data.xml.IntegerToHex(number, 8, false))
 		}
-	} else if type_ == constants.SetResponseTypeLastDataBlock {
+	case constants.SetResponseTypeLastDataBlock:
 		ch, err := data.Data.Uint8()
 		if err != nil {
 			return err
@@ -1789,7 +1832,7 @@ func handleSetResponse(settings *settings.GXDLMSSettings, data *GXReplyData) err
 			data.xml.AppendLine(data.xml.GetTag(int(internal.TranslatorTagsResult)), "Value", ret)
 			data.xml.AppendLine(data.xml.GetTag(int(internal.TranslatorTagsBlockNumber)), "Value", data.xml.IntegerToHex(number, 8, false))
 		}
-	} else if type_ == constants.SetResponseTypeWithList {
+	case constants.SetResponseTypeWithList:
 		cnt, err := types.GetObjectCount(data.Data)
 		if err != nil {
 			return err
@@ -1819,8 +1862,8 @@ func handleSetResponse(settings *settings.GXDLMSSettings, data *GXReplyData) err
 				}
 			}
 		}
-	} else {
-		return errors.New("Invalid data type.")
+	default:
+		return errors.New("invalid data type")
 	}
 	if data.xml != nil {
 		data.xml.AppendEndTag(int(enums.CommandSetResponse)<<8|int(type_), false)
@@ -1857,7 +1900,7 @@ func handleWriteResponse(data *GXReplyData) error {
 		}
 		if data.xml != nil {
 			if ret == 0 {
-				data.xml.AppendLine("<"+enums.ErrorCode(ret).String()+" />", "", "")
+				data.xml.AppendLineFromTag(int(internal.TranslatorTagsSuccess), "", "")
 			} else {
 				str_ := enums.ErrorCode(data.Error).String()
 				data.xml.AppendLineFromTag(int(internal.TranslatorTagsDataAccessError), "Value", str_)
@@ -1897,21 +1940,34 @@ func handleGetResponseWithList(settings *settings.GXDLMSSettings, reply *GXReply
 				return err
 			}
 			reply.Error = int(ch)
+			if reply.xml != nil {
+				text, err := ErrorCodeToString(reply.xml.OutputType(), enums.ErrorCode(ch))
+				if err != nil {
+					return err
+				}
+				reply.xml.AppendLineFromTag(int(internal.TranslatorTagsDataAccessError), "", text)
+			}
 		} else {
 			reply.ReadPosition = reply.Data.Position()
 			if reply.xml != nil {
 				di := internal.GXDataInfo{}
 				di.Xml = reply.xml
 				di.Xml.AppendStartTag(int(enums.CommandReadResponse)<<8|int(constants.SingleReadResponseData), "", "", false)
-				internal.GetData(settings, reply.Data, &di)
+				if _, err := internal.GetData(settings, reply.Data, &di); err != nil {
+					return err
+				}
 				di.Xml.AppendEndTag(int(enums.CommandReadResponse)<<8|int(constants.SingleReadResponseData), false)
 				reply.ReadPosition = reply.Data.Position()
 			} else {
-				getValueFromData(settings, reply)
+				if err := getValueFromData(settings, reply); err != nil {
+					return err
+				}
 				values = append(values, reply.Value)
 				reply.Value = nil
 			}
-			reply.Data.SetPosition(reply.ReadPosition)
+			if err := reply.Data.SetPosition(reply.ReadPosition); err != nil {
+				return err
+			}
 		}
 	}
 	reply.Value = values
@@ -1948,7 +2004,9 @@ func handleGetResponse(settings *settings.GXDLMSSettings, reply *GXReplyData, in
 		return false, err
 	}
 	reply.invokeId = uint32(ch)
-	verifyInvokeId(settings, reply)
+	if err := verifyInvokeId(settings, reply); err != nil {
+		return false, err
+	}
 	addInvokeId(reply.xml, enums.CommandGetResponse, int(type_), reply.invokeId)
 	switch type_ {
 	case constants.GetCommandTypeNormal:
@@ -1963,11 +2021,13 @@ func handleGetResponse(settings *settings.GXDLMSSettings, reply *GXReplyData, in
 		}
 	case constants.GetCommandTypeWithList:
 		if !reply.IsMoreData() {
-			handleGetResponseWithList(settings, reply)
+			if err := handleGetResponseWithList(settings, reply); err != nil {
+				return false, err
+			}
 		}
 		ret = false
 	default:
-		return false, errors.New("Invalid Get response.")
+		return false, errors.New("invalid Get response")
 	}
 	if reply.xml != nil {
 		if !empty {
@@ -2006,7 +2066,7 @@ func handleGetResponseNextDataBlock(settings *settings.GXDLMSSettings, reply *GX
 			settings.BlockIndex = number
 		}
 		if number != settings.BlockIndex {
-			return false, fmt.Errorf("Invalid Block number. It is %d and it should be %d.", number, settings.BlockIndex)
+			return false, fmt.Errorf("invalid Block number. It is %d and it should be %d", number, settings.BlockIndex)
 		}
 	}
 	ch, err = data.Uint8()
@@ -2055,7 +2115,7 @@ func handleGetResponseNextDataBlock(settings *settings.GXDLMSSettings, reply *GX
 		if (reply.moreData & enums.RequestTypesFrame) == 0 {
 			// Check Block length.
 			if blockLength > data.Available() {
-				return false, errors.New("Block length is greater than available data.")
+				return false, errors.New("block length is greater than available data")
 			}
 			// Keep command if this is last block for XML Client.
 			if (reply.moreData & enums.RequestTypesDataBlock) != 0 {
@@ -2063,14 +2123,18 @@ func handleGetResponseNextDataBlock(settings *settings.GXDLMSSettings, reply *GX
 			}
 		}
 		if blockLength == 0 {
-			data.SetSize(index)
+			if err := data.SetSize(index); err != nil {
+				return false, err
+			}
 		} else {
 			getDataFromBlock(data, index)
 		}
 		// If last packet and data is not try to peek.
 		if reply.moreData == enums.RequestTypesNone {
 			if !reply.Peek {
-				data.SetPosition(0)
+				if err := data.SetPosition(0); err != nil {
+					return false, err
+				}
 			}
 			settings.ResetBlockIndex()
 		}
@@ -2078,7 +2142,9 @@ func handleGetResponseNextDataBlock(settings *settings.GXDLMSSettings, reply *GX
 		reply.EmptyResponses = enums.RequestTypesDataBlock
 	}
 	if reply.moreData == enums.RequestTypesNone && settings != nil && settings.Command == enums.CommandGetRequest && settings.CommandType == uint8(constants.GetCommandTypeWithList) {
-		handleGetResponseWithList(settings, reply)
+		if err := handleGetResponseWithList(settings, reply); err != nil {
+			return false, err
+		}
 		ret = false
 	}
 	return ret, nil
@@ -2114,7 +2180,9 @@ func handleGetResponseNormal(settings *settings.GXDLMSSettings, reply *GXReplyDa
 				reply.xml.AppendStartTag(int(internal.TranslatorTagsData), "", "", false)
 				di := internal.GXDataInfo{}
 				di.Xml = reply.xml
-				internal.GetData(settings, reply.Data, &di)
+				if _, err := internal.GetData(settings, reply.Data, &di); err != nil {
+					return false, err
+				}
 				reply.xml.AppendEndTag(int(internal.TranslatorTagsData), false)
 			}
 		} else {
@@ -2126,14 +2194,18 @@ func handleGetResponseNormal(settings *settings.GXDLMSSettings, reply *GXReplyDa
 
 func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 	if data.xml != nil && !data.xml.Comments {
-		data.Data.SetPosition(data.Data.Position() - 1)
+		if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+			return err
+		}
 	} else {
 		if conf.Cipher == nil {
-			return errors.New("Secure connection is not supported.")
+			return errors.New("secure connection is not supported")
 		}
 		// If all frames are read.
 		if (data.moreData & enums.RequestTypesFrame) == 0 {
-			data.Data.SetPosition(data.Data.Position() - 1)
+			if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+				return err
+			}
 			pos := data.Data.Position()
 			//Return copy from data because ciphering is changing it.
 			encrypted := data.Data.Array()
@@ -2141,7 +2213,9 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 			if ret != nil {
 				//Note: HSM must handle the compression if it is used. Otherwise decryption will fail.
 				encrypted = data.Data.Array()
-				data.Data.SetSize(0)
+				if err := data.Data.SetSize(0); err != nil {
+					return err
+				}
 				if err := data.Data.Set(ret); err != nil {
 					return err
 				}
@@ -2165,7 +2239,7 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 					p = settings.NewAesGcmParameter3(conf, st,
 						bk,
 						ak)
-				} else if cipher.DedicatedKey == nil || isGloMessage(data.Command()) {
+				} else if cipher.DedicatedKey() == nil || isGloMessage(data.Command()) {
 					bk, err := getBlockCipherKey(conf)
 					if err != nil {
 						return err
@@ -2182,20 +2256,30 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 				if err != nil {
 					return err
 				}
-				cipher.SetSecuritySuite(p.SecuritySuite)
+				if err := cipher.SetSecuritySuite(p.SecuritySuite); err != nil {
+					return err
+				}
 				if p.Compression {
 					tmp, err = decompress(conf, tmp)
 					if err != nil {
 						return err
 					}
 				}
-				data.Data.SetSize(0)
-				data.Data.Set(tmp)
+				if err := data.Data.SetSize(0); err != nil {
+					return err
+				}
+				if err := data.Data.Set(tmp); err != nil {
+					return err
+				}
 				if conf.PduEventHandler != nil && data.IsComplete() && (data.moreData&enums.RequestTypesFrame) == 0 {
-					conf.PduEventHandler(conf, tmp)
+					if err := conf.PduEventHandler(conf, tmp); err != nil {
+						return err
+					}
 				}
 				data.Data.Clear()
-				data.Data.Set(tmp)
+				if err := data.Data.Set(tmp); err != nil {
+					return err
+				}
 			}
 			// Get command.
 			data.SetCipheredCommand(data.Command())
@@ -2207,20 +2291,30 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 			//Validate command. Command is not valid is block cipher key is wrong.
 			if !slices.Contains(enums.AllCommand(), data.Command()) {
 				data.Data.Clear()
-				data.Data.Set(encrypted)
-				data.Data.SetPosition(pos)
-				return errors.New("Failed to decrypt the data.")
+				if err := data.Data.Set(encrypted); err != nil {
+					return err
+				}
+				if err := data.Data.SetPosition(pos); err != nil {
+					return err
+				}
+				return errors.New("failed to decrypt the data")
 			}
 			if data.Command() == enums.CommandDataNotification ||
 				data.Command() == enums.CommandInformationReport ||
 				data.Command() == enums.CommandGatewayRequest ||
 				data.Command() == enums.CommandGatewayResponse {
 				data.SetCommand(enums.CommandNone)
-				data.Data.SetPosition(data.Data.Position() - 1)
-				GetPdu(conf, data)
+				if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+					return err
+				}
+				if err := GetPdu(conf, data); err != nil {
+					return err
+				}
 			}
 		} else {
-			data.Data.SetPosition(data.Data.Position() - 1)
+			if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -2228,23 +2322,33 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 
 func handleGloDedResponse(conf *settings.GXDLMSSettings, data *GXReplyData, index int) error {
 	if data.xml != nil && !data.xml.Comments {
-		data.Data.SetPosition(data.Data.Position() - 1)
+		if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+			return err
+		}
 	} else {
 		if conf.Cipher == nil {
-			return errors.New("Secure connection is not supported.")
+			return errors.New("secure connection is not supported")
 		}
 		// If all frames are read.
 		if (data.moreData & enums.RequestTypesFrame) == 0 {
-			data.Data.SetPosition(data.Data.Position() - 1)
+			if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+				return err
+			}
 			bb := types.NewGXByteBufferFromByteBuffer(data.Data)
-			data.Data.SetPosition(index)
-			data.Data.SetSize(index)
+			if err := data.Data.SetPosition(index); err != nil {
+				return err
+			}
+			if err := data.Data.SetSize(index); err != nil {
+				return err
+			}
 			//If external Hardware Security Module is used.
 			ret := conf.Crypt(enums.CertificateTypeDigitalSignature, bb.Array(), false, enums.CryptoKeyTypeEcdsa)
 			if ret != nil {
 				//Note: HSM must handle the compression if it is used. Otherwise decryption will fail.
 				data.Data.Clear()
-				data.Data.Set(ret)
+				if err := data.Data.Set(ret); err != nil {
+					return err
+				}
 			} else {
 				var p *settings.AesGcmParameter
 				cipher := conf.Cipher
@@ -2268,11 +2372,11 @@ func handleGloDedResponse(conf *settings.GXDLMSSettings, data *GXReplyData, inde
 							bk,
 							ak)
 					} else {
-						if conf.SourceSystemTitle == nil && (conf.Connected&enums.ConnectionStateDlms) != 0 {
+						if conf.SourceSystemTitle() == nil && (conf.Connected&enums.ConnectionStateDlms) != 0 {
 							if conf.IsServer() {
-								return errors.New("Ciphered failed. Client system title is unknown.")
+								return errors.New("ciphered failed. Client system title is unknown")
 							} else {
-								return errors.New("Ciphered failed. Server system title is unknown.")
+								return errors.New("ciphered failed. Server system title is unknown")
 							}
 						}
 						p = settings.NewAesGcmParameter3(conf, conf.SourceSystemTitle(), bk, ak)
@@ -2289,26 +2393,31 @@ func handleGloDedResponse(conf *settings.GXDLMSSettings, data *GXReplyData, inde
 						return err
 					}
 				}
-				data.Data.Set(tmp)
+				if err := data.Data.Set(tmp); err != nil {
+					return err
+				}
 				//If target is sending data ciphered using different security policy.
 				if !conf.Cipher.SecurityChangeCheck() && (conf.Connected&enums.ConnectionStateDlms) != 0 &&
 					conf.Cipher.Security() != enums.SecurityNone && conf.Cipher.Signing() != enums.SigningGeneralSigning &&
 					conf.Cipher.Security() != p.Security() {
-					return errors.New(fmt.Sprintf("Data is ciphered using different security level. Actual: %v. Expected: %v", p.Security, conf.Cipher.Security()))
+					return fmt.Errorf("data is ciphered using different security level. Actual: %v. Expected: %v", p.Security(), conf.Cipher.Security())
 				}
 				if conf.ExpectedInvocationCounter() != 0 {
-					if p.InvocationCounter < conf.ExpectedInvocationCounter() {
-						// TODO: return NewGXDLMSCipherException(fmt.Sprintf("Data is ciphered using invalid invocation counter value. Actual: %v. Expected: %v", p.InvocationCounter, conf.ExpectedInvocationCounter()))
-					}
+					// TODO: Validate the invocation counter before updating it.
+
 					conf.SetExpectedInvocationCounter(p.InvocationCounter)
 				}
 				if conf.PduEventHandler != nil && data.IsComplete() && (data.moreData&enums.RequestTypesFrame) == 0 {
-					conf.PduEventHandler(conf, tmp)
+					if err := conf.PduEventHandler(conf, tmp); err != nil {
+						return err
+					}
 				}
 			}
 			data.SetCipheredCommand(data.Command())
 			data.SetCommand(enums.CommandNone)
-			GetPdu(conf, data)
+			if err := GetPdu(conf, data); err != nil {
+				return err
+			}
 			data.CipherIndex = data.Data.Size()
 		}
 	}
@@ -2329,7 +2438,9 @@ func handleAccessResponse(settings *settings.GXDLMSSettings, reply *GXReplyData)
 	// If date time is given.
 	if len != 0 {
 		tmp = make([]byte, len)
-		reply.Data.Get(tmp)
+		if err := reply.Data.Get(tmp); err != nil {
+			return err
+		}
 		ret, err := internal.ChangeTypeFromByteArray(settings, tmp, enums.DataTypeDateTime)
 		if err != nil {
 			return err
@@ -2343,7 +2454,9 @@ func handleAccessResponse(settings *settings.GXDLMSSettings, reply *GXReplyData)
 			reply.xml.AppendComment(fmt.Sprint(reply.Time))
 		}
 		reply.xml.AppendLineFromTag(int(internal.TranslatorTagsDateTime), "Value", buffer.ToHex(tmp, false))
-		reply.Data.Uint8()
+		if _, err := reply.Data.Uint8(); err != nil {
+			return err
+		}
 		len, err := types.GetObjectCount(reply.Data)
 		if err != nil {
 			return err
@@ -2356,7 +2469,9 @@ func handleAccessResponse(settings *settings.GXDLMSSettings, reply *GXReplyData)
 			}
 			di := internal.GXDataInfo{}
 			di.Xml = reply.xml
-			internal.GetData(settings, reply.Data, &di)
+			if _, err := internal.GetData(settings, reply.Data, &di); err != nil {
+				return err
+			}
 			if reply.xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
 				reply.xml.AppendEndTag(int(enums.CommandWriteRequest)<<8|int(constants.SingleReadResponseData), false)
 			}
@@ -2417,13 +2532,22 @@ func handleDataNotification(settings *settings.GXDLMSSettings, reply *GXReplyDat
 	var tmp []byte
 	// If date time is given.
 	if len != 0 {
+		if len != 12 {
+			return enums.ErrorCodeUnmatchedType
+		}
 		tmp = make([]byte, len)
-		reply.Data.Get(tmp)
+		if err := reply.Data.Get(tmp); err != nil {
+			return io.ErrUnexpectedEOF
+		}
 		ret, err := internal.ChangeTypeFromByteArray(settings, tmp, enums.DataTypeDateTime)
 		if err != nil {
 			return err
 		}
-		reply.Time = ret.(*types.GXDateTime).Value
+		dt, ok := ret.(types.GXDateTime)
+		if !ok {
+			return enums.ErrorCodeUnmatchedType
+		}
+		reply.Time = dt.Value
 	}
 	if reply.xml != nil {
 		reply.xml.AppendStartTag(int(enums.CommandDataNotification), "", "", false)
@@ -2443,20 +2567,22 @@ func handleDataNotification(settings *settings.GXDLMSSettings, reply *GXReplyDat
 		reply.xml.AppendStartTag(int(internal.TranslatorTagsDataValue), "", "", false)
 		di := internal.GXDataInfo{}
 		di.Xml = reply.xml
-		internal.GetData(settings, reply.Data, &di)
+		if _, err := internal.GetData(settings, reply.Data, &di); err != nil {
+			return err
+		}
 		reply.xml.AppendEndTag(int(internal.TranslatorTagsDataValue), false)
 		reply.xml.AppendEndTag(int(internal.TranslatorTagsNotificationBody), false)
 		reply.xml.AppendEndTag(int(enums.CommandDataNotification), false)
 	} else {
 		getDataFromBlock(reply.Data, start)
-		getValueFromData(settings, reply)
+		return getValueFromData(settings, reply)
 	}
 	return nil
 }
 
 func handleGeneralCiphering(settings *settings.GXDLMSSettings, data *GXReplyData) error {
 	if settings.Cipher == nil {
-		return errors.New("Secure connection is not supported.")
+		return errors.New("secure connection is not supported")
 	}
 	/*TODO:
 	// If all frames are read.
@@ -2535,20 +2661,30 @@ func getDataFromFrame(reply *types.GXByteBuffer, info *GXReplyData, interfaceTyp
 	offset := info.Data.Size()
 	cnt := info.PacketLength - reply.Position()
 	if cnt != 0 {
-		info.Data.SetCapacity((offset + cnt))
+		if err := info.Data.SetCapacity((offset + cnt)); err != nil {
+			return err
+		}
 		err := info.Data.SetAt(reply.Array(), reply.Position(), cnt)
 		if err != nil {
 			return err
 		}
-		reply.SetPosition(reply.Position() + cnt)
+		if err := reply.SetPosition(reply.Position() + cnt); err != nil {
+			return err
+		}
 		// Remove CRC and EOP.
 		if useHdlc(interfaceType) {
-			reply.SetPosition(reply.Position() + 3)
+			if err := reply.SetPosition(reply.Position() + 3); err != nil {
+				return err
+			}
 		} else if interfaceType == enums.InterfaceTypeWiredMBus {
-			reply.SetPosition(reply.Position() + 2)
+			if err := reply.SetPosition(reply.Position() + 2); err != nil {
+				return err
+			}
 		}
 	}
-	info.Data.SetPosition(offset)
+	if err := info.Data.SetPosition(offset); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -2569,7 +2705,7 @@ func getDataFromBlock(data *types.GXByteBuffer, index int) int {
 	}
 	pos := data.Position()
 	len_ := pos - index
-	data.SetPosition(pos - len_)
+	_ = data.SetPosition(pos - len_)
 	err := data.Move(pos, pos-len_, data.Size()-pos)
 	if err != nil {
 		panic("getDataFromBlock failed")
@@ -2713,10 +2849,10 @@ func GetDescription(error enums.ErrorCode) string {
 func checkInit(settings *settings.GXDLMSSettings) error {
 	if settings.InterfaceType != enums.InterfaceTypePDU {
 		if settings.ClientAddress == 0 {
-			return errors.New("Invalid Client Address")
+			return errors.New("invalid Client Address")
 		}
 		if settings.ServerAddress == 0 {
-			return errors.New("Invalid Server Address")
+			return errors.New("invalid Server Address")
 		}
 	}
 	return nil
@@ -2748,7 +2884,9 @@ func appendData(settings *settings.GXDLMSSettings, obj objects.IGXDLMSBase, inde
 			}
 		}
 	}
-	internal.SetData(settings, bb, tp, value)
+	if err := internal.SetData(settings, bb, tp, value); err != nil {
+		return err
+	}
 	return err
 }
 
@@ -2833,57 +2971,40 @@ func getCipheringParameters(p *GXDLMSLNParameters) (*settings.AesGcmParameter, e
 	}
 	s := settings.NewAesGcmParameter(cmd, p.settings, cipher.Security(), cipher.SecuritySuite(), uint64(cipher.InvocationCounter()), cipher.SystemTitle(), key, ak)
 	s.IgnoreSystemTitle = p.settings.Standard == enums.StandardItaly
-	s.SetRecipientSystemTitle(p.settings.SourceSystemTitle())
+	if err := s.SetRecipientSystemTitle(p.settings.SourceSystemTitle()); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
 
-// / <summary>
-// / Decompress data if compression is used. Compression is used if ciphering is used and compression options are defined.
-// / </summary>
-// / <param name="settings"></param>
-// / <param name="tmp"></param>
-// / <returns></returns>
-// / <exception cref="Exception"></exception>
-func decompress(conf *settings.GXDLMSSettings, tmp []byte) ([]byte, error) {
-	if conf.CompressionHandler != nil {
-		args := compression.NewGXCompressionArgs(enums.CompressionOperationDecompress, &conf.CompressionOptions, tmp)
-		conf.CompressionHandler(args)
-		if args.Operation() != enums.CompressionOperationDecompress {
-			return nil, fmt.Errorf("Decompression was not successful.")
-		}
-		return args.OutputData(), nil
+func decompress(conf *settings.GXDLMSSettings, data []byte) ([]byte, error) {
+	out, err := runCompression(conf, enums.CompressionOperationDecompress, data)
+	if err == nil && len(out) == 0 {
+		return nil, errors.New("decompression returned an empty PDU")
 	}
-	return nil, fmt.Errorf("Data is compressed but compression handler is not defined.")
+	return out, err
 }
 
-// / <summary>
-// / Compress data if compression is used. Compression is used if ciphering is used and compression options are defined.
-// / Compression is done before ciphering.
-// / </summary>
-// / <param name="settings"></param>
-// / <param name="tmp"></param>
-// / <returns></returns>
-// / <exception cref="Exception"></exception>
-func compress(conf *settings.GXDLMSSettings, tmp []byte) ([]byte, error) {
-	if conf.CompressionHandler != nil {
-		args := compression.NewGXCompressionArgs(enums.CompressionOperationCompress, &conf.CompressionOptions, tmp)
-		conf.CompressionHandler(args)
-		if args.Operation() != enums.CompressionOperationCompress {
-			//Id data is not compressed.
-			return nil, nil
-		}
-		return args.OutputData(), nil
+// A nil output lets the handler decline compression for this PDU.
+func runCompression(conf *settings.GXDLMSSettings, op enums.CompressionOperation, data []byte) ([]byte, error) {
+	if conf.CompressionHandler == nil {
+		return nil, errors.New("compression handler is not defined")
 	}
-	return nil, fmt.Errorf("Data compression failed. Compression handler is not defined.")
+	args := compression.NewGXCompressionArgs(op, &conf.CompressionOptions, data)
+	if err := conf.CompressionHandler(args); err != nil {
+		return nil, err
+	}
+	return args.OutputData(), nil
 }
 
+// Cipher0 encrypts the supplied PDU using the negotiated cipher settings.
 func Cipher0(p *GXDLMSLNParameters, data []byte) ([]byte, error) {
 	par, err := getCipheringParameters(p)
 	if err != nil {
 		return nil, err
 	}
 	if p.settings.CompressionOptions.EnableCompression() {
-		tmp4, err := compress(p.settings, data)
+		tmp4, err := runCompression(p.settings, enums.CompressionOperationCompress, data)
 		if err != nil {
 			return nil, err
 		}
@@ -2895,7 +3016,9 @@ func Cipher0(p *GXDLMSLNParameters, data []byte) ([]byte, error) {
 	}
 	ret, err := settings.EncryptAesGcm(par, data)
 	if err == nil {
-		p.settings.Cipher.SetInvocationCounter(p.settings.Cipher.InvocationCounter() + 1)
+		if err := p.settings.Cipher.SetInvocationCounter(p.settings.Cipher.InvocationCounter() + 1); err != nil {
+			return nil, err
+		}
 	}
 	return ret, err
 }
@@ -2914,12 +3037,22 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 	var err error
 	if p.command == enums.CommandAarq {
 		if p.settings.Gateway != nil && p.settings.Gateway.PhysicalDeviceAddress != nil {
-			reply.SetUint8(enums.CommandGatewayRequest)
-			reply.SetUint8(p.settings.Gateway.NetworkID)
-			reply.SetUint8(byte(len(p.settings.Gateway.PhysicalDeviceAddress)))
-			reply.Set(p.settings.Gateway.PhysicalDeviceAddress)
+			if err := reply.SetUint8(enums.CommandGatewayRequest); err != nil {
+				return err
+			}
+			if err := reply.SetUint8(p.settings.Gateway.NetworkID); err != nil {
+				return err
+			}
+			if err := reply.SetUint8(byte(len(p.settings.Gateway.PhysicalDeviceAddress))); err != nil {
+				return err
+			}
+			if err := reply.Set(p.settings.Gateway.PhysicalDeviceAddress); err != nil {
+				return err
+			}
 		}
-		reply.SetByteBuffer(p.attributeDescriptor)
+		if err := reply.SetByteBuffer(p.attributeDescriptor); err != nil {
+			return err
+		}
 	} else {
 		// Add enums.Command
 		if p.command != enums.CommandGeneralBlockTransfer {
@@ -2956,7 +3089,9 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 					return err
 				}
 				if p.command != enums.CommandEventNotification {
-					reply.Move(pos+1, pos, reply.Size()-pos-1)
+					if err := reply.Move(pos+1, pos, reply.Size()-pos-1); err != nil {
+						return err
+					}
 				}
 			}
 			multipleBlocks(p, reply, ciphering)
@@ -2966,7 +3101,8 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 				multipleBlocks(p, reply, ciphering)
 			}
 			// Change Request type if Set request and multiple blocks is needed.
-			if p.command == enums.CommandSetRequest {
+			switch p.command {
+			case enums.CommandSetRequest:
 				if p.multipleBlocks && (p.settings.NegotiatedConformance&enums.ConformanceGeneralBlockTransfer) == 0 {
 					if p.requestType == uint8(constants.SetRequestTypeNormal) {
 						p.requestType = uint8(constants.SetRequestTypeFirstDataBlock)
@@ -2974,27 +3110,31 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 						p.requestType = uint8(constants.SetRequestTypeWithDataBlock)
 					}
 				}
-			} else if p.command == enums.CommandMethodRequest {
+			case enums.CommandMethodRequest:
 				if p.multipleBlocks && (p.settings.NegotiatedConformance&enums.ConformanceGeneralBlockTransfer) == 0 {
 					if p.requestType == uint8(constants.ActionRequestTypeNormal) {
-						p.attributeDescriptor.SetSize(p.attributeDescriptor.Size() - 1)
+						if err := p.attributeDescriptor.SetSize(p.attributeDescriptor.Size() - 1); err != nil {
+							return err
+						}
 						p.requestType = uint8(constants.ActionRequestTypeWithFirstBlock)
 					} else if p.requestType == uint8(constants.ActionRequestTypeWithFirstBlock) {
 						p.requestType = uint8(constants.ActionRequestTypeWithBlock)
 					}
 				}
-			} else if p.command == enums.CommandMethodResponse {
+			case enums.CommandMethodResponse:
 				if p.multipleBlocks && (p.settings.NegotiatedConformance&enums.ConformanceGeneralBlockTransfer) == 0 {
 					p.status = 0xFF
 					if p.requestType == uint8(constants.ActionResponseTypeNormal) {
 						//Remove Method Invocation Parameters tag.
-						p.data.SetPosition(p.data.Position() + 2)
+						if err := p.data.SetPosition(p.data.Position() + 2); err != nil {
+							return err
+						}
 						p.requestType = uint8(constants.ActionResponseTypeWithBlock)
 					} else if p.requestType == uint8(constants.ActionResponseTypeWithBlock) && p.data.Available() == 0 {
 						p.requestType = uint8(constants.ActionResponseTypeNextBlock)
 					}
 				}
-			} else if p.command == enums.CommandGetResponse {
+			case enums.CommandGetResponse:
 				if p.multipleBlocks && (p.settings.NegotiatedConformance&enums.ConformanceGeneralBlockTransfer) == 0 {
 					if p.requestType == 1 {
 						p.requestType = 2
@@ -3084,8 +3224,10 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 				len_ = len_ - int(helpers.GetObjectCountSizeInBytes(len_))
 			}
 			// If server is not asking the next block.
-			if !(len_ == 0 && p.command == enums.CommandMethodResponse && p.requestType == uint8(constants.ActionResponseTypeNextBlock)) {
-				types.SetObjectCount(len_, reply)
+			if len_ != 0 || p.command != enums.CommandMethodResponse || p.requestType != uint8(constants.ActionResponseTypeNextBlock) {
+				if err := types.SetObjectCount(len_, reply); err != nil {
+					return err
+				}
 				err = reply.SetByteBufferByCount(p.data, len_)
 				if err != nil {
 					return err
@@ -3128,12 +3270,16 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 						if err != nil {
 							return err
 						}
-						p.data.SetSize(0)
+						if err := p.data.SetSize(0); err != nil {
+							return err
+						}
 						err = p.data.Set(tmp)
 						if err != nil {
 							return err
 						}
-						reply.SetSize(0)
+						if err := reply.SetSize(0); err != nil {
+							return err
+						}
 						len_ = p.data.Size()
 						if 7+len_ > int(p.settings.MaxPduSize()) {
 							len_ = int(p.settings.MaxPduSize()) - 7
@@ -3173,7 +3319,9 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 			if err != nil {
 				return err
 			}
-			reply.SetSize(0)
+			if err := reply.SetSize(0); err != nil {
+				return err
+			}
 			err = reply.Set(tmp)
 			if err != nil {
 				return err
@@ -3222,30 +3370,47 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 					return err
 				}
 			}
-			types.SetObjectCount(bb.Size(), reply)
+			if err := types.SetObjectCount(bb.Size(), reply); err != nil {
+				return err
+			}
 			err = reply.SetByteBuffer(&bb)
 			if err != nil {
 				return err
 			}
-			p.blockNumberAck++
+			// Only the transition from the original APDU advances the
+			// acknowledgement here. Continuations already advanced it above.
 			if p.command != enums.CommandGeneralBlockTransfer {
 				p.command = enums.CommandGeneralBlockTransfer
-				p.blockNumberAck = uint16((p.settings.BlockNumberAck + 1))
+				p.blockNumberAck++
 			}
 		}
 		if p.settings.Gateway != nil && p.settings.Gateway.PhysicalDeviceAddress != nil && p.command != enums.CommandGatewayRequest {
 			tmp := types.NewGXByteBufferFromByteBuffer(reply)
-			reply.SetSize(0)
-			reply.SetUint8(enums.CommandGatewayRequest)
-			reply.SetUint8(byte(p.settings.Gateway.NetworkID))
-			reply.SetUint8(byte(len(p.settings.Gateway.PhysicalDeviceAddress)))
-			reply.Set(p.settings.Gateway.PhysicalDeviceAddress)
-			reply.SetByteBuffer(tmp)
+			if err := reply.SetSize(0); err != nil {
+				return err
+			}
+			if err := reply.SetUint8(enums.CommandGatewayRequest); err != nil {
+				return err
+			}
+			if err := reply.SetUint8(byte(p.settings.Gateway.NetworkID)); err != nil {
+				return err
+			}
+			if err := reply.SetUint8(byte(len(p.settings.Gateway.PhysicalDeviceAddress))); err != nil {
+				return err
+			}
+			if err := reply.Set(p.settings.Gateway.PhysicalDeviceAddress); err != nil {
+				return err
+			}
+			if err := reply.SetByteBuffer(tmp); err != nil {
+				return err
+			}
 			p.command = enums.CommandGatewayRequest
 		}
 	}
 	if useHdlc(p.settings.InterfaceType) {
-		addLLCBytes(p.settings, reply)
+		if err := addLLCBytes(p.settings, reply); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -3279,7 +3444,7 @@ func getLnMessages(p *GXDLMSLNParameters) ([][]byte, error) {
 
 		if p.command != enums.CommandAarq && p.command != enums.CommandAare {
 			if int(p.settings.MaxPduSize()) < reply.Size() {
-				panic("assert failed: MaxPduSize() < reply.Size")
+				return nil, io.ErrShortBuffer
 			}
 		}
 		for reply.Position() != reply.Size() {
@@ -3301,7 +3466,9 @@ func getLnMessages(p *GXDLMSLNParameters) ([][]byte, error) {
 				}
 			case enums.InterfaceTypePDU:
 				messages = append(messages, reply.Array())
-				reply.SetPosition(reply.Size())
+				if err := reply.SetPosition(reply.Size()); err != nil {
+					return nil, err
+				}
 			case enums.InterfaceTypePlc:
 				tmp, err := getPlcFrame(p.settings, 0x90, &reply)
 				if err != nil {
@@ -3347,12 +3514,7 @@ func getSnMessages(p *GXDLMSSNParameters) ([][]byte, error) {
 	messages := make([][]byte, 0)
 	var frame byte = 0x00
 	if p.Command == enums.CommandInformationReport || p.Command == enums.CommandDataNotification {
-		if (p.Settings.Connected & enums.ConnectionStateDlms) != 0 {
-			// If connection is established.
-			frame = 0x13
-		} else {
-			frame = 0x03
-		}
+		frame = 0x13
 	}
 
 	for {
@@ -3362,7 +3524,7 @@ func getSnMessages(p *GXDLMSSNParameters) ([][]byte, error) {
 		}
 		if p.Command != enums.CommandAarq && p.Command != enums.CommandAare {
 			if int(p.Settings.MaxPduSize()) < reply.Size() {
-				panic("assert failed: MaxPduSize() < reply.Size")
+				return nil, io.ErrShortBuffer
 			}
 		}
 
@@ -3452,7 +3614,9 @@ func getSNPdu(p *GXDLMSSNParameters, reply *types.GXByteBuffer) error {
 			return err
 		}
 		if p.Time == nil {
-			reply.SetUint8(byte(enums.DataTypeNone))
+			if err := reply.SetUint8(byte(enums.DataTypeNone)); err != nil {
+				return err
+			}
 		} else {
 			// Data is send in octet string. Remove data type.
 			pos := reply.Size()
@@ -3465,7 +3629,9 @@ func getSNPdu(p *GXDLMSSNParameters, reply *types.GXByteBuffer) error {
 				return err
 			}
 		}
-		types.SetObjectCount(p.Count, reply)
+		if err := types.SetObjectCount(p.Count, reply); err != nil {
+			return err
+		}
 		err = reply.SetByteBuffer(p.AttributeDescriptor)
 		if err != nil {
 			return err
@@ -3476,7 +3642,9 @@ func getSNPdu(p *GXDLMSSNParameters, reply *types.GXByteBuffer) error {
 			return err
 		}
 		if p.Count != 0xFF {
-			types.SetObjectCount(p.Count, reply)
+			if err := types.SetObjectCount(p.Count, reply); err != nil {
+				return err
+			}
 		}
 		if p.RequestType != 0xFF {
 			err = reply.SetUint8(p.RequestType)
@@ -3492,7 +3660,9 @@ func getSNPdu(p *GXDLMSSNParameters, reply *types.GXByteBuffer) error {
 			p.MultipleBlocks = reply.Size()+cipherSize+cnt > int(p.Settings.MaxPduSize())
 			// If reply data is not fit to one PDU.
 			if p.MultipleBlocks {
-				reply.SetSize(0)
+				if err := reply.SetSize(0); err != nil {
+					return err
+				}
 				if !ciphering && useHdlc(p.Settings.InterfaceType) {
 					if p.Settings.IsServer() {
 						err = reply.Set(internal.LLCReplyBytes)
@@ -3506,14 +3676,15 @@ func getSNPdu(p *GXDLMSSNParameters, reply *types.GXByteBuffer) error {
 						}
 					}
 				}
-				if p.Command == enums.CommandWriteRequest {
+				switch p.Command {
+				case enums.CommandWriteRequest:
 					p.RequestType = uint8(constants.VariableAccessSpecificationWriteDataBlockAccess)
-				} else if p.Command == enums.CommandReadRequest {
+				case enums.CommandReadRequest:
 					p.RequestType = uint8(constants.VariableAccessSpecificationReadDataBlockAccess)
-				} else if p.Command == enums.CommandReadResponse {
+				case enums.CommandReadResponse:
 					p.RequestType = uint8(constants.SingleReadResponseDataBlockResult)
-				} else {
-					return errors.New("Invalid enums.Command")
+				default:
+					return errors.New("invalid enums.Command")
 				}
 				err = reply.SetUint8(uint8(p.Command))
 				if err != nil {
@@ -3567,12 +3738,16 @@ func getSNPdu(p *GXDLMSSNParameters, reply *types.GXByteBuffer) error {
 			return err
 		}
 		s := settings.NewAesGcmParameter(tag, p.Settings, cipher.Security(), cipher.SecuritySuite(), uint64(cipher.InvocationCounter()), cipher.SystemTitle(), bk, ak)
-		cipher.SetInvocationCounter(cipher.InvocationCounter() + 1)
+		if err := cipher.SetInvocationCounter(cipher.InvocationCounter() + 1); err != nil {
+			return err
+		}
 		tmp, err := settings.EncryptAesGcm(s, reply.Array())
 		if err != nil {
 			return err
 		}
-		reply.SetSize(0)
+		if err := reply.SetSize(0); err != nil {
+			return err
+		}
 		if useHdlc(p.Settings.InterfaceType) {
 			if p.Settings.IsServer() {
 				err = reply.Set(internal.LLCReplyBytes)
@@ -3614,7 +3789,7 @@ func getHdlcAddress(value int, size uint8) (any, error) {
 	if value < 0x10000000 {
 		return uint32(((value&0xFE00000)<<4 | (value&0x1FC000)<<3 | (value&0x3F80)<<2 | (value&0x7F)<<1 | 1)), nil
 	}
-	return 0, errors.New("Invalid address.")
+	return 0, errors.New("invalid address")
 }
 
 // getHdlcAddressBytes returns the convert HDLC address to bytes.
@@ -3644,7 +3819,7 @@ func getHdlcAddressBytes(value int, size uint8) ([]byte, error) {
 			return nil, err
 		}
 	} else {
-		return nil, errors.New("Invalid address type.")
+		return nil, errors.New("invalid address type")
 	}
 	return bb.Array(), nil
 }
@@ -3713,8 +3888,12 @@ func getWrapperFrame(settings *settings.GXDLMSSettings, command enums.Command, d
 		if data.Size() == data.Position() {
 			data.Clear()
 		} else {
-			data.Move(data.Position(), 0, data.Size()-data.Position())
-			data.SetPosition(0)
+			if err := data.Move(data.Position(), 0, data.Size()-data.Position()); err != nil {
+				return nil, err
+			}
+			if err := data.SetPosition(0); err != nil {
+				return nil, err
+			}
 		}
 	}
 	return bb.Array(), nil
@@ -3802,7 +3981,7 @@ func getHdlcFrame(settings *settings.GXDLMSSettings, frame uint8, data *types.GX
 		if err != nil {
 			return nil, err
 		}
-		len_ = len(secondaryAddress)
+
 	} else {
 		primaryAddress, err = getHdlcAddressBytes(settings.ServerAddress, settings.ServerAddressSize)
 		if err != nil {
@@ -3812,7 +3991,7 @@ func getHdlcFrame(settings *settings.GXDLMSSettings, frame uint8, data *types.GX
 		if err != nil {
 			return nil, err
 		}
-		len_ = len(primaryAddress)
+
 	}
 	err = bb.SetUint8(internal.HDLCFrameStartEnd)
 	if err != nil {
@@ -3902,8 +4081,12 @@ func getHdlcFrame(settings *settings.GXDLMSSettings, frame uint8, data *types.GX
 			if data.Size() == data.Position() {
 				data.Clear()
 			} else {
-				data.Move(data.Position(), 0, data.Size()-data.Position())
-				data.SetPosition(0)
+				if err := data.Move(data.Position(), 0, data.Size()-data.Position()); err != nil {
+					return nil, err
+				}
+				if err := data.SetPosition(0); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
@@ -3944,7 +4127,9 @@ func GetMacFrame(settings *settings.GXDLMSSettings, frame uint8, creditFields ui
 func getMacHdlcFrame(settings *settings.GXDLMSSettings, frame uint8, creditFields uint8, data *types.GXByteBuffer) ([]byte, error) {
 	var val int
 	if settings.Hdlc.MaxInfoTX() > 126 {
-		settings.Hdlc.SetMaxInfoTX(86)
+		if err := settings.Hdlc.SetMaxInfoTX(86); err != nil {
+			return nil, err
+		}
 	}
 	bb := types.GXByteBuffer{}
 	err := bb.SetUint16(0)
@@ -3999,22 +4184,23 @@ func getMacHdlcFrame(settings *settings.GXDLMSSettings, frame uint8, creditField
 	if bb.Size()%36 != 0 {
 		val++
 	}
-	if val == 1 {
+	switch val {
+	case 1:
 		val = int(enums.PlcMacSubframesOne)
-	} else if val == 2 {
+	case 2:
 		val = int(enums.PlcMacSubframesTwo)
-	} else if val == 3 {
+	case 3:
 		val = int(enums.PlcMacSubframesThree)
-	} else if val == 4 {
+	case 4:
 		val = int(enums.PlcMacSubframesFour)
-	} else if val == 5 {
+	case 5:
 		val = int(enums.PlcMacSubframesFive)
-	} else if val == 6 {
+	case 6:
 		val = int(enums.PlcMacSubframesSix)
-	} else if val == 7 {
+	case 7:
 		val = int(enums.PlcMacSubframesSeven)
-	} else {
-		return nil, errors.New("Data length is too high.")
+	default:
+		return nil, errors.New("data length is too high")
 	}
 	err = bb.SetUint16At(0, uint16(val))
 	if err != nil {
@@ -4071,7 +4257,9 @@ func getHdlcAddressInfo(reply *types.GXByteBuffer, target *int, source *int, typ
 	}
 	frameLen = frameLen + int(ch)
 	if reply.Size()-reply.Position()+1 < frameLen {
-		reply.SetPosition(packetStartID)
+		if err := reply.SetPosition(packetStartID); err != nil {
+			return err
+		}
 		// Not enough data to parse
 		return nil
 	}
@@ -4081,7 +4269,7 @@ func getHdlcAddressInfo(reply *types.GXByteBuffer, target *int, source *int, typ
 		return err
 	}
 	if ch != internal.HDLCFrameStartEnd {
-		return errors.New("Invalid data format.")
+		return errors.New("invalid data format")
 	}
 	*target, err = GetHDLCAddressFromByteBuffer(reply)
 	if err != nil {
@@ -4095,7 +4283,9 @@ func getHdlcAddressInfo(reply *types.GXByteBuffer, target *int, source *int, typ
 	if err != nil {
 		return err
 	}
-	reply.SetPosition(position)
+	if err := reply.SetPosition(position); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -4347,7 +4537,9 @@ func handleGbt(settings *settings.GXDLMSSettings, data *GXReplyData) error {
 		if bn == 1 {
 			index = 0
 		} else if bna != uint16(settings.BlockIndex-1) {
-			data.Data.SetSize(index)
+			if err := data.Data.SetSize(index); err != nil {
+				return err
+			}
 			data.command = enums.CommandNone
 			return nil
 		}
@@ -4374,9 +4566,9 @@ func handleGbt(settings *settings.GXDLMSSettings, data *GXReplyData) error {
 			data.xml.AppendComment("Streaming: " + strconv.FormatBool(data.streaming))
 			data.xml.AppendComment("Window size: " + strconv.Itoa(int(windowSize)))
 		}
-		data.xml.AppendLine(internal.TranslatorTagsBlockControl.String(), "", data.xml.IntegerToHex(bc, 2, false))
-		data.xml.AppendLine(internal.TranslatorTagsBlockNumber.String(), "", data.xml.IntegerToHex(data.BlockNumber, 4, false))
-		data.xml.AppendLine(internal.TranslatorTagsBlockNumberAck.String(), "", data.xml.IntegerToHex(data.BlockNumberAck, 4, false))
+		data.xml.AppendLineFromTag(int(internal.TranslatorTagsBlockControl), "", data.xml.IntegerToHex(bc, 2, false))
+		data.xml.AppendLineFromTag(int(internal.TranslatorTagsBlockNumber), "", data.xml.IntegerToHex(data.BlockNumber, 4, false))
+		data.xml.AppendLineFromTag(int(internal.TranslatorTagsBlockNumberAck), "", data.xml.IntegerToHex(data.BlockNumberAck, 4, false))
 		// If last block and not streaming and comments.
 		if (bc&0x80) != 0 && !data.streaming && data.xml.Comments && data.Data.Available() != 0 {
 			pos := data.Data.Position()
@@ -4392,9 +4584,11 @@ func handleGbt(settings *settings.GXDLMSSettings, data *GXReplyData) error {
 				//It's ok if this fails.
 				return err
 			}
-			data.Data.SetPosition(pos)
+			if err := data.Data.SetPosition(pos); err != nil {
+				return err
+			}
 		}
-		data.xml.AppendLine(internal.TranslatorTagsBlockData.String(), "", data.Data.RemainingHexString(true))
+		data.xml.AppendLineFromTag(int(internal.TranslatorTagsBlockData), "", data.Data.RemainingHexString(true))
 		data.xml.AppendEndTag(int(enums.CommandGeneralBlockTransfer), true)
 		return nil
 	}
@@ -4405,24 +4599,35 @@ func handleGbt(settings *settings.GXDLMSSettings, data *GXReplyData) error {
 	} else {
 		data.moreData &= ^enums.RequestTypesGBT
 		if data.Data.Size() != 0 {
-			data.Data.SetPosition(0)
-			GetPdu(settings, data)
+			if err := data.Data.SetPosition(0); err != nil {
+				return err
+			}
+			if err := GetPdu(settings, data); err != nil {
+				return err
+			}
 		}
 		// Get data if all data is read or we want to peek data.
 		if data.Data.Position() != data.Data.Size() && (data.command == enums.CommandReadResponse || data.command == enums.CommandGetResponse) &&
 			(data.moreData == enums.RequestTypesNone || data.Peek) {
-			data.Data.SetPosition(0)
-			getValueFromData(settings, data)
+			if err := data.Data.SetPosition(0); err != nil {
+				return err
+			}
+			if err := getValueFromData(settings, data); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
+// HandleConfirmedServiceError handles confirmed service error.
 func HandleConfirmedServiceError(data *GXReplyData) error {
 	if data.xml != nil {
 		data.xml.AppendStartTag(int(enums.CommandConfirmedServiceError), "", "", true)
 		if data.xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
-			data.Data.Uint8()
+			if _, err := data.Data.Uint8(); err != nil {
+				return err
+			}
 			data.xml.AppendStartTag(int(internal.TranslatorTagsInitiateError), "", "", true)
 			ret, err := data.Data.Uint8()
 			if err != nil {
@@ -4477,6 +4682,7 @@ func HandleConfirmedServiceError(data *GXReplyData) error {
 	return nil
 }
 
+// HandleExceptionResponse handles exception response.
 func HandleExceptionResponse(data *GXReplyData) error {
 	ret, err := data.Data.Uint8()
 	if err != nil {
@@ -4502,23 +4708,23 @@ func HandleExceptionResponse(data *GXReplyData) error {
 			if err != nil {
 				return err
 			}
-			data.xml.AppendLine(internal.TranslatorTagsStateError.String(), "", ret)
+			data.xml.AppendLineFromTag(int(internal.TranslatorTagsStateError), "", ret)
 			ret, err = standardExceptionServiceErrorToString(error_)
 			if err != nil {
 				return err
 			}
-			data.xml.AppendLine(internal.TranslatorTagsServiceError.String(), "", ret)
+			data.xml.AppendLineFromTag(int(internal.TranslatorTagsServiceError), "", ret)
 		} else {
 			ret, err := simpleStateErrorToString(state)
 			if err != nil {
 				return err
 			}
-			data.xml.AppendLine(internal.TranslatorTagsStateError.String(), "", ret)
+			data.xml.AppendLineFromTag(int(internal.TranslatorTagsStateError), "", ret)
 			ret, err = simpleExceptionServiceErrorToString(error_)
 			if err != nil {
 				return err
 			}
-			data.xml.AppendLine(internal.TranslatorTagsServiceError.String(), "", ret)
+			data.xml.AppendLineFromTag(int(internal.TranslatorTagsServiceError), "", ret)
 		}
 		data.xml.AppendEndTag(int(enums.CommandExceptionResponse), false)
 	} else {
@@ -4542,7 +4748,9 @@ func getValueFromData(settings *settings.GXDLMSSettings, reply *GXReplyData) err
 		info.Index = reply.Count()
 	}
 	index := data.Position()
-	data.SetPosition(reply.ReadPosition)
+	if err := data.SetPosition(reply.ReadPosition); err != nil {
+		return err
+	}
 	value, err := internal.GetData(settings, data, &info)
 	if err != nil {
 		return err
@@ -4568,11 +4776,15 @@ func getValueFromData(settings *settings.GXDLMSSettings, reply *GXReplyData) err
 	} else if info.Complete && reply.command == enums.CommandDataNotification {
 		reply.ReadPosition = data.Position()
 	}
-	data.SetPosition(index)
+	if err := data.SetPosition(index); err != nil {
+		return err
+	}
 	// If last data frame of the data block is read.
 	if reply.command != enums.CommandDataNotification && info.Complete && reply.moreData == enums.RequestTypesNone {
 		settings.ResetBlockIndex()
-		data.SetPosition(0)
+		if err := data.SetPosition(0); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -4663,7 +4875,8 @@ func getAttributeSize(obj objects.IGXDLMSBase, attributeIndex int) (int, error) 
 		if err != nil {
 			return 0, err
 		}
-		if dt == enums.DataTypeOctetString {
+		switch dt {
+		case enums.DataTypeOctetString:
 			udt := obj.GetUIDataType(attributeIndex)
 			if err != nil {
 				return 0, err
@@ -4674,15 +4887,16 @@ func getAttributeSize(obj objects.IGXDLMSBase, attributeIndex int) (int, error) 
 			if udt == enums.DataTypeDateTime || udt == enums.DataTypeDate || udt == enums.DataTypeTime {
 				rowsize = internal.GetDataTypeSize(udt)
 			}
-		} else if dt == enums.DataTypeNone {
+		case enums.DataTypeNone:
 			rowsize = 2
-		} else {
+		default:
 			rowsize = internal.GetDataTypeSize(dt)
 		}
 	}
 	return rowsize, nil
 }
 
+// RowsToPdu estimates how many profile rows fit in one PDU.
 func RowsToPdu(settings *settings.GXDLMSSettings, pg *objects.GXDLMSProfileGeneric) (uint16, error) {
 	// Count how many rows we can fit to one PDU.
 	rowsize := 0
@@ -4707,15 +4921,29 @@ func RowsToPdu(settings *settings.GXDLMSSettings, pg *objects.GXDLMSProfileGener
 func parseSnrmUaResponse(data *types.GXByteBuffer, settings *settings.GXDLMSSettings) error {
 	// If default settings are used.
 	if data.Size() == 0 {
-		settings.Hdlc.SetMaxInfoRX(defaultMaxInfoRX)
-		settings.Hdlc.SetMaxInfoTX(defaultMaxInfoTX)
-		settings.Hdlc.SetWindowSizeRX(defaultWindowSizeRX)
-		settings.Hdlc.SetWindowSizeTX(defaultWindowSizeTX)
+		if err := settings.Hdlc.SetMaxInfoRX(defaultMaxInfoRX); err != nil {
+			return err
+		}
+		if err := settings.Hdlc.SetMaxInfoTX(defaultMaxInfoTX); err != nil {
+			return err
+		}
+		if err := settings.Hdlc.SetWindowSizeRX(defaultWindowSizeRX); err != nil {
+			return err
+		}
+		if err := settings.Hdlc.SetWindowSizeTX(defaultWindowSizeTX); err != nil {
+			return err
+		}
 		return nil
 	}
-	data.Uint8() // Skip FromatID
-	data.Uint8() // Skip Group ID.
-	data.Uint8() // Skip Group length.
+	if _, err := data.Uint8(); err != nil {
+		return err
+	}
+	if _, err := data.Uint8(); err != nil {
+		return err
+	}
+	if _, err := data.Uint8(); err != nil {
+		return err
+	}
 	var val any
 	for data.Position() < data.Size() {
 		ret, err := data.Uint8()
@@ -4744,35 +4972,51 @@ func parseSnrmUaResponse(data *types.GXByteBuffer, settings *settings.GXDLMSSett
 				return err
 			}
 		default:
-			return errors.New("Invalid Exception.")
+			return errors.New("invalid Exception")
 		}
 		switch id {
 		case internal.HDLCInfoMaxInfoTX:
 			if v, ok := val.(byte); ok {
-				settings.Hdlc.SetMaxInfoRX(uint16(v))
+				if err := settings.Hdlc.SetMaxInfoRX(uint16(v)); err != nil {
+					return err
+				}
 			} else {
-				settings.Hdlc.SetMaxInfoRX(val.(uint16))
+				if err := settings.Hdlc.SetMaxInfoRX(val.(uint16)); err != nil {
+					return err
+				}
 			}
 		case internal.HDLCInfoMaxInfoRX:
 			if v, ok := val.(byte); ok {
-				settings.Hdlc.SetMaxInfoTX(uint16(v))
+				if err := settings.Hdlc.SetMaxInfoTX(uint16(v)); err != nil {
+					return err
+				}
 			} else {
-				settings.Hdlc.SetMaxInfoTX(val.(uint16))
+				if err := settings.Hdlc.SetMaxInfoTX(val.(uint16)); err != nil {
+					return err
+				}
 			}
 		case internal.HDLCInfoWindowSizeTX:
 			if v, ok := val.(uint32); ok {
-				settings.Hdlc.SetWindowSizeRX(byte(v))
+				if err := settings.Hdlc.SetWindowSizeRX(byte(v)); err != nil {
+					return err
+				}
 			} else {
-				settings.Hdlc.SetWindowSizeRX(val.(byte))
+				if err := settings.Hdlc.SetWindowSizeRX(val.(byte)); err != nil {
+					return err
+				}
 			}
 		case internal.HDLCInfoWindowSizeRX:
 			if v, ok := val.(uint32); ok {
-				settings.Hdlc.SetWindowSizeTX(byte(v))
+				if err := settings.Hdlc.SetWindowSizeTX(byte(v)); err != nil {
+					return err
+				}
 			} else {
-				settings.Hdlc.SetWindowSizeTX(val.(byte))
+				if err := settings.Hdlc.SetWindowSizeTX(val.(byte)); err != nil {
+					return err
+				}
 			}
 		default:
-			return errors.New("Invalid UA response.")
+			return errors.New("invalid UA response")
 		}
 	}
 	return nil
@@ -4797,34 +5041,35 @@ func appendHdlcParameter(data *types.GXByteBuffer, value uint16) error {
 	return err
 }
 
+// IsCiphered reports whether the command carries a ciphered PDU.
 func IsCiphered(cmd uint8) bool {
 	switch enums.Command(cmd) {
-	case enums.CommandGloReadRequest:
-	case enums.CommandGloWriteRequest:
-	case enums.CommandGloGetRequest:
-	case enums.CommandGloSetRequest:
-	case enums.CommandGloReadResponse:
-	case enums.CommandGloWriteResponse:
-	case enums.CommandGloGetResponse:
-	case enums.CommandGloSetResponse:
-	case enums.CommandGloMethodRequest:
-	case enums.CommandGloMethodResponse:
-	case enums.CommandDedGetRequest:
-	case enums.CommandDedSetRequest:
-	case enums.CommandDedReadResponse:
-	case enums.CommandDedGetResponse:
-	case enums.CommandDedSetResponse:
-	case enums.CommandDedMethodRequest:
-	case enums.CommandDedMethodResponse:
-	case enums.CommandGeneralGloCiphering:
-	case enums.CommandGeneralDedCiphering:
-	case enums.CommandAare:
-	case enums.CommandAarq:
-	case enums.CommandGloConfirmedServiceError:
-	case enums.CommandDedConfirmedServiceError:
-	case enums.CommandGeneralCiphering:
-	case enums.CommandReleaseRequest:
-	case enums.CommandGeneralSigning:
+	case enums.CommandGloInitiateRequest, enums.CommandGloInitiateResponse, enums.CommandDedInitiateRequest, enums.CommandDedInitiateResponse, enums.CommandDedReadRequest, enums.CommandDedWriteRequest, enums.CommandDedWriteResponse, enums.CommandGloEventNotification, enums.CommandDedEventNotification, enums.CommandGloReadRequest,
+		enums.CommandGloWriteRequest,
+		enums.CommandGloGetRequest,
+		enums.CommandGloSetRequest,
+		enums.CommandGloReadResponse,
+		enums.CommandGloWriteResponse,
+		enums.CommandGloGetResponse,
+		enums.CommandGloSetResponse,
+		enums.CommandGloMethodRequest,
+		enums.CommandGloMethodResponse,
+		enums.CommandDedGetRequest,
+		enums.CommandDedSetRequest,
+		enums.CommandDedReadResponse,
+		enums.CommandDedGetResponse,
+		enums.CommandDedSetResponse,
+		enums.CommandDedMethodRequest,
+		enums.CommandDedMethodResponse,
+		enums.CommandGeneralGloCiphering,
+		enums.CommandGeneralDedCiphering,
+		enums.CommandAare,
+		enums.CommandAarq,
+		enums.CommandGloConfirmedServiceError,
+		enums.CommandDedConfirmedServiceError,
+		enums.CommandGeneralCiphering,
+		enums.CommandReleaseRequest,
+		enums.CommandGeneralSigning:
 		return true
 	}
 	return false
@@ -4843,7 +5088,7 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 	if data.command == enums.CommandNone {
 		// If PDU is missing.
 		if data.Data.Size()-data.Data.Position() == 0 {
-			return errors.New("Invalid PDU.")
+			return errors.New("invalid PDU")
 		}
 		if conf.InterfaceType == enums.InterfaceTypePrimeDcWrapper {
 			ret, err := primeDcHandleNotification(data.Data, data, nil)
@@ -4864,7 +5109,7 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 		if conf.Closing {
 			conf.Closing = false
 			if data.xml == nil && cmd != enums.CommandReleaseResponse && cmd != enums.CommandDisconnectMode && cmd != enums.CommandConfirmedServiceError && cmd != enums.CommandExceptionResponse && cmd != enums.CommandAare {
-				return errors.New("Invalid reply. The client has closed the connection.")
+				return errors.New("invalid reply. The client has closed the connection")
 			}
 		}
 		switch cmd {
@@ -4879,7 +5124,7 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 				}
 			} else {
 				data.command = enums.CommandNone
-				return errors.New("Invalid command.")
+				return errors.New("invalid command")
 			}
 		case enums.CommandGetResponse:
 			ret, err := handleGetResponse(conf, data, index)
@@ -4908,7 +5153,9 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 				err = handleGbt(conf, data)
 			}
 		case enums.CommandAarq, enums.CommandAare:
-			data.Data.SetPosition(data.Data.Position() - 1)
+			if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+				return err
+			}
 		case enums.CommandReleaseResponse:
 			break
 		case enums.CommandConfirmedServiceError:
@@ -4975,13 +5222,17 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 				err = handleGloDedResponse(conf, data, index)
 			}
 		case enums.CommandDataNotification:
-			handleDataNotification(conf, data)
+			err = handleDataNotification(conf, data)
 		case enums.CommandEventNotification:
 			break
 		case enums.CommandInformationReport:
 			break
 		case enums.CommandGeneralCiphering:
-			handleGeneralCiphering(conf, data)
+			if conf.IsServer() && conf.Cipher != nil && conf.Cipher.SecuritySuite() == enums.SecuritySuite0 {
+				err = handleGloDedRequest(conf, data)
+			} else {
+				err = handleGeneralCiphering(conf, data)
+			}
 		case enums.CommandGatewayRequest,
 			enums.CommandGatewayResponse:
 			data.Gateway = &settings.GXDLMSGateway{}
@@ -4994,10 +5245,14 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 				return err
 			}
 			data.Gateway.PhysicalDeviceAddress = make([]byte, len)
-			data.Data.Get(data.Gateway.PhysicalDeviceAddress)
+			if err := data.Data.Get(data.Gateway.PhysicalDeviceAddress); err != nil {
+				return err
+			}
 			getDataFromBlock(data.Data, index)
 			data.command = enums.CommandNone
-			GetPdu(conf, data)
+			if err := GetPdu(conf, data); err != nil {
+				return err
+			}
 		case enums.CommandPingResponse,
 			enums.CommandDiscoverReport,
 			enums.CommandDiscoverRequest,
@@ -5005,7 +5260,9 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 			break
 		default:
 			if conf.CustomPdu != nil {
-				data.Data.SetPosition(data.Data.Position() - 1)
+				if err := data.Data.SetPosition(data.Data.Position() - 1); err != nil {
+					return err
+				}
 				e := &settings.GXCustomPduArgs{}
 				e.Data, err = data.Data.Remaining()
 				if err != nil {
@@ -5019,7 +5276,7 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 				return nil
 			} else {
 				data.command = enums.CommandNone
-				return errors.New("Invalid enums Command")
+				return errors.New("invalid enums Command")
 			}
 		}
 		if err != nil {
@@ -5028,17 +5285,27 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 	} else if (data.moreData & enums.RequestTypesFrame) == 0 {
 		// Is whole block is read and if last packet and data is not try to peek.
 		if !data.Peek && data.moreData == enums.RequestTypesNone {
-			data.Data.SetPosition(0)
+			if err := data.Data.SetPosition(0); err != nil {
+				return err
+			}
 			if data.command == enums.CommandAare || data.command == enums.CommandAarq {
-				data.Data.SetPosition(0)
+				if err := data.Data.SetPosition(0); err != nil {
+					return err
+				}
 			} else {
-				data.Data.SetPosition(1)
+				if err := data.Data.SetPosition(1); err != nil {
+					return err
+				}
 			}
 		}
 		if cmd == enums.CommandGeneralBlockTransfer {
 			if data.xml != nil || !conf.IsServer() {
-				data.Data.SetPosition(data.CipherIndex + 1)
-				handleGbt(conf, data)
+				if err := data.Data.SetPosition(data.CipherIndex + 1); err != nil {
+					return err
+				}
+				if err := handleGbt(conf, data); err != nil {
+					return err
+				}
 				data.CipherIndex = data.Data.Size()
 				data.command = enums.CommandNone
 			}
@@ -5051,8 +5318,12 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 				enums.CommandGloMethodRequest,
 				enums.CommandGeneralSigning:
 				data.command = enums.CommandNone
-				data.Data.SetPosition(data.CipherIndex)
-				GetPdu(conf, data)
+				if err := data.Data.SetPosition(data.CipherIndex); err != nil {
+					return err
+				}
+				if err := GetPdu(conf, data); err != nil {
+					return err
+				}
 			default:
 				break
 			}
@@ -5078,8 +5349,12 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 				enums.CommandAccessResponse,
 				enums.CommandGeneralSigning:
 				data.command = enums.CommandNone
-				data.Data.SetPosition(data.CipherIndex)
-				GetPdu(conf, data)
+				if err := data.Data.SetPosition(data.CipherIndex); err != nil {
+					return err
+				}
+				if err := GetPdu(conf, data); err != nil {
+					return err
+				}
 			default:
 				break
 			}
@@ -5125,12 +5400,20 @@ func getData(settings *settings.GXDLMSSettings, reply *types.GXByteBuffer, data 
 			isNotify = true
 		}
 	case enums.InterfaceTypeWirelessMBus:
-		getWirelessMBusData(settings, reply, data)
+		if err := getWirelessMBusData(settings, reply, data); err != nil {
+			return false, err
+		}
+	case enums.InterfaceTypeCoAP:
+		if err := getCoAPData(settings, reply, data); err != nil {
+			return false, err
+		}
 	case enums.InterfaceTypePDU:
 		data.PacketLength = reply.Size()
 		data.SetIsComplete(reply.Size() != 0)
 	case enums.InterfaceTypePlc:
-		getPlcData(settings, reply, data)
+		if err := getPlcData(settings, reply, data); err != nil {
+			return false, err
+		}
 	case enums.InterfaceTypePlcHdlc:
 		_, err := getPlcHdlcData(settings, reply, data)
 		if err != nil {
@@ -5146,39 +5429,51 @@ func getData(settings *settings.GXDLMSSettings, reply *types.GXByteBuffer, data 
 			isNotify = true
 		}
 	default:
-		return false, errors.New("Invalid Interface type.")
+		return false, errors.New("invalid Interface type")
 	}
 	// If all data is not read yet.
 	if !data.IsComplete() {
 		return false, nil
 	}
 	if settings.InterfaceType != enums.InterfaceTypePlcHdlc {
-		getDataFromFrame(reply, data, settings.InterfaceType)
+		if err := getDataFromFrame(reply, data, settings.InterfaceType); err != nil {
+			return false, err
+		}
+	}
+	if settings.IsServer() && useHdlc(settings.InterfaceType) && settings.HDLCSequenceError != 0 {
+		return true, nil
 	}
 	// If keepalive or get next frame request.
 	if data.xml != nil || (((frame != 0x13 && frame != 0x3) || data.IsMoreData()) && (frame&0x1) != 0) {
-		if (settings.InterfaceType == enums.InterfaceTypeHDLC || settings.InterfaceType == enums.InterfaceTypeHdlcWithModeE) && (data.Error == int(enums.ErrorCodeRejected) || data.Data.Size() != 0) {
-		}
+
 		if frame == 0x3 && data.IsMoreData() {
 			tmp, err := getData(settings, reply, data, notify)
 			if err != nil {
 				return false, err
 			}
-			data.Data.SetPosition(0)
+			if err := data.Data.SetPosition(0); err != nil {
+				return false, err
+			}
 			return tmp, nil
 		}
 		return true, nil
 	}
 	if data.RawPdu {
-		data.Data.SetPosition(0)
+		if err := data.Data.SetPosition(0); err != nil {
+			return false, err
+		}
 		return !isNotify, nil
 	}
 	if frame == 0x13 && !data.IsMoreData() {
-		data.Data.SetPosition(0)
+		if err := data.Data.SetPosition(0); err != nil {
+			return false, err
+		}
 	}
 	if settings.InterfaceType == enums.InterfaceTypeCoAP {
 		if (data.moreData & enums.RequestTypesFrame) == 0 {
-			data.Data.SetPosition(0)
+			if err := data.Data.SetPosition(0); err != nil {
+				return false, err
+			}
 			err = GetPdu(settings, data)
 		}
 	} else {
@@ -5202,7 +5497,9 @@ func getData(settings *settings.GXDLMSSettings, reply *types.GXByteBuffer, data 
 			data.command = enums.CommandNone
 			notify.Time = data.Time
 			data.Time = time.Time{}
-			notify.Data.SetByteBuffer(data.Data)
+			if err := notify.Data.SetByteBuffer(data.Data); err != nil {
+				return false, err
+			}
 			notify.Data.Trim()
 			notify.Value = data.Value
 			data.Value = nil
@@ -5230,14 +5527,15 @@ func GetHDLCAddressFromByteBuffer(buff *types.GXByteBuffer) (int, error) {
 			break
 		}
 	}
-	if size == 1 {
+	switch size {
+	case 1:
 		val, _ := buff.Uint8()
 		return int((val & 0xFE) >> 1), nil
-	} else if size == 2 {
+	case 2:
 		val, _ := buff.Uint16()
 		result := ((val & 0xFE) >> 1) | ((val & 0xFE00) >> 2)
 		return int(result), nil
-	} else if size == 4 {
+	case 4:
 		val, _ := buff.Uint32()
 		result := ((val & 0xFE) >> 1) | ((val & 0xFE00) >> 2) |
 			((val & 0xFE0000) >> 3) | ((val & 0xFE000000) >> 4)
@@ -5248,11 +5546,11 @@ func GetHDLCAddressFromByteBuffer(buff *types.GXByteBuffer) (int, error) {
 
 // AddString adds a string to a byte buffer.
 func AddString(value string, bb *types.GXByteBuffer) {
-	bb.SetUint8(byte(enums.DataTypeOctetString))
+	_ = bb.SetUint8(byte(enums.DataTypeOctetString))
 	if value == "" {
-		types.SetObjectCount(0, bb)
+		_ = types.SetObjectCount(0, bb)
 	} else {
-		types.SetObjectCount(len(value), bb)
-		bb.Set([]byte(value))
+		_ = types.SetObjectCount(len(value), bb)
+		_ = bb.Set([]byte(value))
 	}
 }

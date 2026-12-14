@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -25,10 +52,13 @@ func (g *GXDLMSPrimeNbOfdmPlcMacSetup) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
 }
+
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetAttributeIndexToRead(all bool) []int {
 	var attributes []int
 	if all || g.LogicalName() == "" {
@@ -41,12 +71,22 @@ func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetAttributeIndexToRead(all bool) []int {
 	}
 	return attributes
 }
+
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetNames() []string {
-	return []string{"Logical Name", "MacMinSwitchSearchTime", "MacMaxPromotionPdu", "MacPromotionPduTxPeriod", "MacBeaconsPerFrame", "MacScpMaxTxAttempts", "MacCtlReTxTimer", "MacMaxCtlReTx"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyMacMinSwitchSearchTime", "CosemPlcLegacyMacMaxPromotionPdu", "CosemPlcLegacyMacPromotionPduTxPeriod", "CosemPlcLegacyMacBeaconsPerFrame", "CosemPlcLegacyMacScpMaxTxAttempts", "CosemPlcLegacyMacCtlReTxTimer", "CosemPlcLegacyMacMaxCtlReTx")
 }
+
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetMethodNames() []string { return []string{} }
-func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetAttributeCount() int   { return 8 }
-func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetMethodCount() int      { return 0 }
+
+// GetAttributeCount returns the number of attributes in class version zero.
+func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetAttributeCount() int { return 8 }
+
+// GetMethodCount returns the number of actions in class version zero.
+func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetMethodCount() int { return 0 }
+
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetDataType(index int) (enums.DataType, error) {
 	if index == 1 {
 		return enums.DataTypeOctetString, nil
@@ -56,7 +96,12 @@ func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetDataType(index int) (enums.DataType, e
 	}
 	return 0, dlmserrors.ErrInvalidAttributeIndex
 }
+
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -79,7 +124,7 @@ func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetValue(settings *settings.GXDLMSSetting
 		return nil, nil
 	}
 }
-func (g *GXDLMSPrimeNbOfdmPlcMacSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSPrimeNbOfdmPlcMacSetup) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
@@ -89,43 +134,43 @@ func (g *GXDLMSPrimeNbOfdmPlcMacSetup) SetValue(settings *settings.GXDLMSSetting
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MacMinSwitchSearchTime = v
 	case 3:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MacMaxPromotionPdu = v
 	case 4:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MacPromotionPduTxPeriod = v
 	case 5:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MacBeaconsPerFrame = v
 	case 6:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MacScpMaxTxAttempts = v
 	case 7:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
 		g.MacCtlReTxTimer = v
 	case 8:
-		v, err := toUint8(e.Value)
+		v, err := plcU8(e.Value)
 		if err != nil {
 			return err
 		}
@@ -135,35 +180,39 @@ func (g *GXDLMSPrimeNbOfdmPlcMacSetup) SetValue(settings *settings.GXDLMSSetting
 	}
 	return nil
 }
+
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) Load(reader *GXXmlReader) error {
 	var err error
-	g.MacMinSwitchSearchTime, err = reader.ReadElementContentAsUInt8("MacMinSwitchSearchTime", 0)
+	g.MacMinSwitchSearchTime, err = plcLegacyReadU8(reader, "MacMinSwitchSearchTime", 0)
 	if err != nil {
 		return err
 	}
-	g.MacMaxPromotionPdu, err = reader.ReadElementContentAsUInt8("MacMaxPromotionPdu", 0)
+	g.MacMaxPromotionPdu, err = plcLegacyReadU8(reader, "MacMaxPromotionPdu", 0)
 	if err != nil {
 		return err
 	}
-	g.MacPromotionPduTxPeriod, err = reader.ReadElementContentAsUInt8("MacPromotionPduTxPeriod", 0)
+	g.MacPromotionPduTxPeriod, err = plcLegacyReadU8(reader, "MacPromotionPduTxPeriod", 0)
 	if err != nil {
 		return err
 	}
-	g.MacBeaconsPerFrame, err = reader.ReadElementContentAsUInt8("MacBeaconsPerFrame", 0)
+	g.MacBeaconsPerFrame, err = plcLegacyReadU8(reader, "MacBeaconsPerFrame", 0)
 	if err != nil {
 		return err
 	}
-	g.MacScpMaxTxAttempts, err = reader.ReadElementContentAsUInt8("MacScpMaxTxAttempts", 0)
+	g.MacScpMaxTxAttempts, err = plcLegacyReadU8(reader, "MacScpMaxTxAttempts", 0)
 	if err != nil {
 		return err
 	}
-	g.MacCtlReTxTimer, err = reader.ReadElementContentAsUInt8("MacCtlReTxTimer", 0)
+	g.MacCtlReTxTimer, err = plcLegacyReadU8(reader, "MacCtlReTxTimer", 0)
 	if err != nil {
 		return err
 	}
-	g.MacMaxCtlReTx, err = reader.ReadElementContentAsUInt8("MacMaxCtlReTx", 0)
+	g.MacMaxCtlReTx, err = plcLegacyReadU8(reader, "MacMaxCtlReTx", 0)
 	return err
 }
+
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("MacMinSwitchSearchTime", g.MacMinSwitchSearchTime); err != nil {
 		return err
@@ -185,13 +234,38 @@ func (g *GXDLMSPrimeNbOfdmPlcMacSetup) Save(writer *GXXmlWriter) error {
 	}
 	return writer.WriteElementString("MacMaxCtlReTx", g.MacMaxCtlReTx)
 }
+
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) PostLoad(reader *GXXmlReader) error { return nil }
+
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetValues() []any {
 	return []any{g.LogicalName(), g.MacMinSwitchSearchTime, g.MacMaxPromotionPdu, g.MacPromotionPduTxPeriod, g.MacBeaconsPerFrame, g.MacScpMaxTxAttempts, g.MacCtlReTxTimer, g.MacMaxCtlReTx}
 }
+
+// NewGXDLMSPrimeNbOfdmPlcMacSetup validates the logical name and creates the reference class defaults.
 func NewGXDLMSPrimeNbOfdmPlcMacSetup(ln string, sn int16) (*GXDLMSPrimeNbOfdmPlcMacSetup, error) {
 	if err := ValidateLogicalName(ln); err != nil {
 		return nil, err
 	}
 	return &GXDLMSPrimeNbOfdmPlcMacSetup{GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypePrimeNbOfdmPlcMacSetup, logicalName: ln, ShortName: sn}}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSPrimeNbOfdmPlcMacSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSPrimeNbOfdmPlcMacSetup) GetMaxSupportedVersion() int { return 0 }

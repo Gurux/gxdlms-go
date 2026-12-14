@@ -1,4 +1,4 @@
-﻿package internal
+package internal
 
 //
 // --------------------------------------------------------------------------
@@ -41,8 +41,10 @@ import (
 	"github.com/Gurux/gxcommon-go"
 )
 
+// TranslatorTags represents the translator tags.
 type TranslatorTags int
 
+// Values for TranslatorTags.
 const (
 	TranslatorTagsWrapper                           TranslatorTags = 0xFF01
 	TranslatorTagsHdlc                              TranslatorTags = 65282

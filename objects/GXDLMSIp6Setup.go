@@ -1,45 +1,37 @@
-package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"fmt"
 	"net"
 	"strings"
 
-	"github.com/Gurux/gxcommon-go"
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -48,19 +40,27 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSIp6Setup
+// GXDLMSIp6Setup models the COSEM scheduling or network interface.
 type GXDLMSIp6Setup struct {
 	GXDLMSObject
 
+	// DataLinkLayerReference stores the data link layer reference protocol value.
 	DataLinkLayerReference string
-	AddressConfigMode      enums.AddressConfigMode
-	UnicastIPAddress       []net.IP
-	MulticastIPAddress     []net.IP
-	GatewayIPAddress       []net.IP
-	PrimaryDNSAddress      net.IP
-	SecondaryDNSAddress    net.IP
-	TrafficClass           uint8
+	// AddressConfigMode stores the address config mode protocol value.
+	AddressConfigMode enums.AddressConfigMode
+	// UnicastIPAddress stores the unicast ipaddress protocol value.
+	UnicastIPAddress []net.IP
+	// MulticastIPAddress stores the multicast ipaddress protocol value.
+	MulticastIPAddress []net.IP
+	// GatewayIPAddress stores the gateway ipaddress protocol value.
+	GatewayIPAddress []net.IP
+	// PrimaryDNSAddress stores the primary dnsaddress protocol value.
+	PrimaryDNSAddress net.IP
+	// SecondaryDNSAddress stores the secondary dnsaddress protocol value.
+	SecondaryDNSAddress net.IP
+	// TrafficClass stores the traffic class protocol value.
+	TrafficClass uint8
+	// NeighborDiscoverySetup stores the neighbor discovery setup protocol value.
 	NeighborDiscoverySetup []GXNeighborDiscoverySetup
 }
 
@@ -134,23 +134,12 @@ func (g *GXDLMSIp6Setup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSIp6Setup) GetNames() []string {
-	return []string{
-		"Logical Name",
-		"Data LinkLayer Reference",
-		"Address Config Mode",
-		"Unicast IP Address",
-		"Multicast IP Address",
-		"Gateway IP Address",
-		"Primary DNS Address",
-		"Secondary DNS Address",
-		"Traffic Class",
-		"Neighbor Discovery Setup",
-	}
+	return cosemNames(&g.GXDLMSObject, "AuditIp6SetupAttributeLogicalName", "AuditIp6SetupAttributeDataLinkLayerReference", "AuditIp6SetupAttributeAddressConfigMode", "AuditIp6SetupAttributeUnicastIPAddress", "AuditIp6SetupAttributeMulticastIPAddress", "AuditIp6SetupAttributeGatewayIPAddress", "AuditIp6SetupAttributePrimaryDNSAddress", "AuditIp6SetupAttributeSecondaryDNSAddress", "AuditIp6SetupAttributeTrafficClass", "AuditIp6SetupAttributeNeighborDiscoverySetup")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSIp6Setup) GetMethodNames() []string {
-	return []string{"Add IP v6 address", "Remove IP v6 address"}
+	return cosemNames(&g.GXDLMSObject, "AuditIp6SetupMethodAddIPv6address", "AuditIp6SetupMethodRemoveIPv6address")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -263,73 +252,107 @@ func (g *GXDLMSIp6Setup) GetValue(settings *settings.GXDLMSSettings, e *internal
 }
 
 // SetValue sets value of given attribute.
-func (g *GXDLMSIp6Setup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSIp6Setup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	var err error
 	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		return g.SetLogicalName(ln)
 	case 2:
-		if v, ok := e.Value.(string); ok {
-			g.DataLinkLayerReference = v
-			return nil
+		var ln string
+		ln, err = helpers.ToLogicalName(e.Value)
+		if err == nil {
+			g.DataLinkLayerReference = ln
 		}
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		g.DataLinkLayerReference = ln
-	case 3:
-		g.AddressConfigMode = enums.AddressConfigMode(e.Value.(types.GXEnum).Value)
-	case 4:
-		g.UnicastIPAddress = decodeIPv6Array(e.Value.(types.GXArray), true)
-	case 5:
-		g.MulticastIPAddress = decodeIPv6Array(e.Value.(types.GXArray), false)
-	case 6:
-		g.GatewayIPAddress = decodeIPv6Array(e.Value.(types.GXArray), false)
-	case 7:
-		ip, err := toIPv6(e.Value)
-		if err != nil {
-			return err
-		}
-		g.PrimaryDNSAddress = ip
-	case 8:
-		ip, err := toIPv6(e.Value)
-		if err != nil {
-			return err
-		}
-		g.SecondaryDNSAddress = ip
-	case 9:
-		value, err := toUint8(e.Value)
-		if err != nil {
-			return err
-		}
-		g.TrafficClass = value
-	case 10:
-		items := make([]GXNeighborDiscoverySetup, 0)
-		for _, tmp := range e.Value.(types.GXArray) {
-			parts := tmp.(types.GXStructure)
-			if len(parts) < 3 {
-				return gxcommon.ErrInvalidArgument
+	case 3, 9:
+		var n uint64
+		n, err = cosemUint(e.Value, 8)
+		if err == nil {
+			if e.Index == 3 {
+				g.AddressConfigMode = enums.AddressConfigMode(n)
+			} else {
+				g.TrafficClass = uint8(n)
 			}
-			maxRetry := parts[0].(uint8)
-			retryWait := parts[1].(uint16)
-			sendPeriod := parts[2].(uint32)
-			items = append(items, GXNeighborDiscoverySetup{
-				MaxRetry:      maxRetry,
-				RetryWaitTime: retryWait,
-				SendPeriod:    sendPeriod,
-			})
 		}
-		g.NeighborDiscoverySetup = items
+	case 4, 5, 6:
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		items := make([]net.IP, 0, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				ip, x := toIPv6(row)
+				if x != nil {
+					err = x
+					break
+				}
+				items = append(items, ip)
+			}
+			if err == nil {
+				switch e.Index {
+				case 4:
+					g.UnicastIPAddress = items
+				case 5:
+					g.MulticastIPAddress = items
+				case 6:
+					g.GatewayIPAddress = items
+				}
+			}
+		}
+	case 7, 8:
+		var ip net.IP
+		ip, err = toIPv6(e.Value)
+		if err == nil {
+			if e.Index == 7 {
+				g.PrimaryDNSAddress = ip
+			} else {
+				g.SecondaryDNSAddress = ip
+			}
+		}
+	case 10:
+		var rows []any
+		rows, err = cosemArray(e.Value)
+		items := make([]GXNeighborDiscoverySetup, 0, len(rows))
+		if err == nil {
+			for _, row := range rows {
+				a, x := cosemStructure(row, 3)
+				if x != nil {
+					err = x
+					break
+				}
+				retry, x := cosemUint(a[0], 8)
+				if x != nil {
+					err = x
+					break
+				}
+				wait, x := cosemUint(a[1], 16)
+				if x != nil {
+					err = x
+					break
+				}
+				period, x := cosemUint(a[2], 32)
+				if x != nil {
+					err = x
+					break
+				}
+				items = append(items, GXNeighborDiscoverySetup{MaxRetry: uint8(retry), RetryWaitTime: uint16(wait), SendPeriod: uint32(period)})
+			}
+			if err == nil {
+				g.NeighborDiscoverySetup = items
+			}
+		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
 	}
-	return nil
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
 }
 
 // Load loads object content from XML.
@@ -480,29 +503,6 @@ func encodeIPv6Array(settings *settings.GXDLMSSettings, list []net.IP) ([]byte, 
 		}
 	}
 	return data.Array(), nil
-}
-
-func decodeIPv6Array(value types.GXArray, ignoreInvalid bool) []net.IP {
-	list := make([]net.IP, 0)
-	for _, it := range value {
-		ip, err := toIPv6(it)
-		if err != nil {
-			if ignoreInvalid {
-				if b, ok := it.([]byte); ok {
-					parsed := net.ParseIP(strings.TrimSpace(string(b)))
-					if parsed != nil {
-						list = append(list, parsed.To16())
-					}
-				}
-				continue
-			}
-			continue
-		}
-		if ip != nil {
-			list = append(list, ip)
-		}
-	}
-	return list
 }
 
 func (g *GXDLMSIp6Setup) addAddressByType(addressType enums.IPv6AddressType, address net.IP) {
@@ -676,13 +676,17 @@ func saveIPv6AddressList(writer *GXXmlWriter, list []net.IP, name string) error 
 	if list == nil {
 		return nil
 	}
-	writer.WriteStartElement(name)
+	if err := writer.WriteStartElement(name); err != nil {
+		return err
+	}
 	for _, it := range list {
 		if err := writer.WriteElementString("Value", it.String()); err != nil {
 			return err
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -690,9 +694,13 @@ func saveNeighborDiscovery(writer *GXXmlWriter, list []GXNeighborDiscoverySetup,
 	if list == nil {
 		return nil
 	}
-	writer.WriteStartElement(name)
+	if err := writer.WriteStartElement(name); err != nil {
+		return err
+	}
 	for _, it := range list {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		if err := writer.WriteElementString("MaxRetry", it.MaxRetry); err != nil {
 			return err
 		}
@@ -702,9 +710,13 @@ func saveNeighborDiscovery(writer *GXXmlWriter, list []GXNeighborDiscoverySetup,
 		if err := writer.WriteElementString("SendPeriod", it.SendPeriod); err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -721,3 +733,6 @@ func NewGXDLMSIp6Setup(ln string, sn int16) (*GXDLMSIp6Setup, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSIp6Setup) GetMaxSupportedVersion() int { return 0 }

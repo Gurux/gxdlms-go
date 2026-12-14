@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
@@ -44,56 +37,55 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
+// GXDLMSCredit represents the corresponding COSEM account or register interface.
 type GXDLMSCredit struct {
 	GXDLMSObject
-	// Current credit amount.
+	// CurrentCreditAmount current credit amount.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	CurrentCreditAmount int32
 
-	// Type.
+	// Type type.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	Type enums.CreditType
 
-	// Priority.
+	// Priority priority.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	Priority uint8
 
-	// Warning threshold.
+	// WarningThreshold warning threshold.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	WarningThreshold int32
 
-	// Limit.
+	// Limit limit.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	Limit int32
 
-	// Credit configuration.
+	// CreditConfiguration credit configuration.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	CreditConfiguration enums.CreditConfiguration
 
-	// Status.
+	// Status status.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	Status enums.CreditStatus
 
-	// Preset credit amount.
+	// PresetCreditAmount preset credit amount.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	PresetCreditAmount int32
 
-	// Credit available threshold.
+	// CreditAvailableThreshold credit available threshold.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	CreditAvailableThreshold int32
 
-	// Period.
+	// Period period.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCredit
 	Period types.GXDateTime
@@ -110,14 +102,26 @@ func (g *GXDLMSCredit) Base() *GXDLMSObject {
 //
 //	settings: DLMS settings.
 //	e: Invoke parameters.
-func (g *GXDLMSCredit) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
+func (g *GXDLMSCredit) Invoke(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	switch e.Index {
-	case 1:
-		g.CurrentCreditAmount = g.CurrentCreditAmount + e.Value.(int32)
-	case 2:
-		g.CurrentCreditAmount = e.Value.(int32)
+	case 1, 2:
+		v, err := cosemInt(e.Parameters, 32)
+		if err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return nil, err
+		}
+		if e.Index == 1 {
+			total := int64(g.CurrentCreditAmount) + v
+			if total < -2147483648 || total > 2147483647 {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil, enums.ErrorCodeUnmatchedType
+			}
+			g.CurrentCreditAmount = int32(total)
+		} else {
+			g.CurrentCreditAmount = int32(v)
+		}
 	case 3:
-		if (g.CreditConfiguration&enums.CreditConfigurationConfirmation) != 0 && g.Status == enums.CreditStatusSelectable {
+		if g.CreditConfiguration&enums.CreditConfigurationConfirmation != 0 && g.Status == enums.CreditStatusSelectable {
 			g.Status = enums.CreditStatusInvoked
 		}
 	default:
@@ -187,12 +191,12 @@ func (g *GXDLMSCredit) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSCredit) GetNames() []string {
-	return []string{"Logical Name", "CurrentCreditAmount", "Type", "Priority", "WarningThreshold", "Limit", "CreditConfiguration", "Status", "PresetCreditAmount", "CreditAvailableThreshold", "Period"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterCurrentCreditAmount", "CosemAccountRegisterType", "CosemAccountRegisterPriority", "CosemAccountRegisterWarningThreshold", "CosemAccountRegisterLimit", "CosemAccountRegisterCreditConfiguration", "CosemAccountRegisterStatus", "CosemAccountRegisterPresetCreditAmount", "CosemAccountRegisterCreditAvailableThreshold", "CosemAccountRegisterPeriod")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSCredit) GetMethodNames() []string {
-	return []string{"Update amount", "Set amount to value", "Invoke credit"}
+	return cosemNames(g.Base(), "CosemAccountRegisterUpdateamount", "CosemAccountRegisterSetamounttovalue", "CosemAccountRegisterInvokecredit")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -259,55 +263,82 @@ func (g *GXDLMSCredit) GetValue(settings *settings.GXDLMSSettings, e *internal.V
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSCredit) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
-	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	case 2:
-		g.CurrentCreditAmount = e.Value.(int32)
-	case 3:
-		g.Type = enums.CreditType(e.Value.(types.GXEnum).Value)
-	case 4:
-		g.Priority = e.Value.(uint8)
-	case 5:
-		g.WarningThreshold = e.Value.(int32)
-	case 6:
-		g.Limit = e.Value.(int32)
-	case 7:
-		bs := e.Value.(types.GXBitString)
-		g.CreditConfiguration = enums.CreditConfiguration(bs.ToInteger())
-	case 8:
-		g.Status = enums.CreditStatus(e.Value.(types.GXEnum).Value)
-	case 9:
-		g.PresetCreditAmount = e.Value.(int32)
-	case 10:
-		g.CreditAvailableThreshold = e.Value.(int32)
-	case 11:
-		if e.Value == nil {
-			g.Period = types.GXDateTime{}
-		} else {
-			if v, ok := e.Value.([]byte); ok {
-				ret, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-				if err != nil {
-					return err
-				}
-				e.Value = ret.(types.GXDateTime)
-			} else if v, ok := e.Value.(string); ok {
-				e.Value, err = types.NewGXDateTimeFromString(v, nil)
-			}
-			if v, ok := e.Value.(types.GXDateTime); ok {
-				g.Period = v
-			}
-		}
-	default:
-		e.Error = enums.ErrorCodeReadWriteDenied
+func (g *GXDLMSCredit) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
+}
+func (g *GXDLMSCredit) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
+		return cosemSetLogicalName(g.Base(), e)
+	case 2:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.CurrentCreditAmount = int32(v)
+	case 5:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.WarningThreshold = int32(v)
+	case 6:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.Limit = int32(v)
+	case 9:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.PresetCreditAmount = int32(v)
+	case 10:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.CreditAvailableThreshold = int32(v)
+	case 3:
+		v, err := cosemUint(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		g.Type = enums.CreditType(v)
+	case 4:
+		v, err := cosemUint(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		g.Priority = uint8(v)
+	case 8:
+		v, err := cosemUint(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		g.Status = enums.CreditStatus(v)
+	case 7:
+		v, err := registerAccountBits(e.Value)
+		if err != nil {
+			return err
+		}
+		g.CreditConfiguration = enums.CreditConfiguration(v.ToInteger())
+	case 11:
+		v, err := registerAccountDate(conf, e.Value)
+		if err != nil {
+			return err
+		}
+		g.Period = v
+	default:
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
+	}
+	return nil
 }
 
 // Load returns the load object content from XML.
@@ -516,12 +547,12 @@ func (g *GXDLMSCredit) GetDataType(index int) (enums.DataType, error) {
 	case 11:
 		ret = enums.DataTypeOctetString
 	default:
-		err = errors.New("GetDataType failed. Invalid attribute index.")
+		err = errors.New("getDataType failed. Invalid attribute index")
 	}
 	return ret, err
 }
 
-// NewGXDLMSGXDLMSCredit creates a new Credit object instance.
+// NewGXDLMSCredit creates a new Credit object instance.
 //
 // The function validates `ln` before creating the object.
 // `ln` is the Logical Name and `sn` is the Short Name of the object.
@@ -538,3 +569,6 @@ func NewGXDLMSCredit(ln string, sn int16) (*GXDLMSCredit, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSCredit) GetMaxSupportedVersion() int { return 0 }

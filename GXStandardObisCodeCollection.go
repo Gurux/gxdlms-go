@@ -43,6 +43,7 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
+// GXStandardObisCodeCollection represents the standard obis code collection.
 type GXStandardObisCodeCollection []GXStandardObisCode
 
 // GetBytes converts logical name "A.B.C.D.E.F" to 6 bytes.
@@ -130,6 +131,7 @@ func equalsByteMask(obisMask string, ic byte) bool {
 	return byte(v) == ic
 }
 
+// EqualsMaskLN reports whether a logical name matches an OBIS mask.
 func EqualsMaskLN(obisMask, ln string) (bool, error) {
 	ic, err := getBytes(ln)
 	if err != nil {

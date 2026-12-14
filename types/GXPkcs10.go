@@ -39,7 +39,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -133,7 +133,7 @@ func (g *GXPkcs10) Encoded() ([]byte, error) {
 		return g.rawData, nil
 	}
 	if g.signature == nil {
-		return nil, errors.New("Sign first.")
+		return nil, errors.New("sign first")
 	}
 	// Certification request info. subject Public key info.
 	ret, err := HashAlgorithmToString(g.signatureAlgorithm)
@@ -158,7 +158,7 @@ func (g *GXPkcs10) init(data []byte) error {
 	}
 	seq := *ret.(*GXAsn1Sequence)
 	if len(seq) < 3 {
-		return errors.New("Wrong number of elements in sequence.")
+		return errors.New("wrong number of elements in sequence")
 	}
 	if _, ok := seq[0].(*GXAsn1Sequence); !ok {
 		ret, err := asn1GetCertificateType(data, seq)
@@ -168,11 +168,11 @@ func (g *GXPkcs10) init(data []byte) error {
 		type_ := ret
 		switch type_ {
 		case enums.PkcsTypePkcs8:
-			return errors.New("Invalid Certificate. This is PKCS 8, not PKCS 10.")
+			return errors.New("invalid Certificate. This is PKCS 8, not PKCS 10")
 		case enums.PkcsTypex509Certificate:
-			return errors.New("Invalid Certificate. This is PKCS x509 certificate, not PKCS 10.")
+			return errors.New("invalid Certificate. This is PKCS x509 certificate, not PKCS 10")
 		}
-		return errors.New("Invalid Certificate Version.")
+		return errors.New("invalid Certificate Version")
 	}
 	reqInfo := *seq[0].(*GXAsn1Sequence)
 	g.version = enums.CertificateVersion(reqInfo[0].(int8))
@@ -184,9 +184,7 @@ func (g *GXPkcs10) init(data []byte) error {
 			it := *i.(*GXAsn1Sequence)
 			values := []any{}
 			t := it[1].(*GXKeyValuePair[any, any])
-			for _, v := range t.Key.([]any) {
-				values = append(values, v)
-			}
+			values = append(values, t.Key.([]any)...)
 			id_ := PkcsObjectIdentifierFromString(fmt.Sprintf("%v", it[0]))
 			g.attributes = append(g.attributes, *NewGXKeyValuePair(id_, values))
 		}
@@ -194,15 +192,8 @@ func (g *GXPkcs10) init(data []byte) error {
 	tmp := *subjectPKInfo[0].(*GXAsn1Sequence)
 	g.algorithm = X9ObjectIdentifierFromString(tmp[0].(*GXAsn1ObjectIdentifier).ObjectIdentifier())
 	if g.algorithm != enums.X9ObjectIdentifierIdECPublicKey {
-		var algorithm int
-		algorithm = int(g.algorithm)
-		if g.algorithm == enums.X9ObjectIdentifierNone {
-			algorithm = int(PkcsObjectIdentifierFromString(tmp[0].(string)))
-			if enums.PkcsObjectIdentifier(algorithm) == enums.PkcsObjectIdentifierNone {
-				algorithm = tmp[0].(int)
-			}
-		}
-		return fmt.Errorf("Invalid PKCS #10 certificate algorithm. %s", g.algorithm)
+
+		return fmt.Errorf("invalid PKCS #10 certificate algorithm. %s", g.algorithm)
 	}
 	pub, err := PublicKeyFromRawBytes(subjectPKInfo[1].(*GXBitString).Value())
 	if err != nil {
@@ -213,7 +204,7 @@ func (g *GXPkcs10) init(data []byte) error {
 	sign := *seq[1].(*GXAsn1Sequence)
 	g.signatureAlgorithm = HashAlgorithmFromString(sign[0].(*GXAsn1ObjectIdentifier).ObjectIdentifier())
 	if g.signatureAlgorithm != enums.HashAlgorithmSha256WithEcdsa && g.signatureAlgorithm != enums.HashAlgorithmSha384WithEcdsa {
-		return fmt.Errorf("Invalid signature algorithm. %s", sign[0].(string))
+		return fmt.Errorf("invalid signature algorithm. %s", sign[0].(string))
 	}
 	if len(sign) != 1 {
 		g.signatureParameters = sign[1]
@@ -228,9 +219,15 @@ func (g *GXPkcs10) init(data []byte) error {
 	if err != nil {
 		return err
 	}
-	tmp2.SetSize(tmp2.Position())
-	tmp2.SetPosition(1)
-	GetObjectCount(&tmp2)
+	if err := tmp2.SetSize(tmp2.Position()); err != nil {
+		return err
+	}
+	if err := tmp2.SetPosition(1); err != nil {
+		return err
+	}
+	if _, err := GetObjectCount(&tmp2); err != nil {
+		return err
+	}
 	g.signature = seq[2].(*GXBitString).Value()
 	e, err := NewGXEcdsaFromPublicKey(g.publicKey)
 	if err != nil {
@@ -255,21 +252,25 @@ func (g *GXPkcs10) init(data []byte) error {
 	} else {
 		add = 1
 	}
-	bb.SetAt(v, add, size)
+	if err := bb.SetAt(v, add, size); err != nil {
+		return err
+	}
 	v = tmp3[1].(*GXAsn1Integer).Value()
 	if len(v) == size {
 		add = 0
 	} else {
 		add = 1
 	}
-	bb.SetAt(v, add, size)
+	if err := bb.SetAt(v, add, size); err != nil {
+		return err
+	}
 	tmp4, err := tmp2.SubArray(tmp2.Position(), tmp2.Available())
 	if err != nil {
 		return err
 	}
 	ret2, _ := e.Verify(bb.Array(), tmp4)
 	if !ret2 {
-		return errors.New("Invalid Signature.")
+		return errors.New("invalid Signature")
 	}
 	return nil
 }
@@ -300,9 +301,7 @@ func (g *GXPkcs10) getData() []any {
 		}
 		s = append(s, NewGXAsn1ObjectIdentifier(ret))
 		values := []any{}
-		for _, v2 := range v.Value {
-			values = append(values, v2)
-		}
+		values = append(values, v.Value...)
 		s = append(s, NewGXKeyValuePair[any, any](values, nil))
 		attributes.Items = append(attributes.Items, s)
 	}
@@ -401,12 +400,12 @@ func Pkcs10FromPem(data string) (*GXPkcs10, error) {
 	data = strings.ReplaceAll(data, "\r\n", "\n")
 	start := strings.Index(data, START)
 	if start == -1 {
-		return nil, errors.New("Invalid PEM file.")
+		return nil, errors.New("invalid PEM file")
 	}
 	data = data[start+len(START):]
 	end := strings.Index(data, END)
 	if end == -1 {
-		return nil, errors.New("Invalid PEM file.")
+		return nil, errors.New("invalid PEM file")
 	}
 	return Pkcs10FromDer(strings.TrimSpace(data[0:end]))
 }
@@ -451,7 +450,7 @@ func (g *GXPkcs10) String() string {
 	bb.WriteString("\n")
 	if g.signatureParameters != nil {
 		bb.WriteString("Signature parameters: ")
-		bb.WriteString(fmt.Sprint(g.signatureParameters))
+		fmt.Fprint(&bb, g.signatureParameters)
 		bb.WriteString("\n")
 	}
 	bb.WriteString("Signature: ")
@@ -524,11 +523,11 @@ func (g *GXPkcs10) GetCertificate(address string, certifications []GXCertificate
 		default:
 			return nil, fmt.Errorf("invalid certificate type")
 		}
-		usage.WriteString(fmt.Sprint(keyUsageValue))
+		fmt.Fprint(&usage, keyUsageValue)
 
 		if it.ExtendedKeyUsage != enums.ExtendedKeyUsageNone {
 			usage.WriteString(", \"ExtendedKeyUsage\":")
-			usage.WriteString(fmt.Sprint(int(it.ExtendedKeyUsage)))
+			fmt.Fprint(&usage, int(it.ExtendedKeyUsage))
 		}
 		usage.WriteString(", \"CSR\":\"")
 		csr := it.Certificate.ToDer()
@@ -549,13 +548,13 @@ func (g *GXPkcs10) GetCertificate(address string, certifications []GXCertificate
 	if err != nil {
 		return nil, fmt.Errorf("HTTP request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("server returned status code %d", resp.StatusCode)
 	}
 
-	body, err := ioutil.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response: %w", err)
 	}

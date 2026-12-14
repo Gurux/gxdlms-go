@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 import "github.com/Gurux/gxdlms-go/types"
 
@@ -36,6 +36,7 @@ import "github.com/Gurux/gxdlms-go/types"
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// GXDLMSWeekProfile represents the week profile.
 type GXDLMSWeekProfile struct {
 	Name      []byte
 	Monday    uint8

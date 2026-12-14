@@ -1,8 +1,33 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
-	"fmt"
-
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -11,15 +36,14 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSLteMonitoring
+// GXDLMSLteMonitoring models versioned LTE network and signal diagnostics.
 type GXDLMSLteMonitoring struct {
 	GXDLMSObject
 
-	// Network parameters for the LTE network.
+	// NetworkParameters network parameters for the LTE network.
 	NetworkParameters GXLteNetworkParameters
 
-	// Quality of service of the LTE network.
+	// QualityOfService quality of service of the LTE network.
 	QualityOfService GXLteQualityOfService
 }
 
@@ -28,63 +52,16 @@ func (g *GXDLMSLteMonitoring) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
-func lteToUint32(value any) (uint32, error) {
-	switch v := value.(type) {
-	case uint8:
-		return uint32(v), nil
-	case uint16:
-		return uint32(v), nil
-	case uint32:
-		return v, nil
-	case uint64:
-		return uint32(v), nil
-	case int8:
-		return uint32(v), nil
-	case int16:
-		return uint32(v), nil
-	case int32:
-		return uint32(v), nil
-	case int:
-		return uint32(v), nil
-	case types.GXEnum:
-		return uint32(v.Value), nil
-	default:
-		return 0, fmt.Errorf("invalid integer type: %T", value)
-	}
-}
+// lteToUint32 rejects negative and overflowing integral values.
+func lteToUint32(value any) (uint32, error) { n, err := cosemUint(value, 32); return uint32(n), err }
 
-func lteToInt8(value any) (int8, error) {
-	switch v := value.(type) {
-	case int8:
-		return v, nil
-	case uint8:
-		return int8(v), nil
-	case int16:
-		return int8(v), nil
-	case uint16:
-		return int8(v), nil
-	case int32:
-		return int8(v), nil
-	case uint32:
-		return int8(v), nil
-	case int:
-		return int8(v), nil
-	case types.GXEnum:
-		return int8(v.Value), nil
-	default:
-		return 0, fmt.Errorf("invalid int8 type: %T", value)
-	}
-}
+// lteToInt8 validates signed radio measurements without truncation.
+func lteToInt8(value any) (int8, error) { n, err := cosemInt(value, 8); return int8(n), err }
 
+// lteAsStructure accepts the decoder's ordered structure representation.
 func lteAsStructure(value any) (types.GXStructure, error) {
-	switch v := value.(type) {
-	case types.GXStructure:
-		return v, nil
-	case []any:
-		return types.GXStructure(v), nil
-	default:
-		return nil, fmt.Errorf("invalid structure type: %T", value)
-	}
+	a, err := cosemArray(value)
+	return types.GXStructure(a), err
 }
 
 // Invoke invokes method.
@@ -112,12 +89,12 @@ func (g *GXDLMSLteMonitoring) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSLteMonitoring) GetNames() []string {
-	return []string{"Logical Name", "Network parameters", "Quality of service"}
+	return cosemNames(&g.GXDLMSObject, "AuditLteMonitoringAttributeLogicalName", "AuditLteMonitoringAttributeNetworkparameters", "AuditLteMonitoringAttributeQualityofservice")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSLteMonitoring) GetMethodNames() []string {
-	return []string{}
+	return cosemNames(&g.GXDLMSObject)
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -158,6 +135,10 @@ func (g *GXDLMSLteMonitoring) GetValue(settings *settings.GXDLMSSettings, e *int
 			return nil, err
 		}
 		if g.Version == 0 {
+			if g.QualityOfService.SignalQuality < 0 || g.QualityOfService.SignalLevel < 0 {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil, errLPWANInvalidValue
+			}
 			if err := types.SetObjectCount(5, buff); err != nil {
 				return nil, err
 			}
@@ -167,10 +148,10 @@ func (g *GXDLMSLteMonitoring) GetValue(settings *settings.GXDLMSSettings, e *int
 			if err := internal.SetData(settings, buff, enums.DataTypeUint16, g.NetworkParameters.T3412); err != nil {
 				return nil, err
 			}
-			if err := internal.SetData(settings, buff, enums.DataTypeUint8, g.QualityOfService.SignalQuality); err != nil {
+			if err := internal.SetData(settings, buff, enums.DataTypeUint8, uint8(g.QualityOfService.SignalQuality)); err != nil {
 				return nil, err
 			}
-			if err := internal.SetData(settings, buff, enums.DataTypeUint8, g.QualityOfService.SignalLevel); err != nil {
+			if err := internal.SetData(settings, buff, enums.DataTypeUint8, uint8(g.QualityOfService.SignalLevel)); err != nil {
 				return nil, err
 			}
 			if err := internal.SetData(settings, buff, enums.DataTypeInt8, g.NetworkParameters.QRxlevMinCE); err != nil {
@@ -240,8 +221,8 @@ func (g *GXDLMSLteMonitoring) GetValue(settings *settings.GXDLMSSettings, e *int
 	}
 }
 
-// SetValue sets value of given attribute.
-func (g *GXDLMSLteMonitoring) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+// setValue assigns a previously validated LTE attribute to a temporary object.
+func (g *GXDLMSLteMonitoring) setValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	switch e.Index {
 	case 1:
 		ln, err := helpers.ToLogicalName(e.Value)
@@ -494,4 +475,59 @@ func NewGXDLMSLteMonitoring(ln string, sn int16) (*GXDLMSLteMonitoring, error) {
 			Version:     1,
 		},
 	}, nil
+}
+
+// GetMaxSupportedVersion returns the latest supported LTE layout.
+func (g *GXDLMSLteMonitoring) GetMaxSupportedVersion() int { return 1 }
+
+// SetValue validates versioned structure lengths and ranges before atomic assignment.
+func (g *GXDLMSLteMonitoring) SetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index == 1 {
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
+	}
+	if e.Index != 2 && e.Index != 3 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	if e.Index == 3 && g.Version == 0 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil
+	}
+	count := 9
+	if e.Index == 3 {
+		count = 4
+	} else if g.Version == 0 {
+		count = 5
+	}
+	a, err := cosemStructure(e.Value, count)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	var shortFields []int
+	if e.Index == 2 {
+		shortFields = []int{0, 1}
+		if g.Version != 0 {
+			shortFields = append(shortFields, 3, 5)
+		}
+	}
+	for _, i := range shortFields {
+		if _, err = cosemUint(a[i], 16); err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+	}
+	if e.Index == 3 {
+		if _, err = cosemUint(a[3], 8); err != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return err
+		}
+	}
+	next := *g
+	if err = next.setValue(s, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
 }

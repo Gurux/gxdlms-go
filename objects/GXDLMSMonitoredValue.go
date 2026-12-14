@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -40,18 +40,13 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
+// GXDLMSMonitoredValue represents the monitored value.
 type GXDLMSMonitoredValue struct {
 	ObjectType enums.ObjectType
 
 	LogicalName string
 
 	AttributeIndex int8
-}
-
-func (g *GXDLMSMonitoredValue) update(value IGXDLMSBase, attributeIndex int8) {
-	g.ObjectType = value.Base().ObjectType()
-	g.LogicalName = value.Base().LogicalName()
-	g.AttributeIndex = attributeIndex
 }
 
 func (g *GXDLMSMonitoredValue) String() string {

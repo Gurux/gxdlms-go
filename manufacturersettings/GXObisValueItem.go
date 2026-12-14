@@ -35,6 +35,7 @@ package manufacturersettings
 
 import "fmt"
 
+// GXObisValueItem represents the obis value item.
 type GXObisValueItem struct {
 	// Value that is read from or written to the Device.
 	Value int

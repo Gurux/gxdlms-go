@@ -33,11 +33,3 @@ package types
 // This code is licensed under the GNU General Public License v2.
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
-
-import "math/big"
-
-// ECC x and y points in the curve.
-type gxEccPoint struct {
-	x *big.Int
-	y *big.Int
-}

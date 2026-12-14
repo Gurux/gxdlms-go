@@ -1,42 +1,34 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
-	"time"
 
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -45,66 +37,65 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
+// GXDLMSCharge represents the corresponding COSEM account or register interface.
 type GXDLMSCharge struct {
 	GXDLMSObject
-	// Total amount paid
+	// TotalAmountPaid total amount paid
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	TotalAmountPaid int32
 
-	// Charge type.
+	// ChargeType charge type.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	ChargeType enums.ChargeType
 
-	// Priority.
+	// Priority priority.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	Priority uint8
 
-	// Unit charge active.
+	// UnitChargeActive unit charge active.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	UnitChargeActive GXUnitCharge
 
-	// Unit charge passive.
+	// UnitChargePassive unit charge passive.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	UnitChargePassive GXUnitCharge
 
-	// Unit charge activation time.
+	// UnitChargeActivationTime unit charge activation time.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	UnitChargeActivationTime types.GXDateTime
 
-	// Period.
+	// Period period.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	Period uint32
 
-	// Charge configuration,
+	// ChargeConfiguration charge configuration,
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	ChargeConfiguration enums.ChargeConfiguration
 
-	// Last collection time.
+	// LastCollectionTime last collection time.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	LastCollectionTime types.GXDateTime
 
-	// Last collection amount.
+	// LastCollectionAmount last collection amount.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	LastCollectionAmount int32
 
-	// Total amount remaining.
+	// TotalAmountRemaining total amount remaining.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	TotalAmountRemaining int32
 
-	// Proportion.
+	// Proportion proportion.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSCharge
 	Proportion uint16
@@ -195,12 +186,12 @@ func (g *GXDLMSCharge) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSCharge) GetNames() []string {
-	return []string{"Logical Name", "TotalAmountPaid", "ChargeType", "Priority", "UnitChargeActive", "UnitChargePassive", "UnitChargeActivationTime", "Period", "ChargeConfiguration", "LastCollectionTime", "LastCollectionAmount", "TotalAmountRemaining", "Proportion"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterTotalAmountPaid", "CosemAccountRegisterChargeType", "CosemAccountRegisterPriority", "CosemAccountRegisterUnitChargeActive", "CosemAccountRegisterUnitChargePassive", "CosemAccountRegisterUnitChargeActivationTime", "CosemAccountRegisterPeriod", "CosemAccountRegisterChargeConfiguration", "CosemAccountRegisterLastCollectionTime", "CosemAccountRegisterLastCollectionAmount", "CosemAccountRegisterTotalAmountRemaining", "CosemAccountRegisterProportion")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSCharge) GetMethodNames() []string {
-	return []string{"Update unit charge", "Activate passive unit charge", "Collect", "Update total amount remaining", "Set total amount remaining"}
+	return cosemNames(g.Base(), "CosemAccountRegisterUpdateunitcharge", "CosemAccountRegisterActivatepassiveunitcharge", "CosemAccountRegisterCollect", "CosemAccountRegisterUpdatetotalamountremaining", "CosemAccountRegisterSettotalamountremaining")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -217,6 +208,7 @@ func (g *GXDLMSCharge) GetMethodCount() int {
 	return 5
 }
 
+// GetUnitCharge encodes the unit-charge scaling, commodity reference and tariff rows as a complete AXDR structure.
 func (g *GXDLMSCharge) GetUnitCharge(settings *settings.GXDLMSSettings, charge *GXUnitCharge) ([]byte, error) {
 	bb := types.NewGXByteBuffer()
 	err := bb.SetUint8(byte(enums.DataTypeStructure))
@@ -320,7 +312,9 @@ func (g *GXDLMSCharge) GetUnitCharge(settings *settings.GXDLMSSettings, charge *
 			return nil, err
 		}
 	} else {
-		types.SetObjectCount(len(charge.ChargeTables), bb)
+		if err := types.SetObjectCount(len(charge.ChargeTables), bb); err != nil {
+			return nil, err
+		}
 		for _, it := range charge.ChargeTables {
 			err = bb.SetUint8(enums.DataTypeStructure)
 			if err != nil {
@@ -390,47 +384,81 @@ func (g *GXDLMSCharge) GetValue(settings *settings.GXDLMSSettings, e *internal.V
 	return ret, err
 }
 
+// SetUnitCharge validates scaling, commodity identity and tariff rows before replacing the supplied unit charge. A nil value clears the charge.
 func (g *GXDLMSCharge) SetUnitCharge(charge *GXUnitCharge, value any, objects *GXDLMSObjectCollection) error {
+	if charge == nil {
+		return enums.ErrorCodeUnmatchedType
+	}
+	next := GXUnitCharge{}
 	if value != nil {
-		tmp := value.(types.GXStructure)
-		tmp2 := tmp[0].(types.GXStructure)
-		charge.ChargePerUnitScaling.CommodityScale = tmp2[0].(int8)
-		charge.ChargePerUnitScaling.PriceScale = tmp2[1].(int8)
-		tmp2 = tmp[1].(types.GXStructure)
-		ot := enums.ObjectType(tmp2[0].(uint16))
-		ln, err := helpers.ToLogicalName(tmp2[1])
+		f, err := cosemStructure(value, 3)
 		if err != nil {
 			return err
 		}
-		if ot != enums.ObjectTypeNone {
-			if g.parent != nil {
-				charge.Commodity.Target = objects.FindByLN(ot, ln)
-				// If object is not found from the association view.
-				if charge.Commodity.Target == nil {
-					charge.Commodity.Target, err = CreateObject(ot, ln, 0)
-					if err != nil {
-						return err
-					}
+		scale, err := cosemStructure(f[0], 2)
+		if err != nil {
+			return err
+		}
+		commodity, err := cosemStructure(f[1], 3)
+		if err != nil {
+			return err
+		}
+		cs, err := cosemInt(scale[0], 8)
+		if err != nil {
+			return err
+		}
+		ps, err := cosemInt(scale[1], 8)
+		if err != nil {
+			return err
+		}
+		id, err := cosemUint(commodity[0], 16)
+		if err != nil {
+			return err
+		}
+		ln, err := helpers.ToLogicalName(commodity[1])
+		if err != nil {
+			return err
+		}
+		index, err := cosemInt(commodity[2], 8)
+		if err != nil {
+			return err
+		}
+		next.ChargePerUnitScaling.CommodityScale = int8(cs)
+		next.ChargePerUnitScaling.PriceScale = int8(ps)
+		next.Commodity.Index = int8(index)
+		if id != 0 {
+			if objects != nil {
+				next.Commodity.Target = objects.FindByLN(enums.ObjectType(id), ln)
+			}
+			if next.Commodity.Target == nil {
+				next.Commodity.Target, err = cosemResolveObject(nil, enums.ObjectType(id), ln)
+				if err != nil {
+					return err
 				}
 			}
-		} else {
-			charge.Commodity.Target = nil
 		}
-		charge.Commodity.Index = tmp2[2].(int8)
-		charge.ChargeTables = charge.ChargeTables[:0]
-		for _, tmp3 := range tmp[2].(types.GXArray) {
-			it := tmp3.(types.GXStructure)
-			item := GXChargeTable{}
-			item.Index = string(it[0].([]uint8))
-			item.ChargePerUnit = it[1].(int16)
-			charge.ChargeTables = append(charge.ChargeTables, item)
+		rows, err := cosemArray(f[2])
+		if err != nil {
+			return err
 		}
-	} else {
-		charge.ChargePerUnitScaling.CommodityScale = 0
-		charge.ChargePerUnitScaling.PriceScale = 0
-		charge.Commodity.Target = nil
-		charge.Commodity.Index = 0
+		next.ChargeTables = make([]GXChargeTable, 0, len(rows))
+		for _, row := range rows {
+			entry, err := cosemStructure(row, 2)
+			if err != nil {
+				return err
+			}
+			name, err := cosemBytes(entry[0])
+			if err != nil {
+				return err
+			}
+			amount, err := cosemInt(entry[1], 16)
+			if err != nil {
+				return err
+			}
+			next.ChargeTables = append(next.ChargeTables, GXChargeTable{Index: string(name), ChargePerUnit: int16(amount)})
+		}
 	}
+	*charge = next
 	return nil
 }
 
@@ -441,80 +469,93 @@ func (g *GXDLMSCharge) SetUnitCharge(charge *GXUnitCharge, value any, objects *G
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSCharge) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
-	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	case 2:
-		g.TotalAmountPaid = e.Value.(int32)
-	case 3:
-		g.ChargeType = enums.ChargeType(e.Value.(types.GXEnum).Value)
-	case 4:
-		g.Priority = e.Value.(uint8)
-	case 5:
-		err = g.SetUnitCharge(&g.UnitChargeActive, e.Value, getObjectCollection(settings.Objects))
-	case 6:
-		err = g.SetUnitCharge(&g.UnitChargePassive, e.Value, getObjectCollection(settings.Objects))
-	case 7:
-		if v, ok := e.Value.(types.GXDateTime); ok {
-			g.UnitChargeActivationTime = v
-		} else if v, ok := e.Value.([]byte); ok {
-			val, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-			if err != nil {
-				return err
-			}
-			g.UnitChargeActivationTime = val.(types.GXDateTime)
-		} else if v, ok := e.Value.(string); ok {
-			ret, err := types.NewGXDateTimeFromString(v, nil)
-			if err != nil {
-				return err
-			}
-			g.UnitChargeActivationTime = *ret
-		} else {
-			g.UnitChargeActivationTime = types.GXDateTime{}
-		}
-	case 8:
-		g.Period = e.Value.(uint32)
-	case 9:
-		bs := e.Value.(types.GXBitString)
-		g.ChargeConfiguration = enums.ChargeConfiguration(bs.ToInteger())
-	case 10:
-		if v, ok := e.Value.(types.GXDateTime); ok {
-			g.LastCollectionTime = v
-		} else if v, ok := e.Value.(time.Time); ok {
-			g.LastCollectionTime = *types.NewGXDateTimeFromTime(v)
-		} else if v, ok := e.Value.([]byte); ok {
-			val, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-			if err != nil {
-				return err
-			}
-			g.LastCollectionTime = val.(types.GXDateTime)
-		} else if v, ok := e.Value.(string); ok {
-			ret, err := types.NewGXDateTimeFromString(v, nil)
-			if err != nil {
-				return err
-			}
-			g.LastCollectionTime = *ret
-		} else {
-			g.LastCollectionTime = types.GXDateTime{}
-		}
-	case 11:
-		g.LastCollectionAmount = e.Value.(int32)
-	case 12:
-		g.TotalAmountRemaining = e.Value.(int32)
-	case 13:
-		g.Proportion = e.Value.(uint16)
-	default:
-		e.Error = enums.ErrorCodeReadWriteDenied
+func (g *GXDLMSCharge) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
 }
+func (g *GXDLMSCharge) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
+		return cosemSetLogicalName(g.Base(), e)
+	case 2:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.TotalAmountPaid = int32(v)
+	case 11:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.LastCollectionAmount = int32(v)
+	case 12:
+		v, err := cosemInt(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.TotalAmountRemaining = int32(v)
+	case 3:
+		v, err := cosemUint(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		g.ChargeType = enums.ChargeType(v)
+	case 4:
+		v, err := cosemUint(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		g.Priority = uint8(v)
+	case 8:
+		v, err := cosemUint(e.Value, 32)
+		if err != nil {
+			return err
+		}
+		g.Period = uint32(v)
+	case 13:
+		v, err := cosemUint(e.Value, 16)
+		if err != nil {
+			return err
+		}
+		g.Proportion = uint16(v)
+	case 5, 6:
+		var objects *GXDLMSObjectCollection
+		if conf != nil {
+			objects = getObjectCollection(conf.Objects)
+		}
+		target := &g.UnitChargeActive
+		if e.Index == 6 {
+			target = &g.UnitChargePassive
+		}
+		return g.SetUnitCharge(target, e.Value, objects)
+	case 7, 10:
+		v, err := registerAccountDate(conf, e.Value)
+		if err != nil {
+			return err
+		}
+		if e.Index == 7 {
+			g.UnitChargeActivationTime = v
+		} else {
+			g.LastCollectionTime = v
+		}
+	case 9:
+		v, err := registerAccountBits(e.Value)
+		if err != nil {
+			return err
+		}
+		g.ChargeConfiguration = enums.ChargeConfiguration(v.ToInteger())
+	default:
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
+	}
+	return nil
+}
 
+// LoadUnitChargeActive loads one named active or passive unit charge, retaining temporary commodity references until PostLoad.
 func (g *GXDLMSCharge) LoadUnitChargeActive(reader *GXXmlReader,
 	name string,
 	charge *GXUnitCharge) error {
@@ -537,7 +578,18 @@ func (g *GXDLMSCharge) LoadUnitChargeActive(reader *GXXmlReader,
 		if err != nil {
 			return err
 		}
-		charge.Commodity.Target = reader.Objects.FindByLN(ot, ln)
+		charge.Commodity.Target = nil
+		if ot != enums.ObjectTypeNone {
+			if reader.Objects != nil {
+				charge.Commodity.Target = reader.Objects.FindByLN(ot, ln)
+			}
+			if charge.Commodity.Target == nil {
+				charge.Commodity.Target, err = cosemResolveObject(nil, ot, ln)
+				if err != nil {
+					return err
+				}
+			}
+		}
 		charge.Commodity.Index, err = reader.ReadElementContentAsInt8("Index", 0)
 		if err != nil {
 			return err
@@ -545,7 +597,7 @@ func (g *GXDLMSCharge) LoadUnitChargeActive(reader *GXXmlReader,
 		charge.ChargeTables = charge.ChargeTables[:0]
 		if ret, err := reader.IsStartElementNamed("ChargeTables", true); ret && err == nil {
 			for {
-				ret, err = reader.IsStartElementNamed("Time", true)
+				ret, err = reader.IsStartElementNamed("Item", true)
 				if err != nil {
 					return err
 				}
@@ -563,9 +615,13 @@ func (g *GXDLMSCharge) LoadUnitChargeActive(reader *GXXmlReader,
 				}
 				charge.ChargeTables = append(charge.ChargeTables, it)
 			}
-			reader.ReadEndElement("ChargeTables")
+			if err := reader.ReadEndElement("ChargeTables"); err != nil {
+				return err
+			}
 		}
-		reader.ReadEndElement(name)
+		if err := reader.ReadEndElement(name); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -627,8 +683,11 @@ func (g *GXDLMSCharge) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// SaveUnitCharge writes one named active or passive unit charge using reference XML field names.
 func (g *GXDLMSCharge) SaveUnitCharge(writer *GXXmlWriter, name string, charge *GXUnitCharge) error {
-	writer.WriteStartElement(name)
+	if err := writer.WriteStartElement(name); err != nil {
+		return err
+	}
 	err := writer.WriteElementString("Scale", charge.ChargePerUnitScaling.CommodityScale)
 	if err != nil {
 		return err
@@ -638,8 +697,12 @@ func (g *GXDLMSCharge) SaveUnitCharge(writer *GXXmlWriter, name string, charge *
 		return err
 	}
 	if charge.Commodity.Target != nil {
-		writer.WriteElementString("Type", int(charge.Commodity.Target.Base().ObjectType()))
-		writer.WriteElementString("Ln", charge.Commodity.Target.Base().LogicalName())
+		if err := writer.WriteElementString("Type", int(charge.Commodity.Target.Base().ObjectType())); err != nil {
+			return err
+		}
+		if err := writer.WriteElementString("Ln", charge.Commodity.Target.Base().LogicalName()); err != nil {
+			return err
+		}
 	} else {
 		err = writer.WriteElementString("Type", 0)
 		if err != nil {
@@ -654,10 +717,14 @@ func (g *GXDLMSCharge) SaveUnitCharge(writer *GXXmlWriter, name string, charge *
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("ChargeTables")
+	if err := writer.WriteStartElement("ChargeTables"); err != nil {
+		return err
+	}
 	if charge.ChargeTables != nil {
 		for _, it := range charge.ChargeTables {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Index", it.Index)
 			if err != nil {
 				return err
@@ -666,11 +733,17 @@ func (g *GXDLMSCharge) SaveUnitCharge(writer *GXXmlWriter, name string, charge *
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return err
 }
 
@@ -692,8 +765,12 @@ func (g *GXDLMSCharge) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	g.SaveUnitCharge(writer, "UnitChargeActive", &g.UnitChargeActive)
-	g.SaveUnitCharge(writer, "UnitChargePassive", &g.UnitChargePassive)
+	if err = g.SaveUnitCharge(writer, "UnitChargeActive", &g.UnitChargeActive); err != nil {
+		return err
+	}
+	if err = g.SaveUnitCharge(writer, "UnitChargePassive", &g.UnitChargePassive); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("UnitChargeActivationTime", g.UnitChargeActivationTime)
 	if err != nil {
 		return err
@@ -731,6 +808,15 @@ func (g *GXDLMSCharge) Save(writer *GXXmlWriter) error {
 //
 //	reader: XML reader.
 func (g *GXDLMSCharge) PostLoad(reader *GXXmlReader) error {
+	if reader.Objects != nil {
+		for _, charge := range []*GXUnitCharge{&g.UnitChargeActive, &g.UnitChargePassive} {
+			if target := charge.Commodity.Target; target != nil {
+				if loaded := reader.Objects.FindByLN(target.Base().ObjectType(), target.Base().LogicalName()); loaded != nil {
+					charge.Commodity.Target = loaded
+				}
+			}
+		}
+	}
 	return nil
 }
 
@@ -781,7 +867,7 @@ func (g *GXDLMSCharge) GetDataType(index int) (enums.DataType, error) {
 	case 13:
 		ret = enums.DataTypeUint16
 	default:
-		err = errors.New("GetDataType failed. Invalid attribute index.")
+		err = errors.New("getDataType failed. Invalid attribute index")
 	}
 	return ret, err
 }
@@ -819,3 +905,6 @@ func NewGXDLMSCharge(ln string, sn int16) (*GXDLMSCharge, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSCharge) GetMaxSupportedVersion() int { return 0 }

@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -38,6 +38,7 @@ import (
 	"github.com/Gurux/gxdlms-go/enums"
 )
 
+// GXCreditChargeConfiguration represents the credit charge configuration.
 type GXCreditChargeConfiguration struct {
 	CreditReference string
 

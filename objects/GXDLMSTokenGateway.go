@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"errors"
@@ -44,36 +37,35 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
+// GXDLMSTokenGateway represents the corresponding COSEM account or register interface.
 type GXDLMSTokenGateway struct {
 	GXDLMSObject
-	// Token.
+	// Token token.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
 	Token []byte
 
-	// Time
+	// Time time
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
 	Time types.GXDateTime
 
-	// Descriptions.
+	// Descriptions descriptions.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
 	Descriptions []string
 
-	// Token Delivery method.
+	// DeliveryMethod token Delivery method.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
 	DeliveryMethod enums.TokenDelivery
 
-	// Token status code.
+	// StatusCode token status code.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
 	StatusCode enums.TokenStatusCode
 
-	// Token data value.
+	// DataValue token data value.
 	// Online help:
 	// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSTokenGateway
 	DataValue string
@@ -136,12 +128,12 @@ func (g *GXDLMSTokenGateway) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSTokenGateway) GetNames() []string {
-	return []string{"Logical Name", "Token", "Time", "Description", "DeliveryMethod", "Status"}
+	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterToken", "CosemAccountRegisterTime", "CosemAccountRegisterDescription", "CosemAccountRegisterDeliveryMethod", "CosemAccountRegisterStatus")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSTokenGateway) GetMethodNames() []string {
-	return []string{"Enter"}
+	return cosemNames(g.Base(), "CosemAccountRegisterEnter")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -238,56 +230,77 @@ func (g *GXDLMSTokenGateway) GetValue(settings *settings.GXDLMSSettings, e *inte
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSTokenGateway) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
-	switch e.Index {
-	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	case 2:
-		g.Token = e.Value.([]byte)
-	case 3:
-		if v, ok := e.Value.([]byte); ok {
-			ret, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeDateTime)
-			if err != nil {
-				return err
-			}
-			g.Time = ret.(types.GXDateTime)
-		} else if v, ok := e.Value.(string); ok {
-			ret, err := types.NewGXDateTimeFromString(v, nil)
-			if err != nil {
-				return err
-			}
-			g.Time = *ret
-		} else {
-			g.Time = e.Value.(types.GXDateTime)
-		}
-	case 4:
-		g.Descriptions = g.Descriptions[:0]
-		if e.Value != nil {
-			for _, it := range e.Value.(types.GXArray) {
-				g.Descriptions = append(g.Descriptions, string(it.([]byte)))
-			}
-		}
-	case 5:
-		g.DeliveryMethod = enums.TokenDelivery(e.Value.(types.GXEnum).Value)
-	case 6:
-		if e.Value != nil {
-			arr := e.Value.(types.GXStructure)
-			g.StatusCode = enums.TokenStatusCode(arr[0].(types.GXEnum).Value)
-			bs := arr[1].(types.GXBitString)
-			g.DataValue = bs.String()
-		} else {
-			g.StatusCode = enums.TokenStatusCodeFormatOk
-			g.DataValue = ""
-		}
-	default:
-		e.Error = enums.ErrorCodeReadWriteDenied
+func (g *GXDLMSTokenGateway) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	err := g.setAccountRegisterValue(conf, e)
+	if err != nil && e.Error == enums.ErrorCodeOk {
+		e.Error = enums.ErrorCodeUnmatchedType
 	}
 	return err
+}
+func (g *GXDLMSTokenGateway) setAccountRegisterValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	switch e.Index {
+	case 1:
+		return cosemSetLogicalName(g.Base(), e)
+	case 2:
+		v, err := cosemBytes(e.Value)
+		if err != nil {
+			return err
+		}
+		g.Token = v
+	case 3:
+		v, err := registerAccountDate(conf, e.Value)
+		if err != nil {
+			return err
+		}
+		g.Time = v
+	case 4:
+		rows, err := cosemArray(e.Value)
+		if err != nil {
+			return err
+		}
+		items := make([]string, 0, len(rows))
+		for _, row := range rows {
+			switch v := row.(type) {
+			case []byte:
+				items = append(items, string(v))
+			case string:
+				items = append(items, v)
+			default:
+				return enums.ErrorCodeUnmatchedType
+			}
+		}
+		g.Descriptions = items
+	case 6:
+		if e.Value == nil {
+			g.StatusCode = enums.TokenStatusCodeFormatOk
+			g.DataValue = ""
+			return nil
+		}
+		f, err := cosemStructure(e.Value, 2)
+		if err != nil {
+			return err
+		}
+		code, err := cosemUint(f[0], 8)
+		if err != nil {
+			return err
+		}
+		bits, err := registerAccountBits(f[1])
+		if err != nil {
+			return err
+		}
+		g.StatusCode = enums.TokenStatusCode(code)
+		g.DataValue = bits.String()
+	case 5:
+		v, err := cosemUint(e.Value, 8)
+		if err != nil {
+			return err
+		}
+		g.DeliveryMethod = enums.TokenDelivery(v)
+	default:
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return enums.ErrorCodeReadWriteDenied
+	}
+	return nil
 }
 
 // Load returns the load object content from XML.
@@ -321,7 +334,9 @@ func (g *GXDLMSTokenGateway) Load(reader *GXXmlReader) error {
 			}
 			g.Descriptions = append(g.Descriptions, ret)
 		}
-		reader.ReadEndElement("Descriptions")
+		if err := reader.ReadEndElement("Descriptions"); err != nil {
+			return err
+		}
 	}
 	ret, err := reader.ReadElementContentAsInt("DeliveryMethod", 0)
 	if err != nil {
@@ -354,18 +369,26 @@ func (g *GXDLMSTokenGateway) Save(writer *GXXmlWriter) error {
 	if err != nil {
 		return err
 	}
-	writer.WriteStartElement("Descriptions")
+	if err := writer.WriteStartElement("Descriptions"); err != nil {
+		return err
+	}
 	if g.Descriptions != nil {
 		for _, it := range g.Descriptions {
-			writer.WriteStartElement("Item")
+			if err := writer.WriteStartElement("Item"); err != nil {
+				return err
+			}
 			err = writer.WriteElementString("Name", it)
 			if err != nil {
 				return err
 			}
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	err = writer.WriteElementString("DeliveryMethod", int(g.DeliveryMethod))
 	if err != nil {
 		return err
@@ -451,12 +474,12 @@ func (g *GXDLMSTokenGateway) GetDataType(index int) (enums.DataType, error) {
 	case 6:
 		ret = enums.DataTypeStructure
 	default:
-		err = errors.New("GetDataType failed. Invalid attribute index.")
+		err = errors.New("getDataType failed. Invalid attribute index")
 	}
 	return ret, err
 }
 
-// NewGXDLMSGXDLMSTokenGateway creates a new Token Gateway object instance.
+// NewGXDLMSTokenGateway creates a new Token Gateway object instance.
 //
 // The function validates `ln` before creating the object.
 // `ln` is the Logical Name and `sn` is the Short Name of the object.
@@ -471,5 +494,9 @@ func NewGXDLMSTokenGateway(ln string, sn int16) (*GXDLMSTokenGateway, error) {
 			logicalName: ln,
 			ShortName:   sn,
 		},
+		Descriptions: []string{},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the supported COSEM class version.
+func (g *GXDLMSTokenGateway) GetMaxSupportedVersion() int { return 0 }

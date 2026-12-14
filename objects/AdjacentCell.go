@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -34,6 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// AdjacentCell represents the adjacent cell.
 type AdjacentCell struct {
 	// CellID os Cell ID in hex format.
 	CellID uint32

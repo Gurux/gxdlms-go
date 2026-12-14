@@ -1,38 +1,31 @@
-﻿package objects
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package objects
 
 import (
 	"fmt"
@@ -46,12 +39,10 @@ import (
 	"github.com/Gurux/gxdlms-go/types"
 )
 
-// Script table objects contain a table of script entries. Each entry consists of a script identifier
-// and a series of action specifications.
-// Online help:
-// https://www.gurux.fi/Gurux.DLMS.Objects.GXDLMSScriptTable
+// GXDLMSScriptTable stores ordered scripts, each identified by a selector and a sequence of typed actions.
 type GXDLMSScriptTable struct {
 	GXDLMSObject
+	// Scripts stores the scripts protocol value.
 	Scripts []GXDLMSScript
 }
 
@@ -90,7 +81,7 @@ func (g *GXDLMSScriptTable) GetAttributeIndexToRead(all bool) []int {
 		attributes = append(attributes, 1)
 	}
 	// Scripts
-	if all || !g.CanRead(2) {
+	if all || g.CanRead(2) {
 		attributes = append(attributes, 2)
 	}
 	return attributes
@@ -98,12 +89,12 @@ func (g *GXDLMSScriptTable) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSScriptTable) GetNames() []string {
-	return []string{"Logical Name", "Scripts"}
+	return cosemNames(&g.GXDLMSObject, "AuditScriptTableAttributeLogicalName", "AuditScriptTableAttributeScripts")
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSScriptTable) GetMethodNames() []string {
-	return []string{"Execute"}
+	return cosemNames(&g.GXDLMSObject, "AuditScriptTableMethodExecute")
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -164,7 +155,7 @@ func (g *GXDLMSScriptTable) GetValue(settings *settings.GXDLMSSettings, e *inter
 			if err != nil {
 				return nil, err
 			}
-			err = data.SetUint8(uint8(len(it.Actions)))
+			err = types.SetObjectCount(len(it.Actions), data)
 			if err != nil {
 				return nil, err
 			}
@@ -181,7 +172,7 @@ func (g *GXDLMSScriptTable) GetValue(settings *settings.GXDLMSSettings, e *inter
 				if err != nil {
 					return nil, err
 				}
-				err = internal.SetData(settings, data, enums.DataTypeUint16, a.Target.Base().ObjectType())
+				err = internal.SetData(settings, data, enums.DataTypeUint16, uint16(a.Target.Base().ObjectType()))
 				if err != nil {
 					return nil, err
 				}
@@ -224,52 +215,84 @@ func (g *GXDLMSScriptTable) GetValue(settings *settings.GXDLMSSettings, e *inter
 //
 //	settings: DLMS settings.
 //	e: Set parameters.
-func (g *GXDLMSScriptTable) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
-	var err error
+func (g *GXDLMSScriptTable) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
+	defer func() {
+		if retErr != nil && e.Error == 0 {
+			e.Error = enums.ErrorCodeUnmatchedType
+		}
+	}()
 	if e.Index == 1 {
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-		}
-		return g.SetLogicalName(ln)
-	} else if e.Index == 2 {
-		g.Scripts = g.Scripts[:0]
-		for _, tmp := range e.Value.(types.GXArray) {
-			item := tmp.(types.GXStructure)
-			script := GXDLMSScript{}
-			script.Id = item[0].(uint16)
-			g.Scripts = append(g.Scripts, script)
-			for _, tmp2 := range item[1].(types.GXArray) {
-				arr := tmp2.(types.GXStructure)
-				it := GXDLMSScriptAction{}
-				it.Type = enums.ScriptActionType(arr[0].(types.GXEnum).Value)
-				ot := enums.ObjectType(arr[1].(uint16))
-				ln, err := helpers.ToLogicalName(arr[2])
-				if err != nil {
-					return err
-				}
-				it.Target = getObjectCollection(settings.Objects).FindByLN(ot, ln)
-				if it.Target == nil {
-					it.Target, err = CreateObject(ot, ln, 0)
-					if err != nil {
-						return err
-					}
-				}
-				it.Index = arr[3].(int8)
-				it.Parameter = arr[4]
-				if it.Parameter != nil {
-					it.ParameterDataType, err = internal.GetDLMSDataType(reflect.TypeOf(it.Parameter))
-					if err != nil {
-						break
-					}
-				}
-				script.Actions = append(script.Actions, it)
-			}
-		}
-	} else {
-		e.Error = enums.ErrorCodeReadWriteDenied
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
 	}
-	return err
+	if e.Index != 2 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	rows, err := cosemArray(e.Value)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	scripts := make([]GXDLMSScript, 0, len(rows))
+	for _, row := range rows {
+		a, x := cosemStructure(row, 2)
+		if x != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return x
+		}
+		id, x := cosemUint(a[0], 16)
+		if x != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return x
+		}
+		actions, x := cosemArray(a[1])
+		if x != nil {
+			e.Error = enums.ErrorCodeUnmatchedType
+			return x
+		}
+		script := GXDLMSScript{Id: uint16(id)}
+		for _, action := range actions {
+			f, x := cosemStructure(action, 5)
+			if x != nil {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return x
+			}
+			actionType, x := cosemUint(f[0], 8)
+			if x != nil {
+				return x
+			}
+			class, x := cosemUint(f[1], 16)
+			if x != nil {
+				return x
+			}
+			ln, x := helpers.ToLogicalName(f[2])
+			if x != nil {
+				return x
+			}
+			index, x := cosemInt(f[3], 8)
+			if x != nil {
+				return x
+			}
+			var target IGXDLMSBase
+			if settings != nil {
+				target = getObjectCollection(settings.Objects).FindByLN(enums.ObjectType(class), ln)
+			}
+			if target == nil {
+				target, x = CreateObject(enums.ObjectType(class), ln, 0)
+				if x != nil {
+					return x
+				}
+			}
+			dt, x := internal.GetDLMSDataType(reflect.TypeOf(f[4]))
+			if x != nil {
+				return x
+			}
+			script.Actions = append(script.Actions, GXDLMSScriptAction{Type: enums.ScriptActionType(actionType), Target: target, Index: int8(index), Parameter: f[4], ParameterDataType: dt})
+		}
+		scripts = append(scripts, script)
+	}
+	g.Scripts = scripts
+	return nil
 }
 
 // Load returns the load object content from XML.
@@ -290,7 +313,6 @@ func (g *GXDLMSScriptTable) Load(reader *GXXmlReader) error {
 				break
 			}
 			it := GXDLMSScript{}
-			g.Scripts = append(g.Scripts, it)
 			ret, err := reader.ReadElementContentAsInt("ID", 0)
 			if err != nil {
 				return err
@@ -325,7 +347,9 @@ func (g *GXDLMSScriptTable) Load(reader *GXXmlReader) error {
 						return err
 					}
 					a.Index = int8(ret)
-					a.Target = reader.Objects.FindByLN(ot, ln)
+					if reader.Objects != nil {
+						a.Target = reader.Objects.FindByLN(ot, ln)
+					}
 					if a.Target == nil {
 						a.Target, err = CreateObject(ot, ln, 0)
 						if err != nil {
@@ -342,14 +366,22 @@ func (g *GXDLMSScriptTable) Load(reader *GXXmlReader) error {
 						return err
 					}
 					if a.ParameterDataType != enums.DataTypeNone {
-						//TODO: a.Parameter = ChangeType(a.Parameter, a.ParameterDataType)
+						a.Parameter, err = internal.Convert(a.Parameter, a.ParameterDataType)
+						if err != nil {
+							return err
+						}
 					}
 					it.Actions = append(it.Actions, a)
 				}
-				reader.ReadEndElement("Actions")
+				if err := reader.ReadEndElement("Actions"); err != nil {
+					return err
+				}
 			}
+			g.Scripts = append(g.Scripts, it)
 		}
-		reader.ReadEndElement("Scripts")
+		if err := reader.ReadEndElement("Scripts"); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -362,16 +394,24 @@ func (g *GXDLMSScriptTable) Load(reader *GXXmlReader) error {
 func (g *GXDLMSScriptTable) Save(writer *GXXmlWriter) error {
 	var err error
 	if g.Scripts != nil {
-		writer.WriteStartElement("Scripts")
+		if err := writer.WriteStartElement("Scripts"); err != nil {
+			return err
+		}
 		for _, it := range g.Scripts {
-			writer.WriteStartElement("Script")
-			err = writer.WriteElementString("ID", fmt.Sprint())
+			if err := writer.WriteStartElement("Script"); err != nil {
+				return err
+			}
+			err = writer.WriteElementString("ID", it.Id)
 			if err != nil {
 				return err
 			}
-			writer.WriteStartElement("Actions")
+			if err := writer.WriteStartElement("Actions"); err != nil {
+				return err
+			}
 			for _, a := range it.Actions {
-				writer.WriteStartElement("Action")
+				if err := writer.WriteStartElement("Action"); err != nil {
+					return err
+				}
 				err = writer.WriteElementString("Type", int(a.Type))
 				if err != nil {
 					return err
@@ -426,12 +466,20 @@ func (g *GXDLMSScriptTable) Save(writer *GXXmlWriter) error {
 						}
 					}
 				}
-				writer.WriteEndElement()
+				if err := writer.WriteEndElement(); err != nil {
+					return err
+				}
 			}
-			writer.WriteEndElement()
-			writer.WriteEndElement()
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
+			if err := writer.WriteEndElement(); err != nil {
+				return err
+			}
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
 	return err
 }
@@ -500,7 +548,7 @@ func (g *GXDLMSScriptTable) GetDataType(index int) (enums.DataType, error) {
 // NewGXDLMSScriptTable creates a new script table object instance.
 //
 // The function validates `ln` before creating the object.
-//`ln` is the Logical Name and `sn` is the Short Name of the object.
+// `ln` is the Logical Name and `sn` is the Short Name of the object.
 func NewGXDLMSScriptTable(ln string, sn int16) (*GXDLMSScriptTable, error) {
 	err := ValidateLogicalName(ln)
 	if err != nil {
@@ -514,3 +562,6 @@ func NewGXDLMSScriptTable(ln string, sn int16) (*GXDLMSScriptTable, error) {
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest implemented interface version.
+func (g *GXDLMSScriptTable) GetMaxSupportedVersion() int { return 0 }

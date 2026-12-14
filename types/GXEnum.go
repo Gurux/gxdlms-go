@@ -34,7 +34,7 @@ package types
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
-// This class is used because in COSEM object model some fields from date time can be ignored.
+// GXEnum this class is used because in COSEM object model some fields from date time can be ignored.
 //
 //	Default behavior of DateTime do not allow this.
 type GXEnum struct {

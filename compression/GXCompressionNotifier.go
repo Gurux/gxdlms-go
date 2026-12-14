@@ -35,4 +35,4 @@ package compression
 //---------------------------------------------------------------------------
 
 // CompressionEventHandler is called when V.44 compression is used.
-type CompressionEventHandler func(args *GXCompressionArgs)
+type CompressionEventHandler func(args *GXCompressionArgs) //nolint:revive // Preserve the public callback type name.

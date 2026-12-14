@@ -1,4 +1,4 @@
-﻿package objects
+package objects
 
 //
 // --------------------------------------------------------------------------
@@ -34,6 +34,7 @@
 // Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
 //---------------------------------------------------------------------------
 
+// GXTokenGatewayConfiguration represents the token gateway configuration.
 type GXTokenGatewayConfiguration struct {
 	CreditReference string
 

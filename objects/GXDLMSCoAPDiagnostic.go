@@ -1,3 +1,30 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
@@ -11,50 +38,77 @@ import (
 
 // GXCoapMessagesCounter contains CoAP message counters.
 type GXCoapMessagesCounter struct {
-	Tx               uint32
-	Rx               uint32
-	TxResend         uint32
-	TxReset          uint32
-	RxReset          uint32
-	TxAck            uint32
-	RxAck            uint32
-	RxDrop           uint32
+	// Tx counts transmitted CoAP messages.
+	Tx uint32
+	// Rx counts received CoAP messages.
+	Rx uint32
+	// TxResend counts retransmitted messages.
+	TxResend uint32
+	// TxReset counts transmitted reset messages.
+	TxReset uint32
+	// RxReset counts received reset messages.
+	RxReset uint32
+	// TxAck counts transmitted acknowledgements.
+	TxAck uint32
+	// RxAck counts received acknowledgements.
+	RxAck uint32
+	// RxDrop counts discarded received messages.
+	RxDrop uint32
+	// TxNonPiggybacked counts transmitted separate responses.
 	TxNonPiggybacked uint32
-	MaxRtxExceeded   uint32
+	// MaxRtxExceeded counts exchanges exceeding the retransmission limit.
+	MaxRtxExceeded uint32
 }
 
 // GXCoapRequestResponseCounter contains CoAP request/response counters.
 type GXCoapRequestResponseCounter struct {
-	RxRequests    uint32
-	TxRequests    uint32
-	RxResponse    uint32
-	TxResponse    uint32
+	// RxRequests counts received requests.
+	RxRequests uint32
+	// TxRequests counts transmitted requests.
+	TxRequests uint32
+	// RxResponse counts received responses.
+	RxResponse uint32
+	// TxResponse counts transmitted responses.
+	TxResponse uint32
+	// TxClientError counts transmitted client error responses.
 	TxClientError uint32
+	// RxClientError counts received client error responses.
 	RxClientError uint32
+	// TxServerError counts transmitted server error responses.
 	TxServerError uint32
+	// RxServerError counts received server error responses.
 	RxServerError uint32
 }
 
 // GXCoapBtCounter contains block transfer counters.
 type GXCoapBtCounter struct {
-	BlockWiseTransferStarted   uint32
+	// BlockWiseTransferStarted counts initiated blockwise transfers.
+	BlockWiseTransferStarted uint32
+	// BlockWiseTransferCompleted counts completed blockwise transfers.
 	BlockWiseTransferCompleted uint32
-	BlockWiseTransferTimeout   uint32
+	// BlockWiseTransferTimeout counts timed-out blockwise transfers.
+	BlockWiseTransferTimeout uint32
 }
 
 // GXCoapCaptureTime contains capture timestamp and source attribute ID.
 type GXCoapCaptureTime struct {
+	// AttributeID identifies the attribute associated with the capture.
 	AttributeID uint8
-	TimeStamp   types.GXDateTime
+	// TimeStamp is the capture date and time.
+	TimeStamp types.GXDateTime
 }
 
 // GXDLMSCoAPDiagnostic contains CoAP diagnostic counters.
 type GXDLMSCoAPDiagnostic struct {
 	GXDLMSObject
-	MessagesCounter        GXCoapMessagesCounter
+	// MessagesCounter groups CoAP message traffic counters.
+	MessagesCounter GXCoapMessagesCounter
+	// RequestResponseCounter groups request, response, and error counters.
 	RequestResponseCounter GXCoapRequestResponseCounter
-	BtCounter              GXCoapBtCounter
-	CaptureTime            GXCoapCaptureTime
+	// BtCounter groups blockwise transfer counters.
+	BtCounter GXCoapBtCounter
+	// CaptureTime records the source attribute and capture timestamp.
+	CaptureTime GXCoapCaptureTime
 }
 
 // Base returns the base GXDLMSObject of the object.
@@ -62,6 +116,7 @@ func (g *GXDLMSCoAPDiagnostic) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
 
+// Invoke denies local execution of the device-dependent reset.
 func (g *GXDLMSCoAPDiagnostic) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	e.Error = enums.ErrorCodeReadWriteDenied
 	return nil, nil
@@ -72,6 +127,7 @@ func (g *GXDLMSCoAPDiagnostic) Reset(client IGXDLMSClient) ([][]byte, error) {
 	return client.Method(g, 1, int8(0), enums.DataTypeInt8)
 }
 
+// GetAttributeIndexToRead returns readable attributes that need refreshing.
 func (g *GXDLMSCoAPDiagnostic) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -85,16 +141,23 @@ func (g *GXDLMSCoAPDiagnostic) GetAttributeIndexToRead(all bool) []int {
 	return a
 }
 
+// GetNames returns attribute display names.
 func (g *GXDLMSCoAPDiagnostic) GetNames() []string {
-	return []string{"Logical Name", "Messages counter", "Request response counter", "BT counter", "Capture time"}
+	return cosemNames(&g.GXDLMSObject, "AuditCoAPDiagnosticAttributeLogicalName", "AuditCoAPDiagnosticAttributeMessagescounter", "AuditCoAPDiagnosticAttributeRequestresponsecounter", "AuditCoAPDiagnosticAttributeBTcounter", "AuditCoAPDiagnosticAttributeCapturetime")
 }
 
-func (g *GXDLMSCoAPDiagnostic) GetMethodNames() []string { return []string{"Reset"} }
+// GetMethodNames returns action display names.
+func (g *GXDLMSCoAPDiagnostic) GetMethodNames() []string {
+	return cosemNames(&g.GXDLMSObject, "AuditCoAPDiagnosticMethodReset")
+}
 
+// GetAttributeCount returns the supported attribute count.
 func (g *GXDLMSCoAPDiagnostic) GetAttributeCount() int { return 5 }
 
+// GetMethodCount returns the supported action count.
 func (g *GXDLMSCoAPDiagnostic) GetMethodCount() int { return 1 }
 
+// GetDataType returns the normative wire type of an attribute.
 func (g *GXDLMSCoAPDiagnostic) GetDataType(index int) (enums.DataType, error) {
 	switch index {
 	case 1:
@@ -106,116 +169,83 @@ func (g *GXDLMSCoAPDiagnostic) GetDataType(index int) (enums.DataType, error) {
 	}
 }
 
-func (g *GXDLMSCoAPDiagnostic) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
-	buff := types.NewGXByteBuffer()
-	switch e.Index {
-	case 1:
+// GetValue returns counters with exact A-XDR field widths.
+func (g *GXDLMSCoAPDiagnostic) GetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if e.Index == 1 {
 		return helpers.LogicalNameToBytes(g.LogicalName())
+	}
+	var value any
+	switch e.Index {
 	case 2:
-		_ = buff.SetUint8(uint8(enums.DataTypeStructure))
-		types.SetObjectCount(10, buff)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.Tx)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.Rx)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.TxResend)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.TxReset)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.RxReset)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.TxAck)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.RxAck)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.RxDrop)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.TxNonPiggybacked)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.MessagesCounter.MaxRtxExceeded)
-		return buff.Array(), nil
+		value = g.MessagesCounter
 	case 3:
-		_ = buff.SetUint8(uint8(enums.DataTypeStructure))
-		types.SetObjectCount(8, buff)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.RxRequests)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.TxRequests)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.RxResponse)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.TxResponse)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.TxClientError)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.RxClientError)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.TxServerError)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.RequestResponseCounter.RxServerError)
-		return buff.Array(), nil
+		value = g.RequestResponseCounter
 	case 4:
-		_ = buff.SetUint8(uint8(enums.DataTypeStructure))
-		types.SetObjectCount(3, buff)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.BtCounter.BlockWiseTransferStarted)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.BtCounter.BlockWiseTransferCompleted)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint32, g.BtCounter.BlockWiseTransferTimeout)
-		return buff.Array(), nil
+		value = g.BtCounter
 	case 5:
-		_ = buff.SetUint8(uint8(enums.DataTypeStructure))
-		types.SetObjectCount(2, buff)
-		_ = internal.SetData(settings, buff, enums.DataTypeUint8, g.CaptureTime.AttributeID)
-		_ = internal.SetData(settings, buff, enums.DataTypeDateTime, g.CaptureTime.TimeStamp)
-		return buff.Array(), nil
+		value = g.CaptureTime
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
-		return nil, nil
+		return nil, dlmserrors.ErrInvalidAttributeIndex
 	}
+	native, err := lpwanNative(value)
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return nil, err
+	}
+	e.ByteArray = true
+	return lpwanEncode(s, enums.DataTypeStructure, native)
 }
 
-func (g *GXDLMSCoAPDiagnostic) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+// SetValue validates complete typed counters and capture-time structures before assignment.
+func (g *GXDLMSCoAPDiagnostic) SetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	var err error
 	switch e.Index {
 	case 1:
-		ln, err := helpers.ToLogicalName(e.Value)
-		if err != nil {
-			e.Error = enums.ErrorCodeReadWriteDenied
-			return err
-		}
-		return g.SetLogicalName(ln)
+		return cosemSetLogicalName(&g.GXDLMSObject, e)
 	case 2:
-		s := e.Value.(types.GXStructure)
-		if len(s) < 10 {
-			return nil
+		var v GXCoapMessagesCounter
+		v, err = lpwanDecode[GXCoapMessagesCounter](e.Value)
+		if err == nil {
+			g.MessagesCounter = v
 		}
-		g.MessagesCounter.Tx, _ = toUint32(s[0])
-		g.MessagesCounter.Rx, _ = toUint32(s[1])
-		g.MessagesCounter.TxResend, _ = toUint32(s[2])
-		g.MessagesCounter.TxReset, _ = toUint32(s[3])
-		g.MessagesCounter.RxReset, _ = toUint32(s[4])
-		g.MessagesCounter.TxAck, _ = toUint32(s[5])
-		g.MessagesCounter.RxAck, _ = toUint32(s[6])
-		g.MessagesCounter.RxDrop, _ = toUint32(s[7])
-		g.MessagesCounter.TxNonPiggybacked, _ = toUint32(s[8])
-		g.MessagesCounter.MaxRtxExceeded, _ = toUint32(s[9])
 	case 3:
-		s := e.Value.(types.GXStructure)
-		if len(s) < 8 {
-			return nil
+		var v GXCoapRequestResponseCounter
+		v, err = lpwanDecode[GXCoapRequestResponseCounter](e.Value)
+		if err == nil {
+			g.RequestResponseCounter = v
 		}
-		g.RequestResponseCounter.RxRequests, _ = toUint32(s[0])
-		g.RequestResponseCounter.TxRequests, _ = toUint32(s[1])
-		g.RequestResponseCounter.RxResponse, _ = toUint32(s[2])
-		g.RequestResponseCounter.TxResponse, _ = toUint32(s[3])
-		g.RequestResponseCounter.TxClientError, _ = toUint32(s[4])
-		g.RequestResponseCounter.RxClientError, _ = toUint32(s[5])
-		g.RequestResponseCounter.TxServerError, _ = toUint32(s[6])
-		g.RequestResponseCounter.RxServerError, _ = toUint32(s[7])
 	case 4:
-		s := e.Value.(types.GXStructure)
-		if len(s) < 3 {
-			return nil
+		var v GXCoapBtCounter
+		v, err = lpwanDecode[GXCoapBtCounter](e.Value)
+		if err == nil {
+			g.BtCounter = v
 		}
-		g.BtCounter.BlockWiseTransferStarted, _ = toUint32(s[0])
-		g.BtCounter.BlockWiseTransferCompleted, _ = toUint32(s[1])
-		g.BtCounter.BlockWiseTransferTimeout, _ = toUint32(s[2])
 	case 5:
-		s := e.Value.(types.GXStructure)
-		if len(s) < 2 {
-			return nil
-		}
-		g.CaptureTime.AttributeID = s[0].(uint8)
-		if ts, ok := s[1].(types.GXDateTime); ok {
-			g.CaptureTime.TimeStamp = ts
+		var a []any
+		a, err = cosemStructure(e.Value, 2)
+		if err == nil {
+			var id uint64
+			var date *types.GXDateTime
+			id, err = cosemUint(a[0], 8)
+			if err == nil {
+				date, err = lpwanDecode[*types.GXDateTime](a[1])
+			}
+			if err == nil {
+				g.CaptureTime = GXCoapCaptureTime{AttributeID: uint8(id), TimeStamp: *date}
+			}
 		}
 	default:
 		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
 	}
-	return nil
+	if err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+	}
+	return err
 }
 
+// Load restores the C# diagnostic XML representation.
 func (g *GXDLMSCoAPDiagnostic) Load(reader *GXXmlReader) error {
 	var err error
 	g.MessagesCounter.Tx, err = reader.ReadElementContentAsUInt32("Tx", 0)
@@ -310,6 +340,7 @@ func (g *GXDLMSCoAPDiagnostic) Load(reader *GXXmlReader) error {
 	return err
 }
 
+// Save persists diagnostic counters and capture metadata.
 func (g *GXDLMSCoAPDiagnostic) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("Tx", g.MessagesCounter.Tx); err != nil {
 		return err
@@ -380,8 +411,10 @@ func (g *GXDLMSCoAPDiagnostic) Save(writer *GXXmlWriter) error {
 	return writer.WriteElementString("TimeStamp", g.CaptureTime.TimeStamp)
 }
 
+// PostLoad completes loading; this interface has no object references.
 func (g *GXDLMSCoAPDiagnostic) PostLoad(reader *GXXmlReader) error { return nil }
 
+// GetValues returns attributes in normative order.
 func (g *GXDLMSCoAPDiagnostic) GetValues() []any {
 	return []any{
 		g.LogicalName(),
@@ -405,3 +438,6 @@ func NewGXDLMSCoAPDiagnostic(ln string, sn int16) (*GXDLMSCoAPDiagnostic, error)
 		},
 	}, nil
 }
+
+// GetMaxSupportedVersion returns the highest supported CoAP diagnostic version.
+func (g *GXDLMSCoAPDiagnostic) GetMaxSupportedVersion() int { return 0 }

@@ -1,7 +1,33 @@
+// --------------------------------------------------------------------------
+// Gurux Ltd
+//
+// Copyright (c) Gurux Ltd.
+//
+// This file is part of Gurux Device Framework.
+//
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
+//
+// This software is available under either of the following licenses:
+//
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
+//
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
+//
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
+//
+// Commercial licensing: https://www.gurux.fi/
+//
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
 package objects
 
 import (
-	"github.com/Gurux/gxcommon-go"
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -20,9 +46,12 @@ type GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData struct {
 	Communications    []GXMacPhyCommunication
 }
 
+// Base returns the common COSEM object state.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Base() *GXDLMSObject {
 	return &g.GXDLMSObject
 }
+
+// Invoke executes the reference server action or reports denied access.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
 	if e.Index == 1 {
 		g.MulticastEntries = nil
@@ -35,6 +64,8 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Invoke(settings *sett
 	}
 	return nil, nil
 }
+
+// GetAttributeIndexToRead selects attributes using the reference read rules.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetAttributeIndexToRead(all bool) []int {
 	var a []int
 	if all || g.LogicalName() == "" {
@@ -47,14 +78,24 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetAttributeIndexToRe
 	}
 	return a
 }
+
+// GetNames returns localized attribute labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetNames() []string {
-	return []string{"Logical Name", "MulticastEntries", "SwitchTable", "DirectTable", "AvailableSwitches", "Communications"}
+	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemPlcLegacyMulticastEntries", "CosemPlcLegacySwitchTable", "CosemPlcLegacyDirectTable", "CosemPlcLegacyAvailableSwitches", "CosemPlcLegacyCommunications")
 }
+
+// GetMethodNames returns localized method labels with English fallback.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetMethodNames() []string {
-	return []string{"Reset"}
+	return cosemNames(&g.GXDLMSObject, "CosemPlcLegacyReset")
 }
+
+// GetAttributeCount returns the number of attributes in class version zero.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetAttributeCount() int { return 6 }
-func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetMethodCount() int    { return 1 }
+
+// GetMethodCount returns the number of actions in class version zero.
+func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetMethodCount() int { return 1 }
+
+// GetDataType returns the attribute wire type or ErrInvalidAttributeIndex.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetDataType(index int) (enums.DataType, error) {
 	if index == 1 {
 		return enums.DataTypeOctetString, nil
@@ -65,7 +106,11 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetDataType(index int
 	return 0, dlmserrors.ErrInvalidAttributeIndex
 }
 
+// GetValue reads a scalar or a complete A-XDR composite value.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	dt, _ := g.GetDataType(int(e.Index))
+	e.ByteArray = dt == enums.DataTypeArray || dt == enums.DataTypeStructure
+
 	switch e.Index {
 	case 1:
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -85,7 +130,7 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetValue(settings *se
 	}
 }
 
-func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) setLegacyValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
 	var err error
 	switch e.Index {
 	case 1:
@@ -96,11 +141,11 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) SetValue(settings *se
 		}
 		return g.SetLogicalName(ln)
 	case 2:
-		g.MulticastEntries = parseMulticastEntries(e.Value)
+		g.MulticastEntries, err = parseMulticastEntries(e.Value)
 	case 3:
-		g.SwitchTable = parseSwitchTable(e.Value)
+		g.SwitchTable, err = parseSwitchTable(e.Value)
 	case 4:
-		g.DirectTable = parseDirectTable(e.Value)
+		g.DirectTable, err = parseDirectTable(e.Value)
 	case 5:
 		g.AvailableSwitches, err = parseAvailableSwitches(e.Value)
 	case 6:
@@ -111,6 +156,7 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) SetValue(settings *se
 	return err
 }
 
+// Load loads the reference XML fields and returns parsing errors.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Load(reader *GXXmlReader) error {
 	var err error
 	g.MulticastEntries, err = loadMulticastEntries(reader)
@@ -133,6 +179,7 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Load(reader *GXXmlRea
 	return err
 }
 
+// Save writes the reference XML fields and returns writer errors.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Save(writer *GXXmlWriter) error {
 	if err := saveMulticastEntries(writer, g.MulticastEntries); err != nil {
 		return err
@@ -149,12 +196,17 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Save(writer *GXXmlWri
 	return saveCommunications(writer, g.Communications)
 }
 
+// PostLoad completes loading this self-contained object.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) PostLoad(reader *GXXmlReader) error {
 	return nil
 }
+
+// GetValues returns the current typed attributes in protocol order.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetValues() []any {
 	return []any{g.LogicalName(), g.MulticastEntries, g.SwitchTable, g.DirectTable, g.AvailableSwitches, g.Communications}
 }
+
+// Reset builds the reference reset action request.
 func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) Reset(client IGXDLMSClient) ([][]byte, error) {
 	return client.Method(g, 1, int8(0), enums.DataTypeInt8)
 }
@@ -280,77 +332,40 @@ func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) getCommunications(set
 	return bb.Array(), nil
 }
 
-func parseMulticastEntries(value any) []GXMacMulticastEntry {
-	ret := make([]GXMacMulticastEntry, 0)
-	for _, tmp := range value.(types.GXArray) {
-		it := tmp.(types.GXStructure)
-		if len(it) < 2 {
-			continue
-		}
-		id, err1 := toInt8(it[0])
-		members, err2 := toInt16(it[1])
-		if err1 == nil && err2 == nil {
-			ret = append(ret, GXMacMulticastEntry{Id: id, Members: members})
-		}
+func parseMulticastEntries(value any) ([]GXMacMulticastEntry, error) {
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
 	}
-	return ret
-}
-func parseSwitchTable(value any) []int16 {
-	ret := make([]int16, 0)
-	for _, it := range value.(types.GXArray) {
-		v, err := toInt16(it)
-		if err == nil {
-			ret = append(ret, v)
-		}
-	}
-	return ret
-}
-func parseDirectTable(value any) []GXMacDirectTable {
-	ret := make([]GXMacDirectTable, 0)
-	for _, tmp := range value.(types.GXArray) {
-		it := tmp.(types.GXStructure)
-		if len(it) < 7 {
-			continue
-		}
-		v := GXMacDirectTable{}
-		v.SourceSId, _ = toInt16(it[0])
-		v.SourceLnId, _ = toInt16(it[1])
-		v.SourceLcId, _ = toInt16(it[2])
-		v.DestinationSId, _ = toInt16(it[3])
-		v.DestinationLnId, _ = toInt16(it[4])
-		v.DestinationLcId, _ = toInt16(it[5])
-		if b, ok := it[6].([]byte); ok {
-			v.Did = b
-		}
-		ret = append(ret, v)
-	}
-	return ret
-}
-func parseAvailableSwitches(value any) ([]GXMacAvailableSwitch, error) {
-	var err error
-	ret := make([]GXMacAvailableSwitch, 0)
-	for _, tmp := range value.(types.GXArray) {
-		it := tmp.(types.GXStructure)
-		if len(it) < 5 {
-			return nil, gxcommon.ErrArgumentOutOfRange
-		}
-		v := GXMacAvailableSwitch{}
-		if b, ok := it[0].([]byte); ok {
-			v.Sna = b
-		}
-		v.LsId, err = toInt16(it[1])
+	ret := make([]GXMacMulticastEntry, 0, len(rows))
+	for _, raw := range rows {
+		row, err := cosemStructure(raw, 2)
 		if err != nil {
 			return nil, err
 		}
-		v.Level, err = toInt8(it[2])
+		var entry GXMacMulticastEntry
+		v0, err := plcI8(row[0])
 		if err != nil {
 			return nil, err
 		}
-		v.RxLevel, err = toInt8(it[3])
+		entry.Id = v0
+		v1, err := plcLegacyI16(row[1])
 		if err != nil {
 			return nil, err
 		}
-		v.RxSnr, err = toInt8(it[4])
+		entry.Members = v1
+		ret = append(ret, entry)
+	}
+	return ret, nil
+}
+func parseSwitchTable(value any) ([]int16, error) {
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
+	}
+	ret := make([]int16, 0, len(rows))
+	for _, row := range rows {
+		v, err := plcLegacyI16(row)
 		if err != nil {
 			return nil, err
 		}
@@ -358,27 +373,157 @@ func parseAvailableSwitches(value any) ([]GXMacAvailableSwitch, error) {
 	}
 	return ret, nil
 }
+func parseDirectTable(value any) ([]GXMacDirectTable, error) {
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
+	}
+	ret := make([]GXMacDirectTable, 0, len(rows))
+	for _, raw := range rows {
+		row, err := cosemStructure(raw, 7)
+		if err != nil {
+			return nil, err
+		}
+		var entry GXMacDirectTable
+		v0, err := plcLegacyI16(row[0])
+		if err != nil {
+			return nil, err
+		}
+		entry.SourceSId = v0
+		v1, err := plcLegacyI16(row[1])
+		if err != nil {
+			return nil, err
+		}
+		entry.SourceLnId = v1
+		v2, err := plcLegacyI16(row[2])
+		if err != nil {
+			return nil, err
+		}
+		entry.SourceLcId = v2
+		v3, err := plcLegacyI16(row[3])
+		if err != nil {
+			return nil, err
+		}
+		entry.DestinationSId = v3
+		v4, err := plcLegacyI16(row[4])
+		if err != nil {
+			return nil, err
+		}
+		entry.DestinationLnId = v4
+		v5, err := plcLegacyI16(row[5])
+		if err != nil {
+			return nil, err
+		}
+		entry.DestinationLcId = v5
+		v6, err := cosemBytes(row[6])
+		if err != nil {
+			return nil, err
+		}
+		entry.Did = v6
+		ret = append(ret, entry)
+	}
+	return ret, nil
+}
+func parseAvailableSwitches(value any) ([]GXMacAvailableSwitch, error) {
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
+	}
+	ret := make([]GXMacAvailableSwitch, 0, len(rows))
+	for _, raw := range rows {
+		row, err := cosemStructure(raw, 5)
+		if err != nil {
+			return nil, err
+		}
+		var entry GXMacAvailableSwitch
+		v0, err := cosemBytes(row[0])
+		if err != nil {
+			return nil, err
+		}
+		entry.Sna = v0
+		v1, err := plcLegacyI16(row[1])
+		if err != nil {
+			return nil, err
+		}
+		entry.LsId = v1
+		v2, err := plcI8(row[2])
+		if err != nil {
+			return nil, err
+		}
+		entry.Level = v2
+		v3, err := plcI8(row[3])
+		if err != nil {
+			return nil, err
+		}
+		entry.RxLevel = v3
+		v4, err := plcI8(row[4])
+		if err != nil {
+			return nil, err
+		}
+		entry.RxSnr = v4
+		ret = append(ret, entry)
+	}
+	return ret, nil
+}
 
 func parseCommunications(value any) ([]GXMacPhyCommunication, error) {
-	ret := make([]GXMacPhyCommunication, 0)
-	for _, tmp := range value.(types.GXArray) {
-		it := tmp.(types.GXStructure)
-		if len(it) < 9 {
-			return nil, gxcommon.ErrArgumentOutOfRange
+	rows, err := cosemArray(value)
+	if err != nil {
+		return nil, err
+	}
+	ret := make([]GXMacPhyCommunication, 0, len(rows))
+	for _, raw := range rows {
+		row, err := cosemStructure(raw, 9)
+		if err != nil {
+			return nil, err
 		}
-		v := GXMacPhyCommunication{}
-		if b, ok := it[0].([]byte); ok {
-			v.Eui = b
+		var entry GXMacPhyCommunication
+		v0, err := cosemBytes(row[0])
+		if err != nil {
+			return nil, err
 		}
-		v.TxPower, _ = toInt8(it[1])
-		v.TxCoding, _ = toInt8(it[2])
-		v.RxCoding, _ = toInt8(it[3])
-		v.RxLvl, _ = toInt8(it[4])
-		v.Snr, _ = toInt8(it[5])
-		v.TxPowerModified, _ = toInt8(it[6])
-		v.TxCodingModified, _ = toInt8(it[7])
-		v.RxCodingModified, _ = toInt8(it[8])
-		ret = append(ret, v)
+		entry.Eui = v0
+		v1, err := plcI8(row[1])
+		if err != nil {
+			return nil, err
+		}
+		entry.TxPower = v1
+		v2, err := plcI8(row[2])
+		if err != nil {
+			return nil, err
+		}
+		entry.TxCoding = v2
+		v3, err := plcI8(row[3])
+		if err != nil {
+			return nil, err
+		}
+		entry.RxCoding = v3
+		v4, err := plcI8(row[4])
+		if err != nil {
+			return nil, err
+		}
+		entry.RxLvl = v4
+		v5, err := plcI8(row[5])
+		if err != nil {
+			return nil, err
+		}
+		entry.Snr = v5
+		v6, err := plcI8(row[6])
+		if err != nil {
+			return nil, err
+		}
+		entry.TxPowerModified = v6
+		v7, err := plcI8(row[7])
+		if err != nil {
+			return nil, err
+		}
+		entry.TxCodingModified = v7
+		v8, err := plcI8(row[8])
+		if err != nil {
+			return nil, err
+		}
+		entry.RxCodingModified = v8
+		ret = append(ret, entry)
 	}
 	return ret, nil
 }
@@ -401,11 +546,11 @@ func loadMulticastEntries(reader *GXXmlReader) ([]GXMacMulticastEntry, error) {
 			break
 		}
 		it := GXMacMulticastEntry{}
-		it.Id, err = reader.ReadElementContentAsInt8("Id", 0)
+		it.Id, err = plcLegacyReadI8(reader, "Id", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.Members, err = reader.ReadElementContentAsInt16("Members", 0)
+		it.Members, err = plcLegacyReadI16(reader, "Members", 0)
 		if err != nil {
 			return nil, err
 		}
@@ -433,7 +578,7 @@ func loadSwitchTable(reader *GXXmlReader) ([]int16, error) {
 		if !ok {
 			break
 		}
-		v, err := reader.ReadElementContentAsInt16("Item", 0)
+		v, err := plcLegacyReadI16(reader, "Item", 0)
 		if err != nil {
 			return nil, err
 		}
@@ -462,27 +607,27 @@ func loadDirectTable(reader *GXXmlReader) ([]GXMacDirectTable, error) {
 			break
 		}
 		it := GXMacDirectTable{}
-		it.SourceSId, err = reader.ReadElementContentAsInt16("SourceSId", 0)
+		it.SourceSId, err = plcLegacyReadI16(reader, "SourceSId", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.SourceLnId, err = reader.ReadElementContentAsInt16("SourceLnId", 0)
+		it.SourceLnId, err = plcLegacyReadI16(reader, "SourceLnId", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.SourceLcId, err = reader.ReadElementContentAsInt16("SourceLcId", 0)
+		it.SourceLcId, err = plcLegacyReadI16(reader, "SourceLcId", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.DestinationSId, err = reader.ReadElementContentAsInt16("DestinationSId", 0)
+		it.DestinationSId, err = plcLegacyReadI16(reader, "DestinationSId", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.DestinationLnId, err = reader.ReadElementContentAsInt16("DestinationLnId", 0)
+		it.DestinationLnId, err = plcLegacyReadI16(reader, "DestinationLnId", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.DestinationLcId, err = reader.ReadElementContentAsInt16("DestinationLcId", 0)
+		it.DestinationLcId, err = plcLegacyReadI16(reader, "DestinationLcId", 0)
 		if err != nil {
 			return nil, err
 		}
@@ -490,7 +635,11 @@ func loadDirectTable(reader *GXXmlReader) ([]GXMacDirectTable, error) {
 		if err != nil {
 			return nil, err
 		}
-		it.Did = types.HexToBytes(s)
+		decoded, err := plcHex(s)
+		if err != nil {
+			return nil, err
+		}
+		it.Did = decoded
 		list = append(list, it)
 	}
 	if err := reader.ReadEndElement("DirectTable"); err != nil {
@@ -520,20 +669,24 @@ func loadAvailableSwitches(reader *GXXmlReader) ([]GXMacAvailableSwitch, error) 
 		if err != nil {
 			return nil, err
 		}
-		it.Sna = types.HexToBytes(s)
-		it.LsId, err = reader.ReadElementContentAsInt16("LsId", 0)
+		decoded, err := plcHex(s)
 		if err != nil {
 			return nil, err
 		}
-		it.Level, err = reader.ReadElementContentAsInt8("Level", 0)
+		it.Sna = decoded
+		it.LsId, err = plcLegacyReadI16(reader, "LsId", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.RxLevel, err = reader.ReadElementContentAsInt8("RxLevel", 0)
+		it.Level, err = plcLegacyReadI8(reader, "Level", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.RxSnr, err = reader.ReadElementContentAsInt8("RxSnr", 0)
+		it.RxLevel, err = plcLegacyReadI8(reader, "RxLevel", 0)
+		if err != nil {
+			return nil, err
+		}
+		it.RxSnr, err = plcLegacyReadI8(reader, "RxSnr", 0)
 		if err != nil {
 			return nil, err
 		}
@@ -566,36 +719,40 @@ func loadCommunications(reader *GXXmlReader) ([]GXMacPhyCommunication, error) {
 		if err != nil {
 			return nil, err
 		}
-		it.Eui = types.HexToBytes(s)
-		it.TxPower, err = reader.ReadElementContentAsInt8("TxPower", 0)
+		decoded, err := plcHex(s)
 		if err != nil {
 			return nil, err
 		}
-		it.TxCoding, err = reader.ReadElementContentAsInt8("TxCoding", 0)
+		it.Eui = decoded
+		it.TxPower, err = plcLegacyReadI8(reader, "TxPower", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.RxCoding, err = reader.ReadElementContentAsInt8("RxCoding", 0)
+		it.TxCoding, err = plcLegacyReadI8(reader, "TxCoding", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.RxLvl, err = reader.ReadElementContentAsInt8("RxLvl", 0)
+		it.RxCoding, err = plcLegacyReadI8(reader, "RxCoding", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.Snr, err = reader.ReadElementContentAsInt8("Snr", 0)
+		it.RxLvl, err = plcLegacyReadI8(reader, "RxLvl", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.TxPowerModified, err = reader.ReadElementContentAsInt8("TxPowerModified", 0)
+		it.Snr, err = plcLegacyReadI8(reader, "Snr", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.TxCodingModified, err = reader.ReadElementContentAsInt8("TxCodingModified", 0)
+		it.TxPowerModified, err = plcLegacyReadI8(reader, "TxPowerModified", 0)
 		if err != nil {
 			return nil, err
 		}
-		it.RxCodingModified, err = reader.ReadElementContentAsInt8("RxCodingModified", 0)
+		it.TxCodingModified, err = plcLegacyReadI8(reader, "TxCodingModified", 0)
+		if err != nil {
+			return nil, err
+		}
+		it.RxCodingModified, err = plcLegacyReadI8(reader, "RxCodingModified", 0)
 		if err != nil {
 			return nil, err
 		}
@@ -608,34 +765,50 @@ func loadCommunications(reader *GXXmlReader) ([]GXMacPhyCommunication, error) {
 }
 
 func saveMulticastEntries(writer *GXXmlWriter, list []GXMacMulticastEntry) error {
-	writer.WriteStartElement("MulticastEntries")
+	if err := writer.WriteStartElement("MulticastEntries"); err != nil {
+		return err
+	}
 	for _, it := range list {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		if err := writer.WriteElementString("Id", it.Id); err != nil {
 			return err
 		}
 		if err := writer.WriteElementString("Members", it.Members); err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 func saveSwitchTable(writer *GXXmlWriter, list []int16) error {
-	writer.WriteStartElement("SwitchTable")
+	if err := writer.WriteStartElement("SwitchTable"); err != nil {
+		return err
+	}
 	for _, it := range list {
 		if err := writer.WriteElementString("Item", it); err != nil {
 			return err
 		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 func saveDirectTable(writer *GXXmlWriter, list []GXMacDirectTable) error {
-	writer.WriteStartElement("DirectTable")
+	if err := writer.WriteStartElement("DirectTable"); err != nil {
+		return err
+	}
 	for _, it := range list {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		if err := writer.WriteElementString("SourceSId", it.SourceSId); err != nil {
 			return err
 		}
@@ -657,15 +830,23 @@ func saveDirectTable(writer *GXXmlWriter, list []GXMacDirectTable) error {
 		if err := writer.WriteElementString("Did", types.ToHex(it.Did, false)); err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 func saveAvailableSwitches(writer *GXXmlWriter, list []GXMacAvailableSwitch) error {
-	writer.WriteStartElement("AvailableSwitches")
+	if err := writer.WriteStartElement("AvailableSwitches"); err != nil {
+		return err
+	}
 	for _, it := range list {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		if err := writer.WriteElementString("Sna", types.ToHex(it.Sna, false)); err != nil {
 			return err
 		}
@@ -681,15 +862,23 @@ func saveAvailableSwitches(writer *GXXmlWriter, list []GXMacAvailableSwitch) err
 		if err := writer.WriteElementString("RxSnr", it.RxSnr); err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 func saveCommunications(writer *GXXmlWriter, list []GXMacPhyCommunication) error {
-	writer.WriteStartElement("Communications")
+	if err := writer.WriteStartElement("Communications"); err != nil {
+		return err
+	}
 	for _, it := range list {
-		writer.WriteStartElement("Item")
+		if err := writer.WriteStartElement("Item"); err != nil {
+			return err
+		}
 		if err := writer.WriteElementString("Eui", types.ToHex(it.Eui, false)); err != nil {
 			return err
 		}
@@ -717,15 +906,39 @@ func saveCommunications(writer *GXXmlWriter, list []GXMacPhyCommunication) error
 		if err := writer.WriteElementString("RxCodingModified", it.RxCodingModified); err != nil {
 			return err
 		}
-		writer.WriteEndElement()
+		if err := writer.WriteEndElement(); err != nil {
+			return err
+		}
 	}
-	writer.WriteEndElement()
+	if err := writer.WriteEndElement(); err != nil {
+		return err
+	}
 	return nil
 }
 
+// NewGXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData validates the logical name and creates the reference class defaults.
 func NewGXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData(ln string, sn int16) (*GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData, error) {
 	if err := ValidateLogicalName(ln); err != nil {
 		return nil, err
 	}
 	return &GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData{GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypePrimeNbOfdmPlcMacNetworkAdministrationData, logicalName: ln, ShortName: sn}}, nil
 }
+
+// SetValue validates the complete decoded value before replacing an attribute.
+// Unsupported indexes set ReadWriteDenied; malformed values set UnmatchedType.
+func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return dlmserrors.ErrInvalidAttributeIndex
+	}
+	next := *g
+	if err := next.setLegacyValue(settings, e); err != nil {
+		e.Error = enums.ErrorCodeUnmatchedType
+		return err
+	}
+	*g = next
+	return nil
+}
+
+// GetMaxSupportedVersion returns the sole supported class version.
+func (g *GXDLMSPrimeNbOfdmPlcMacNetworkAdministrationData) GetMaxSupportedVersion() int { return 0 }

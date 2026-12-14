@@ -1,38 +1,31 @@
-﻿package enums
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package enums
 
 import (
 	"fmt"
@@ -45,8 +38,53 @@ import (
 type ObjectType int
 
 const (
+	// ObjectTypeSmtpSetup is the C#-style spelling of SMTP interface class 46.
+	//
+	// Deprecated: Use ObjectTypeSMTPSetup.
+	ObjectTypeSmtpSetup ObjectType = ObjectTypeSMTPSetup
+
+	// ObjectTypeMeasurementDataMonitoring identifies the MeasurementDataMonitoring COSEM interface class.
+	ObjectTypeMeasurementDataMonitoring ObjectType = 66
+	// ObjectTypeSensorManager identifies the SensorManager COSEM interface class.
+	ObjectTypeSensorManager ObjectType = 67
+	// ObjectTypeWiSunSetup identifies the WiSunSetup COSEM interface class.
+	ObjectTypeWiSunSetup ObjectType = 95
+	// ObjectTypeWiSunDiagnostic identifies the WiSunDiagnostic COSEM interface class.
+	ObjectTypeWiSunDiagnostic ObjectType = 96
+	// ObjectTypeRplDiagnostic identifies the RplDiagnostic COSEM interface class.
+	ObjectTypeRplDiagnostic ObjectType = 97
+	// ObjectTypeMplDiagnostic identifies the MplDiagnostic COSEM interface class.
+	ObjectTypeMplDiagnostic ObjectType = 98
+	// ObjectTypeZigBeeTunnelSetup identifies the ZigBeeTunnelSetup COSEM interface class.
+	ObjectTypeZigBeeTunnelSetup ObjectType = 105
+	// ObjectTypeSchcLpwanSetup identifies the SchcLpwanSetup COSEM interface class.
+	ObjectTypeSchcLpwanSetup ObjectType = 126
+	// ObjectTypeSchcLpwanDiagnostic identifies the SchcLpwanDiagnostic COSEM interface class.
+	ObjectTypeSchcLpwanDiagnostic ObjectType = 127
+	// ObjectTypeLoRaWanSetup identifies the LoRaWanSetup COSEM interface class.
+	ObjectTypeLoRaWanSetup ObjectType = 128
+	// ObjectTypeLoRaWanDiagnostic identifies the LoRaWanDiagnostic COSEM interface class.
+	ObjectTypeLoRaWanDiagnostic ObjectType = 129
+	// ObjectTypeIsoIec14908Identification identifies the IsoIec14908Identification COSEM interface class.
+	ObjectTypeIsoIec14908Identification ObjectType = 130
+	// ObjectTypeIsoIec14908ProtocolSetup identifies the IsoIec14908ProtocolSetup COSEM interface class.
+	ObjectTypeIsoIec14908ProtocolSetup ObjectType = 131
+	// ObjectTypeIsoIec14908Status identifies the IsoIec14908Status COSEM interface class.
+	ObjectTypeIsoIec14908Status ObjectType = 132
+	// ObjectTypeIsoIec14908Diagnostic identifies the IsoIec14908Diagnostic COSEM interface class.
+	ObjectTypeIsoIec14908Diagnostic ObjectType = 133
+	// ObjectTypeHsplcMacSetup identifies the HsplcMacSetup COSEM interface class.
+	ObjectTypeHsplcMacSetup ObjectType = 140
+	// ObjectTypeHsplcCpasSetup identifies the HsplcCpasSetup COSEM interface class.
+	ObjectTypeHsplcCpasSetup ObjectType = 141
+	// ObjectTypeHsplcIpSsasSetup identifies the HsplcIpSsasSetup COSEM interface class.
+	ObjectTypeHsplcIpSsasSetup ObjectType = 142
+	// ObjectTypeHsplcHdlcSsasSetup identifies the HsplcHdlcSsasSetup COSEM interface class.
+	ObjectTypeHsplcHdlcSsasSetup ObjectType = 143
+	// ObjectTypeAttestation identifies the Attestation COSEM interface class.
+	ObjectTypeAttestation ObjectType = 170
 	// ObjectTypeNone defines that the default value, no object type is set.
-	ObjectTypeNone ObjectType = iota
+	ObjectTypeNone ObjectType = 0
 	// ObjectTypeActionSchedule defines that the when communicating with a meter, the application may demand periodical
 	// actions. If these actions are not linked to tariffication  = ActivityCalendar
 	// or Schedule, use an object of type ActionSchedule  = 0x16.
@@ -247,8 +285,8 @@ const (
 	// triggered by other objects  = within the same logical device, or from the
 	// outside.
 	ObjectTypeScriptTable = 9
-	// ObjectTypeSMTPSetup defines that the to determine the SMTP protocol settings, use the SMTPSetup object.
-	ObjectTypeSMTPSetup = 2
+	// ObjectTypeSMTPSetup identifies SMTP setup, interface class 46, matching C#.
+	ObjectTypeSMTPSetup = 46
 	// ObjectTypeSpecialDaysTable defines that the with SpecialDaysTable you can determine dates to override a preset behaviour,
 	// for specific days  = data item day_id. SpecialDaysTable works together with
 	// objects of Schedule, or Activity Calendar.
@@ -311,6 +349,46 @@ func ObjectTypeParse(value string) (ObjectType, error) {
 	var ret ObjectType
 	var err error
 	switch {
+	case strings.EqualFold(value, "MeasurementDataMonitoring"):
+		ret = ObjectTypeMeasurementDataMonitoring
+	case strings.EqualFold(value, "SensorManager"):
+		ret = ObjectTypeSensorManager
+	case strings.EqualFold(value, "WiSunSetup"):
+		ret = ObjectTypeWiSunSetup
+	case strings.EqualFold(value, "WiSunDiagnostic"):
+		ret = ObjectTypeWiSunDiagnostic
+	case strings.EqualFold(value, "RplDiagnostic"):
+		ret = ObjectTypeRplDiagnostic
+	case strings.EqualFold(value, "MplDiagnostic"):
+		ret = ObjectTypeMplDiagnostic
+	case strings.EqualFold(value, "ZigBeeTunnelSetup"):
+		ret = ObjectTypeZigBeeTunnelSetup
+	case strings.EqualFold(value, "SchcLpwanSetup"):
+		ret = ObjectTypeSchcLpwanSetup
+	case strings.EqualFold(value, "SchcLpwanDiagnostic"):
+		ret = ObjectTypeSchcLpwanDiagnostic
+	case strings.EqualFold(value, "LoRaWanSetup"):
+		ret = ObjectTypeLoRaWanSetup
+	case strings.EqualFold(value, "LoRaWanDiagnostic"):
+		ret = ObjectTypeLoRaWanDiagnostic
+	case strings.EqualFold(value, "IsoIec14908Identification"):
+		ret = ObjectTypeIsoIec14908Identification
+	case strings.EqualFold(value, "IsoIec14908ProtocolSetup"):
+		ret = ObjectTypeIsoIec14908ProtocolSetup
+	case strings.EqualFold(value, "IsoIec14908Status"):
+		ret = ObjectTypeIsoIec14908Status
+	case strings.EqualFold(value, "IsoIec14908Diagnostic"):
+		ret = ObjectTypeIsoIec14908Diagnostic
+	case strings.EqualFold(value, "HsplcMacSetup"):
+		ret = ObjectTypeHsplcMacSetup
+	case strings.EqualFold(value, "HsplcCpasSetup"):
+		ret = ObjectTypeHsplcCpasSetup
+	case strings.EqualFold(value, "HsplcIpSsasSetup"):
+		ret = ObjectTypeHsplcIpSsasSetup
+	case strings.EqualFold(value, "HsplcHdlcSsasSetup"):
+		ret = ObjectTypeHsplcHdlcSsasSetup
+	case strings.EqualFold(value, "Attestation"):
+		ret = ObjectTypeAttestation
 	case strings.EqualFold(value, "None"):
 		ret = ObjectTypeNone
 	case strings.EqualFold(value, "ActionSchedule"):
@@ -498,6 +576,48 @@ func ObjectTypeParse(value string) (ObjectType, error) {
 func (g ObjectType) String() string {
 	var ret string
 	switch g {
+	case ObjectTypeSMTPSetup:
+		ret = "SmtpSetup"
+	case ObjectTypeMeasurementDataMonitoring:
+		ret = "MeasurementDataMonitoring"
+	case ObjectTypeSensorManager:
+		ret = "SensorManager"
+	case ObjectTypeWiSunSetup:
+		ret = "WiSunSetup"
+	case ObjectTypeWiSunDiagnostic:
+		ret = "WiSunDiagnostic"
+	case ObjectTypeRplDiagnostic:
+		ret = "RplDiagnostic"
+	case ObjectTypeMplDiagnostic:
+		ret = "MplDiagnostic"
+	case ObjectTypeZigBeeTunnelSetup:
+		ret = "ZigBeeTunnelSetup"
+	case ObjectTypeSchcLpwanSetup:
+		ret = "SchcLpwanSetup"
+	case ObjectTypeSchcLpwanDiagnostic:
+		ret = "SchcLpwanDiagnostic"
+	case ObjectTypeLoRaWanSetup:
+		ret = "LoRaWanSetup"
+	case ObjectTypeLoRaWanDiagnostic:
+		ret = "LoRaWanDiagnostic"
+	case ObjectTypeIsoIec14908Identification:
+		ret = "IsoIec14908Identification"
+	case ObjectTypeIsoIec14908ProtocolSetup:
+		ret = "IsoIec14908ProtocolSetup"
+	case ObjectTypeIsoIec14908Status:
+		ret = "IsoIec14908Status"
+	case ObjectTypeIsoIec14908Diagnostic:
+		ret = "IsoIec14908Diagnostic"
+	case ObjectTypeHsplcMacSetup:
+		ret = "HsplcMacSetup"
+	case ObjectTypeHsplcCpasSetup:
+		ret = "HsplcCpasSetup"
+	case ObjectTypeHsplcIpSsasSetup:
+		ret = "HsplcIpSsasSetup"
+	case ObjectTypeHsplcHdlcSsasSetup:
+		ret = "HsplcHdlcSsasSetup"
+	case ObjectTypeAttestation:
+		ret = "Attestation"
 	case ObjectTypeNone:
 		ret = "None"
 	case ObjectTypeActionSchedule:
@@ -624,8 +744,6 @@ func (g ObjectType) String() string {
 		ret = "Schedule"
 	case ObjectTypeScriptTable:
 		ret = "ScriptTable"
-	case ObjectTypeSMTPSetup:
-		ret = "SMTPSetup"
 	case ObjectTypeSpecialDaysTable:
 		ret = "SpecialDaysTable"
 	case ObjectTypeStatusMapping:
@@ -681,6 +799,26 @@ func (g ObjectType) String() string {
 // AllObjectType returns a slice containing all defined ObjectType values.
 func AllObjectType() []ObjectType {
 	return []ObjectType{
+		ObjectTypeMeasurementDataMonitoring,
+		ObjectTypeSensorManager,
+		ObjectTypeWiSunSetup,
+		ObjectTypeWiSunDiagnostic,
+		ObjectTypeRplDiagnostic,
+		ObjectTypeMplDiagnostic,
+		ObjectTypeZigBeeTunnelSetup,
+		ObjectTypeSchcLpwanSetup,
+		ObjectTypeSchcLpwanDiagnostic,
+		ObjectTypeLoRaWanSetup,
+		ObjectTypeLoRaWanDiagnostic,
+		ObjectTypeIsoIec14908Identification,
+		ObjectTypeIsoIec14908ProtocolSetup,
+		ObjectTypeIsoIec14908Status,
+		ObjectTypeIsoIec14908Diagnostic,
+		ObjectTypeHsplcMacSetup,
+		ObjectTypeHsplcCpasSetup,
+		ObjectTypeHsplcIpSsasSetup,
+		ObjectTypeHsplcHdlcSsasSetup,
+		ObjectTypeAttestation,
 		ObjectTypeNone,
 		ObjectTypeActionSchedule,
 		ObjectTypeActivityCalendar,
@@ -771,3 +909,6 @@ func AllObjectType() []ObjectType {
 		ObjectTypeTariffPlan,
 	}
 }
+
+// ObjectTypeIec61334432LlcSetup is the IEC 61334-4-32 LLC setup class.
+const ObjectTypeIec61334432LlcSetup ObjectType = ObjectTypeIec61334_4_32LlcSetup

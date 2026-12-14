@@ -1,40 +1,40 @@
-package manufacturersettings
-
 // --------------------------------------------------------------------------
+// Gurux Ltd
 //
-//	Gurux Ltd
+// Copyright (c) Gurux Ltd.
 //
-// Filename:        $HeadURL$
+// This file is part of Gurux Device Framework.
 //
-// Version:         $Revision$,
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-//	$Date$
-//	$Author$
+// This software is available under either of the following licenses:
 //
-// # Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-// ---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//	DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-// ---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package manufacturersettings
 
 import "github.com/Gurux/gxdlms-go/enums"
 
+// GXOBISCode describes a manufacturer-specific COSEM object and its attributes.
+type GXOBISCode = GXObisCode
+
+// GXObisCode preserves the original type identity for existing callers.
+//
+// Deprecated: Use [GXOBISCode].
 type GXObisCode struct {
 	// Attribute index.
 	AttributeIndex int
@@ -45,11 +45,12 @@ type GXObisCode struct {
 	// Description of the OBIS item.
 	Description string
 
-	// All meters are not supporting Association view.
-	//          If OBIS code is wanted to added by default set append to true.
+	// Append includes the object even when the meter omits its association view.
 	Append bool
 
-	// UI data type. This is obsolete. Use ObjectType instead.
+	// UIDataType retains legacy display metadata.
+	//
+	// Deprecated: Use ObjectType.
 	UIDataType string
 
 	// Object type.
@@ -58,15 +59,22 @@ type GXObisCode struct {
 	// Object version.
 	Version uint8
 
-	// object attribute collection.
+	// Attributes contains manufacturer-specific attribute overrides.
 	Attributes GXAttributeCollection
 }
 
-// Constructor.
-func NewGXObisCode(ln string, objectType enums.ObjectType, description string) *GXObisCode {
-	return &GXObisCode{
+// NewGXOBISCode describes an object with the supplied logical name and class.
+func NewGXOBISCode(ln string, objectType enums.ObjectType, description string) *GXOBISCode {
+	return &GXOBISCode{
 		LogicalName: ln,
 		ObjectType:  objectType,
 		Description: description,
 	}
+}
+
+// NewGXObisCode creates a manufacturer-specific object definition.
+//
+// Deprecated: Use [NewGXOBISCode].
+func NewGXObisCode(ln string, objectType enums.ObjectType, description string) *GXObisCode {
+	return NewGXOBISCode(ln, objectType, description)
 }

@@ -1,4 +1,4 @@
-﻿package enums
+package enums
 
 //
 // --------------------------------------------------------------------------
@@ -44,6 +44,7 @@ import (
 // PlcMacSubframes enumerates the sequence number of MAC sub frames.
 type PlcMacSubframes int
 
+// Values for PlcMacSubframes.
 const (
 	PlcMacSubframesOne   PlcMacSubframes = 0x6C6C
 	PlcMacSubframesTwo   PlcMacSubframes = 0x3A3A

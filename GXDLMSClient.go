@@ -1,38 +1,31 @@
-package dlms
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package dlms
 
 import (
 	"bytes"
@@ -109,7 +102,7 @@ type GXDLMSClient struct {
 	// This collection is used when reading the Association View from the meter
 	// to provide descriptions for objects. Custom OBIS codes can define manufacturer-specific
 	// or non-standard objects. If not set, descriptions for custom objects will be empty.
-	CustomObisCodes manufacturersettings.GXObisCodeCollection
+	CustomObisCodes manufacturersettings.GXOBISCodeCollection
 
 	// If protected release is used release is including a ciphered xDLMS Initiate request.
 	// New DLMS Conformance Tests tests expect protected release.
@@ -117,7 +110,7 @@ type GXDLMSClient struct {
 	UseProtectedRelease bool
 }
 
-// Gets the DLMS settings object containing all communication parameters.
+// Settings gets the DLMS settings object containing all communication parameters.
 func (g *GXDLMSClient) Settings() *settings.GXDLMSSettings {
 	return g.settings
 }
@@ -134,7 +127,7 @@ func (g *GXDLMSClient) ManufacturerID() string {
 // exactly 3 characters. This identifier is standardized by the DLMS User Association.
 func (g *GXDLMSClient) SetManufacturerID(value string) error {
 	if value != "" && len(value) != 3 {
-		return errors.New("Manufacturer ID is 3 chars long string")
+		return errors.New("manufacturer ID is 3 chars long string")
 	}
 	g.manufacturerID = value
 	return nil
@@ -268,7 +261,7 @@ func (g *GXDLMSClient) UserId() int {
 // Value -1 indicates that user ID is not used.
 func (g *GXDLMSClient) SetUserId(value int) error {
 	if value < -1 || value > 255 {
-		return errors.New("Invalid user Id.")
+		return errors.New("invalid user Id")
 	}
 	g.settings.UserID = value
 	return nil
@@ -347,7 +340,9 @@ func (g *GXDLMSClient) GbtWindowSize() uint8 {
 
 // SetGbtWindowSize sets the maximum GBT window size.
 func (g *GXDLMSClient) SetGbtWindowSize(value uint8) error {
-	g.settings.SetGbtWindowSize(value)
+	if err := g.settings.SetGbtWindowSize(value); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -460,7 +455,9 @@ func (g *GXDLMSClient) ChallengeSize() uint8 {
 // SetChallengeSize sets the challenge Size.
 // Random challenge is used if value is zero.
 func (g *GXDLMSClient) SetChallengeSize(value uint8) error {
-	g.settings.SetChallengeSize(value)
+	if err := g.settings.SetChallengeSize(value); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -509,7 +506,9 @@ func (g *GXDLMSClient) InvokeID() byte {
 
 // SetInvokeID sets the invoke ID.
 func (g *GXDLMSClient) SetInvokeID(value byte) error {
-	g.settings.SetInvokeID(value)
+	if err := g.settings.SetInvokeID(value); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -594,7 +593,7 @@ func (g *GXDLMSClient) ConnectionState() enums.ConnectionState {
 	return g.settings.Connected
 }
 
-// Is authentication Required.
+// IsAuthenticationRequired reports whether authentication is required.
 func (g *GXDLMSClient) IsAuthenticationRequired() bool {
 	return g.isAuthenticationRequired
 }
@@ -652,7 +651,12 @@ func createDLMSObject(settings *settings.GXDLMSSettings,
 		return nil, err
 	}
 	if obj != nil {
-		updateObjectData(obj, type_, Version, accessRights.(types.GXStructure), lnVersion)
+		if accessRights != nil {
+			updateObjectData(obj, type_, Version, accessRights.(types.GXStructure), lnVersion)
+		} else if Version != nil {
+			// SN object lists carry the version but define rights separately.
+			obj.Base().Version = Version.(uint8)
+		}
 	}
 	return obj, nil
 }
@@ -674,7 +678,7 @@ func updateObjectData(
 			obj.Base().SetAccess(pos+1, enums.AccessModeNoAccess)
 		}
 		for pos := 0; pos != obj.GetMethodCount(); pos++ {
-			obj.Base().SetMethodAccess(pos+1, enums.MethodAccessModeNoAccess)
+			_ = obj.Base().SetMethodAccess(pos+1, enums.MethodAccessModeNoAccess)
 		}
 	} else {
 		for pos := 0; pos != obj.GetAttributeCount(); pos++ {
@@ -737,7 +741,7 @@ func updateObjectData(
 				}
 				if id > 0 {
 					if lnVersion < 3 {
-						obj.Base().SetMethodAccess(id, enums.MethodAccessMode(tmp))
+						_ = obj.Base().SetMethodAccess(id, enums.MethodAccessMode(tmp))
 					} else {
 						obj.Base().SetMethodAccess3(id, enums.MethodAccessMode3(tmp))
 					}
@@ -760,7 +764,7 @@ func (g *GXDLMSClient) parseSNObjects(buff *types.GXByteBuffer,
 	}
 	// Check that data is in the array
 	if size != 0x01 {
-		return nil, errors.New("Invalid response.")
+		return nil, errors.New("invalid response")
 	}
 	items := objects.GXDLMSObjectCollection{}
 	cnt, err := types.GetObjectCount(buff)
@@ -777,12 +781,12 @@ func (g *GXDLMSClient) parseSNObjects(buff *types.GXByteBuffer,
 		if err != nil {
 			return nil, err
 		}
-		objects := ret.(types.GXArray)
+		objects, ok := ret.(types.GXStructure)
 		info.Clear()
-		if len(objects) != 4 {
-			return nil, errors.New("Invalid structure format.")
+		if !ok || len(objects) != 4 {
+			return nil, errors.New("invalid structure format")
 		}
-		baseName := objects[0].(int8)
+		baseName := objects[0].(int16)
 		ot := objects[1].(uint16)
 		comp, err := createDLMSObject(g.settings, ot, objects[2], baseName, objects[3], nil, 2)
 		if err != nil {
@@ -808,7 +812,7 @@ func (g *GXDLMSClient) parseLNObjects(buff *types.GXByteBuffer,
 	}
 	// Check that data is in the array.
 	if size != 0x01 {
-		return nil, errors.New("Invalid response.")
+		return nil, errors.New("invalid response")
 	}
 	// get object count
 	cnt, err := types.GetObjectCount(buff)
@@ -829,7 +833,7 @@ func (g *GXDLMSClient) parseLNObjects(buff *types.GXByteBuffer,
 		}
 		objects := d.(types.GXStructure)
 		if len(objects) != 4 {
-			return nil, errors.New("Invalid structure format.")
+			return nil, errors.New("invalid structure format")
 		}
 		objectCnt++
 		ot := objects[0].(uint16)
@@ -844,7 +848,9 @@ func (g *GXDLMSClient) parseLNObjects(buff *types.GXByteBuffer,
 		}
 	}
 	objectCnt = 0
-	buff.SetPosition(pos)
+	if err := buff.SetPosition(pos); err != nil {
+		return nil, err
+	}
 	for buff.Position() != buff.Size() && cnt != objectCnt {
 		info.Clear()
 		ret, err := internal.GetData(g.settings, buff, &info)
@@ -853,7 +859,7 @@ func (g *GXDLMSClient) parseLNObjects(buff *types.GXByteBuffer,
 		}
 		objects := ret.(types.GXStructure)
 		if len(objects) != 4 {
-			return nil, errors.New("Invalid structure format.")
+			return nil, errors.New("invalid structure format")
 		}
 		objectCnt++
 		ot := objects[0].(uint16)
@@ -882,7 +888,21 @@ func (g *GXDLMSClient) parseLNObjects(buff *types.GXByteBuffer,
 	return items, nil
 }
 
-// Method returns the generate Method (Action) request.
+// shortNameValue preserves the wire bits of signed COSEM short names while
+// accepting the unsigned representation used by the low-level request APIs.
+func shortNameValue(name any) (uint16, error) {
+	switch value := name.(type) {
+	case int16:
+		return uint16(value), nil
+	case uint16:
+		return value, nil
+	default:
+		return 0, gxcommon.ErrInvalidArgument
+	}
+}
+
+// Method2 generates a Method (Action) request. For short-name referencing,
+// name must be an int16 or uint16; other types return gxcommon.ErrInvalidArgument.
 //
 // Parameters:
 //
@@ -954,7 +974,10 @@ func (g *GXDLMSClient) Method2(name any,
 		if index > count {
 			return nil, gxcommon.ErrInvalidArgument
 		}
-		sn := name.(uint16)
+		sn, err := shortNameValue(name)
+		if err != nil {
+			return nil, err
+		}
 		index = (ind + (index-1)*0x8)
 		sn = sn + uint16(index)
 		err = attributeDescriptor.SetUint16(sn)
@@ -970,9 +993,10 @@ func (g *GXDLMSClient) Method2(name any,
 		}
 		return getSnMessages(NewGXDLMSSNParameters(g.settings, enums.CommandWriteRequest, 1, byte(constants.VariableAccessSpecificationVariableName), &attributeDescriptor, &data))
 	}
-	return nil, nil
 }
 
+// Write2 generates an attribute write request. For short-name referencing,
+// name must be an int16 or uint16; other types return gxcommon.ErrInvalidArgument.
 func (g *GXDLMSClient) Write2(name any, value any, type_ enums.DataType, objectType enums.ObjectType, index int, mode int) ([][]byte, error) {
 	g.settings.ResetBlockIndex()
 	if type_ == enums.DataTypeNone && value != nil {
@@ -981,7 +1005,7 @@ func (g *GXDLMSClient) Write2(name any, value any, type_ enums.DataType, objectT
 			return nil, err
 		}
 		if type_ == enums.DataTypeNone {
-			return nil, errors.New("Invalid parameter. Unknown value type.")
+			return nil, errors.New("invalid parameter. Unknown value type")
 		}
 	}
 	attributeDescriptor := types.GXByteBuffer{}
@@ -1023,7 +1047,10 @@ func (g *GXDLMSClient) Write2(name any, value any, type_ enums.DataType, objectT
 		}
 	} else {
 		// Add name.
-		sn := name.(uint16)
+		sn, err := shortNameValue(name)
+		if err != nil {
+			return nil, err
+		}
 		sn = sn + uint16(((index - 1) * 8))
 		err = attributeDescriptor.SetUint16(sn)
 		if err != nil {
@@ -1034,11 +1061,13 @@ func (g *GXDLMSClient) Write2(name any, value any, type_ enums.DataType, objectT
 			return nil, err
 		}
 		p := NewGXDLMSSNParameters(g.settings, enums.CommandWriteRequest, 1, byte(constants.VariableAccessSpecificationVariableName), &attributeDescriptor, &data)
-		reply, err = getSnMessages(p)
+		return getSnMessages(p)
 	}
 	return reply, err
 }
 
+// Read2 generates an attribute read request. For short-name referencing,
+// name must be an int16 or uint16; other types return gxcommon.ErrInvalidArgument.
 func (g *GXDLMSClient) Read2(name any, objectType enums.ObjectType, attributeOrdinal int, data *types.GXByteBuffer, mode int) ([][]byte, error) {
 	if attributeOrdinal < 0 {
 		return nil, gxcommon.ErrInvalidArgument
@@ -1081,7 +1110,10 @@ func (g *GXDLMSClient) Read2(name any, objectType enums.ObjectType, attributeOrd
 		reply, err = getLnMessages(p)
 	} else {
 		var requestType byte
-		sn := name.(uint16)
+		sn, err := shortNameValue(name)
+		if err != nil {
+			return nil, err
+		}
 		sn = sn + uint16(((attributeOrdinal - 1) * 8))
 		err = attributeDescriptor.SetUint16(sn)
 		if err != nil {
@@ -1094,7 +1126,7 @@ func (g *GXDLMSClient) Read2(name any, objectType enums.ObjectType, attributeOrd
 			requestType = uint8(constants.VariableAccessSpecificationVariableName)
 		}
 		p := NewGXDLMSSNParameters(g.settings, enums.CommandReadRequest, 1, requestType, &attributeDescriptor, data)
-		reply, err = getSnMessages(p)
+		return getSnMessages(p)
 	}
 	if err != nil {
 		return nil, err
@@ -1130,7 +1162,7 @@ func (g *GXDLMSClient) SNRMRequest() ([]byte, error) {
 	return g.SNRMRequestForce(false)
 }
 
-// SNRMRequest returns the generates SNRM request.
+// SNRMRequestForce builds an SNRM request.
 // his method is used to generate send SNRMRequest.
 // Before the SNRM request can be generated, at least the following
 // properties must be set:
@@ -1184,12 +1216,16 @@ func (g *GXDLMSClient) SNRMRequestForce(forceParameters bool) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		appendHdlcParameter(data, uint16(maxInfoTX))
+		if err := appendHdlcParameter(data, uint16(maxInfoTX)); err != nil {
+			return nil, err
+		}
 		err = data.SetUint8(uint8(internal.HDLCInfoMaxInfoRX))
 		if err != nil {
 			return nil, err
 		}
-		appendHdlcParameter(data, uint16(maxInfoRX))
+		if err := appendHdlcParameter(data, uint16(maxInfoRX)); err != nil {
+			return nil, err
+		}
 		err = data.SetUint8(uint8(internal.HDLCInfoWindowSizeTX))
 		if err != nil {
 			return nil, err
@@ -1252,7 +1288,7 @@ func (g *GXDLMSClient) AARQRequest() ([][]byte, error) {
 		return nil, nil
 	}
 	if g.ProposedConformance() == enums.ConformanceNone {
-		return nil, errors.New("Invalid conformance.")
+		return nil, errors.New("invalid conformance")
 	}
 	g.settings.Closing = false
 	g.initializePduSize = g.MaxReceivePDUSize()
@@ -1268,9 +1304,13 @@ func (g *GXDLMSClient) AARQRequest() ([][]byte, error) {
 	}
 	g.settings.SetStoCChallenge(nil)
 	if g.AutoIncreaseInvokeID() {
-		g.settings.SetInvokeID(0)
+		if err := g.settings.SetInvokeID(0); err != nil {
+			return nil, err
+		}
 	} else {
-		g.settings.SetInvokeID(1)
+		if err := g.settings.SetInvokeID(1); err != nil {
+			return nil, err
+		}
 	}
 	g.settings.EphemeralBlockCipherKey = nil
 	g.settings.EphemeralBroadcastBlockCipherKey = nil
@@ -1322,7 +1362,7 @@ func (g *GXDLMSClient) ParseAAREResponse(reply *types.GXByteBuffer) error {
 		g.settings.Connected |= enums.ConnectionStateDlms
 	}
 	if g.DLMSVersion() != 6 {
-		return errors.New("Invalid DLMS version number.")
+		return errors.New("invalid DLMS version number")
 	}
 	return nil
 }
@@ -1348,7 +1388,7 @@ func (g *GXDLMSClient) GetApplicationAssociationRequestWithLogicalName(ln string
 	if g.settings.Authentication != enums.AuthenticationHighECDSA &&
 		g.settings.Authentication != enums.AuthenticationHighGMAC &&
 		len(g.settings.Password) == 0 {
-		return nil, errors.New("Password is invalid.")
+		return nil, errors.New("password is invalid")
 	}
 	g.settings.ResetBlockIndex()
 	var err error
@@ -1365,9 +1405,10 @@ func (g *GXDLMSClient) GetApplicationAssociationRequestWithLogicalName(ln string
 		return g.Method2(0xFA00, enums.ObjectTypeAssociationShortName, 8, challenge, enums.DataTypeOctetString, 0)
 	}
 	var pw []byte
-	if g.settings.Authentication == enums.AuthenticationHighGMAC {
+	switch g.settings.Authentication {
+	case enums.AuthenticationHighGMAC:
 		pw = g.settings.Cipher.SystemTitle()
-	} else if g.settings.Authentication == enums.AuthenticationHighSHA256 {
+	case enums.AuthenticationHighSHA256:
 		tmp := types.GXByteBuffer{}
 		err = tmp.Set(g.settings.Password)
 		if err != nil {
@@ -1390,7 +1431,7 @@ func (g *GXDLMSClient) GetApplicationAssociationRequestWithLogicalName(ln string
 			return nil, err
 		}
 		pw = tmp.Array()
-	} else if g.settings.Authentication == enums.AuthenticationHighECDSA {
+	case enums.AuthenticationHighECDSA:
 		/*TODO:
 		if g.settings.Cipher.SigningKeyPair() == nil {
 		Settings.Cipher.SigningKeyPair = types.NewGXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey](
@@ -1425,7 +1466,7 @@ func (g *GXDLMSClient) GetApplicationAssociationRequestWithLogicalName(ln string
 			return nil, err
 		}
 		pw = tmp.Array()
-	} else {
+	default:
 		pw = g.settings.Password
 	}
 	challenge, err = settings.Secure(g.settings, g.settings.Cipher, g.settings.Cipher.InvocationCounter(),
@@ -1434,7 +1475,9 @@ func (g *GXDLMSClient) GetApplicationAssociationRequestWithLogicalName(ln string
 		return nil, err
 	}
 	if g.settings.Cipher != nil {
-		g.settings.Cipher.SetInvocationCounter(g.settings.Cipher.InvocationCounter() + 1)
+		if err := g.settings.Cipher.SetInvocationCounter(g.settings.Cipher.InvocationCounter() + 1); err != nil {
+			return nil, err
+		}
 	}
 	if g.UseLogicalNameReferencing() {
 		if ln == "" {
@@ -1461,7 +1504,7 @@ func (g *GXDLMSClient) ParseApplicationAssociationResponse(reply *types.GXByteBu
 		if value != nil {
 			if g.settings.Authentication == enums.AuthenticationHighECDSA {
 				if g.settings.Cipher.SigningKeyPair() == nil {
-					return errors.New("SigningKeyPair is empty.")
+					return errors.New("signingKeyPair is empty")
 				}
 
 				tmp2 := types.GXByteBuffer{}
@@ -1492,15 +1535,18 @@ func (g *GXDLMSClient) ParseApplicationAssociationResponse(reply *types.GXByteBu
 			} else {
 				var secret []byte
 				var ic uint32
-				if g.settings.Authentication == enums.AuthenticationHighGMAC {
+				switch g.settings.Authentication {
+				case enums.AuthenticationHighGMAC:
 					secret = g.settings.SourceSystemTitle()
 					bb := types.NewGXByteBufferWithData(value.([]byte))
-					bb.Uint8()
+					if _, err := bb.Uint8(); err != nil {
+						return err
+					}
 					ic, err = bb.Uint32()
 					if err != nil {
 						return err
 					}
-				} else if g.settings.Authentication == enums.AuthenticationHighSHA256 {
+				case enums.AuthenticationHighSHA256:
 					tmp2 := types.GXByteBuffer{}
 					err = tmp2.Set(g.settings.Password)
 					if err != nil {
@@ -1523,20 +1569,20 @@ func (g *GXDLMSClient) ParseApplicationAssociationResponse(reply *types.GXByteBu
 						return err
 					}
 					secret = tmp2.Array()
-				} else {
+				default:
 					secret = g.settings.Password
 				}
 				tmp, err := settings.Secure(g.settings, g.settings.Cipher, ic, g.settings.CtoSChallenge(), secret)
 				if err != nil {
 					return err
 				}
-				equals = bytes.Compare(value.([]byte), tmp) == 0
+				equals = bytes.Equal(value.([]byte), tmp)
 			}
 			g.settings.Connected |= enums.ConnectionStateDlms
 		}
 		if !equals {
 			g.settings.Connected &= ^enums.ConnectionStateDlms
-			return errors.New("Invalid password. Server to Client challenge do not match.")
+			return errors.New("invalid password. Server to Client challenge do not match")
 		}
 	}
 	return err
@@ -1601,7 +1647,9 @@ func (g *GXDLMSClient) ReleaseRequest2(force bool) ([][]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		g.settings.SetMaxPduSize(g.initializePduSize)
+		if err := g.settings.SetMaxPduSize(g.initializePduSize); err != nil {
+			return nil, err
+		}
 		g.settings.NegotiatedConformance = g.settings.ProposedConformance
 		err = generateUserInformation(g.settings, g.settings.Cipher, nil, &buff)
 		if err != nil {
@@ -1609,7 +1657,9 @@ func (g *GXDLMSClient) ReleaseRequest2(force bool) ([][]byte, error) {
 		}
 		// Increase IC.
 		if g.settings.IsCiphered(false) {
-			g.settings.Cipher.SetInvocationCounter(g.settings.Cipher.InvocationCounter() + 1)
+			if err := g.settings.Cipher.SetInvocationCounter(g.settings.Cipher.InvocationCounter() + 1); err != nil {
+				return nil, err
+			}
 		}
 		err = buff.SetUint8At(0, uint8((buff.Size() - 1)))
 		if err != nil {
@@ -1628,8 +1678,12 @@ func (g *GXDLMSClient) ReleaseRequest2(force bool) ([][]byte, error) {
 	}
 	g.settings.Connected &= ^enums.ConnectionStateDlms
 	g.settings.Closing = true
-	g.SetMaxReceivePDUSize(g.initializePduSize)
-	g.SetCtoSChallenge(g.initializeChallenge)
+	if err := g.SetMaxReceivePDUSize(g.initializePduSize); err != nil {
+		return nil, err
+	}
+	if err := g.SetCtoSChallenge(g.initializeChallenge); err != nil {
+		return nil, err
+	}
 	return reply, nil
 }
 
@@ -1639,13 +1693,15 @@ func (g *GXDLMSClient) ReleaseRequest2(force bool) ([][]byte, error) {
 //
 //	value: Release request from the meter.
 func (g *GXDLMSClient) ParseRelease(value *types.GXByteBuffer) error {
-	value.SetPosition(0)
+	if err := value.SetPosition(0); err != nil {
+		return err
+	}
 	ret, err := value.Uint8()
 	if err != nil {
 		return err
 	}
 	if ret != uint8(enums.CommandReleaseResponse) {
-		return errors.New("Invalid release response.")
+		return errors.New("invalid release response")
 	}
 	len_, err := types.GetObjectCount(value)
 	if err != nil {
@@ -1660,16 +1716,18 @@ func (g *GXDLMSClient) ParseRelease(value *types.GXByteBuffer) error {
 		return err
 	}
 	if ret != 0x80 {
-		return errors.New("Invalid release response.")
+		return errors.New("invalid release response")
 	}
-	value.Uint8()
+	if _, err := value.Uint8(); err != nil {
+		return err
+	}
 	if value.Available() != 0 {
 		ret, err := value.Uint8()
 		if err != nil {
 			return err
 		}
 		if ret != 0xBE {
-			return errors.New("Invalid release response.")
+			return errors.New("invalid release response")
 		}
 		_, err = parsePDU2(g.settings, g.settings.Cipher, value, nil)
 		if err != nil {
@@ -1677,10 +1735,10 @@ func (g *GXDLMSClient) ParseRelease(value *types.GXByteBuffer) error {
 		}
 
 		if g.initializePduSize != g.settings.MaxPduSize() {
-			return errors.New("Invalid release response.")
+			return errors.New("invalid release response")
 		}
 		if g.ProposedConformance() != g.NegotiatedConformance() {
-			return errors.New("Invalid release response.")
+			return errors.New("invalid release response")
 		}
 	}
 	return err
@@ -1695,7 +1753,7 @@ func (g *GXDLMSClient) DisconnectRequest() ([]byte, error) {
 	return g.DisconnectRequest2(false)
 }
 
-// DisconnectRequest returns the generates a disconnect request.
+// DisconnectRequest2 builds a disconnect request.
 //
 // Returns:
 //
@@ -1720,12 +1778,22 @@ func (g *GXDLMSClient) DisconnectRequest2(force bool) ([]byte, error) {
 		ret = ret2[0]
 	}
 	if useHdlc(g.settings.InterfaceType) {
-		g.HdlcSettings().SetMaxInfoTX(g.initializeMaxInfoTX)
-		g.HdlcSettings().SetMaxInfoRX(g.initializeMaxInfoRX)
-		g.HdlcSettings().SetWindowSizeTX(g.initializeWindowSizeTX)
-		g.HdlcSettings().SetWindowSizeRX(g.initializeWindowSizeRX)
+		if err := g.HdlcSettings().SetMaxInfoTX(g.initializeMaxInfoTX); err != nil {
+			return nil, err
+		}
+		if err := g.HdlcSettings().SetMaxInfoRX(g.initializeMaxInfoRX); err != nil {
+			return nil, err
+		}
+		if err := g.HdlcSettings().SetWindowSizeTX(g.initializeWindowSizeTX); err != nil {
+			return nil, err
+		}
+		if err := g.HdlcSettings().SetWindowSizeRX(g.initializeWindowSizeRX); err != nil {
+			return nil, err
+		}
 	}
-	g.SetMaxReceivePDUSize(g.initializePduSize)
+	if err := g.SetMaxReceivePDUSize(g.initializePduSize); err != nil {
+		return nil, err
+	}
 	g.settings.Connected = enums.ConnectionStateNone
 	g.settings.ResetFrameSequence()
 	g.settings.Closing = true
@@ -1746,7 +1814,7 @@ func (g *GXDLMSClient) DisconnectRequest2(force bool) ([]byte, error) {
 func (g *GXDLMSClient) ParseObjects(data *types.GXByteBuffer,
 	ignoreInactiveObjects bool) (objects.GXDLMSObjectCollection, error) {
 	if data == nil || data.Size() == 0 {
-		return nil, errors.New("ParseObjects failed. Invalid parameter.")
+		return nil, errors.New("parseObjects failed. Invalid parameter")
 	}
 	var err error
 	var objects_ objects.GXDLMSObjectCollection
@@ -1781,48 +1849,19 @@ func (g *GXDLMSClient) ParseObjects(data *types.GXByteBuffer,
 	return objects_, nil
 }
 
-// ParsePushObjects returns the collection of push objects.
-//
-// Parameters:
-//
-//	data: Received data.
-//
-// Returns:
-//
-//	Array of objects and called indexes.
+// ParsePushObjects resolves capture descriptors against the client collection.
+// It accepts decoded A-XDR structures and legacy slices. Invalid descriptors
+// return an error without adding objects to the client collection.
 func (g *GXDLMSClient) ParsePushObjects(data []any) ([]*types.GXKeyValuePair[objects.IGXDLMSBase, int], error) {
-	objects_ := []*types.GXKeyValuePair[objects.IGXDLMSBase, int]{}
-	if data != nil {
-		c := NewGXDLMSConverter(g.Standard())
-		for _, item := range data {
-			it := item.([]any)
-			classID := it[0].(uint16)
-			if classID > 0 {
-				ret, err := ToLogicalName(it[1].([]byte))
-				if err != nil {
-					return nil, err
-				}
-				comp := g.Objects().FindByLN(enums.ObjectType(classID), ret)
-				if comp == nil {
-					comp, err = createDLMSObject(g.settings, classID, 0, 0, it[1], nil, 2)
-					if err != nil {
-						return nil, err
-					}
-					c.UpdateOBISCodeInformation(comp)
-				}
-				if comp != nil {
-					objects_ = append(objects_, types.NewGXKeyValuePair(comp, it[2].(int)))
-				} else {
-					ret, err := helpers.ToLogicalName(it[1].([]byte))
-					if err != nil {
-						return nil, err
-					}
-					log.Println("Unknown object : %d %d", classID, ret)
-				}
-			}
-		}
+	items, _, err := resolvePushObjects(data, *g.Objects(), g.Standard())
+	if err != nil {
+		return nil, err
 	}
-	return objects_, nil
+	result := make([]*NotificationAttribute, len(items))
+	for i := range items {
+		result[i] = &items[i]
+	}
+	return result, nil
 }
 
 // UpdateValue returns the get Value from byte array received from the meter.
@@ -1866,13 +1905,18 @@ func (g *GXDLMSClient) UpdateValue(target objects.IGXDLMSBase,
 	return target.GetValues()[attributeIndex-1], nil
 }
 
-// UpdateValues updates the list values.
+// UpdateValues applies values in order. A count mismatch fails before any
+// writes. Conversion or device errors leave preceding updates in place.
 //
 // Parameters:
 //
 //	list: COSEM objects to update.
 //	values: Received values.
 func (g *GXDLMSClient) UpdateValues(list []types.GXKeyValuePair[objects.IGXDLMSBase, int], values []any) error {
+	if len(list) != len(values) {
+		return enums.ErrorCodeUnmatchedType
+	}
+
 	var err error
 	pos := 0
 	for _, it := range list {
@@ -1891,6 +1935,9 @@ func (g *GXDLMSClient) UpdateValues(list []types.GXKeyValuePair[objects.IGXDLMSB
 		err := it.Key.SetValue(g.settings, e)
 		if err != nil {
 			return err
+		}
+		if e.Error != 0 {
+			return e.Error
 		}
 		pos++
 	}
@@ -1911,7 +1958,7 @@ func (g *GXDLMSClient) ParseAccessResponse(list []GXDLMSAccessItem, data *types.
 		return err
 	}
 	if cnt != len(list) {
-		return errors.New("List size and values size do not match.")
+		return errors.New("list size and values size do not match")
 	}
 	for _, it := range list {
 		info.Clear()
@@ -1926,10 +1973,12 @@ func (g *GXDLMSClient) ParseAccessResponse(list []GXDLMSAccessItem, data *types.
 		return err
 	}
 	if len(list) != cnt {
-		return errors.New("List size and values size do not match.")
+		return errors.New("list size and values size do not match")
 	}
 	for _, it := range list {
-		data.Uint8()
+		if _, err := data.Uint8(); err != nil {
+			return err
+		}
 		ret, err := data.Uint8()
 		if err != nil {
 			return err
@@ -1945,6 +1994,7 @@ func (g *GXDLMSClient) ParseAccessResponse(list []GXDLMSAccessItem, data *types.
 	return nil
 }
 
+// GetAttributeInfo looks up the settings for an object attribute.
 func (g *GXDLMSClient) GetAttributeInfo(item objects.IGXDLMSBase, index int) *manufacturersettings.GXDLMSAttributeSettings {
 	return item.Base().Attributes.Find(index)
 }
@@ -1997,23 +2047,30 @@ func ChangeType(value *types.GXByteBuffer, type_ enums.DataType, useUtc bool) (a
 	return internal.ChangeType(&settings, value, type_)
 }
 
-// GetObjectsRequest returns the reads the selected object from the device.
-// This method is used to get all registers in the device.
+// GetObjectsRequest builds the default association view request.
 //
-// Returns:
-//
-//	Read request, as byte array.
+// Deprecated: Use [GXDLMSClient.ObjectsRequest].
 func (g *GXDLMSClient) GetObjectsRequest() ([][]byte, error) {
-	return g.GetObjectsRequest2("")
+	return g.ObjectsRequest()
 }
 
-// GetObjectsRequest returns the reads the selected object from the device.
-// This method is used to get all registers in the device.
+// ObjectsRequest builds a read of the default association view. It resets
+// the block index and returns the request frames or a read encoding error.
+func (g *GXDLMSClient) ObjectsRequest() ([][]byte, error) {
+	return g.ObjectsRequestWithLogicalName("")
+}
+
+// GetObjectsRequest2 builds a read of the selected association view.
 //
-// Returns:
-//
-//	Read request, as byte array.
+// Deprecated: Use [GXDLMSClient.ObjectsRequestWithLogicalName].
 func (g *GXDLMSClient) GetObjectsRequest2(ln string) ([][]byte, error) {
+	return g.ObjectsRequestWithLogicalName(ln)
+}
+
+// ObjectsRequestWithLogicalName selects an association by logical name.
+// An empty name selects the default. Short-name sessions use base 0xFA00.
+// It resets the block index and propagates encoding errors.
+func (g *GXDLMSClient) ObjectsRequestWithLogicalName(ln string) ([][]byte, error) {
 	var name any
 	g.settings.ResetBlockIndex()
 	if g.UseLogicalNameReferencing() {
@@ -2100,7 +2157,7 @@ func (g *GXDLMSClient) Read(item objects.IGXDLMSBase, attributeOrdinal int) ([][
 //	Read List request as byte array.
 func (g *GXDLMSClient) ReadList(list []types.GXKeyValuePair[objects.IGXDLMSBase, int]) ([][]byte, error) {
 	if (g.NegotiatedConformance() & enums.ConformanceMultipleReferences) == 0 {
-		return nil, errors.New("Meter doesn't support multiple objects reading with one request.")
+		return nil, errors.New("meter doesn't support multiple objects reading with one request")
 	}
 	if len(list) == 0 {
 		return nil, gxcommon.ErrInvalidArgument
@@ -2145,7 +2202,9 @@ func (g *GXDLMSClient) ReadList(list []types.GXKeyValuePair[objects.IGXDLMSBase,
 			if err != nil {
 				return nil, err
 			}
-			data.Set(ln)
+			if err := data.Set(ln); err != nil {
+				return nil, err
+			}
 			// Attribute ID.
 			err = data.SetUint8(uint8(it.Value))
 			if err != nil {
@@ -2165,9 +2224,13 @@ func (g *GXDLMSClient) ReadList(list []types.GXKeyValuePair[objects.IGXDLMSBase,
 				messages = append(messages, ret...)
 				data.Clear()
 				if len(list)-pos < count {
-					types.SetObjectCount(len(list)-pos, &data)
+					if err := types.SetObjectCount(len(list)-pos, &data); err != nil {
+						return nil, err
+					}
 				} else {
-					types.SetObjectCount(count, &data)
+					if err := types.SetObjectCount(count, &data); err != nil {
+						return nil, err
+					}
 				}
 			}
 		}
@@ -2222,7 +2285,7 @@ func (g *GXDLMSClient) ReadList(list []types.GXKeyValuePair[objects.IGXDLMSBase,
 func (g *GXDLMSClient) WriteList(list []types.GXKeyValuePair[objects.IGXDLMSBase, int]) ([][]byte, error) {
 	var err error
 	if (int(g.NegotiatedConformance()) & int(enums.ConformanceMultipleReferences)) == 0 {
-		return nil, errors.New("Meter doesn't support multiple objects writing with one request.")
+		return nil, errors.New("meter doesn't support multiple objects writing with one request")
 	}
 	if len(list) == 0 {
 		return nil, gxcommon.ErrInvalidArgument
@@ -2255,7 +2318,9 @@ func (g *GXDLMSClient) WriteList(list []types.GXKeyValuePair[objects.IGXDLMSBase
 			if err != nil {
 				return nil, err
 			}
-			data.Set(ln)
+			if err := data.Set(ln); err != nil {
+				return nil, err
+			}
 			err = data.SetUint8(uint8(it.Value))
 			if err != nil {
 				return nil, err
@@ -2361,13 +2426,14 @@ func (g *GXDLMSClient) WriteList(list []types.GXKeyValuePair[objects.IGXDLMSBase
 	return messages, nil
 }
 
-// GetKeepAlive returns the generates the keep alive message.
-// Keepalive message is needed to keep the connection up. Connection is closed if keepalive is not sent in meter's inactivity timeout period.
+// GetKeepAlive builds the association read used to prevent inactivity timeout.
 //
-// Returns:
-//
-//	Returns Keep alive message, as byte array.
-func (g *GXDLMSClient) GetKeepAlive() ([]byte, error) {
+// Deprecated: Use [GXDLMSClient.KeepAlive].
+func (g *GXDLMSClient) GetKeepAlive() ([]byte, error) { return g.KeepAlive() }
+
+// KeepAlive builds an association read for the current referencing mode.
+// It resets the block index and returns the first frame or a request error.
+func (g *GXDLMSClient) KeepAlive() ([]byte, error) {
 	g.settings.ResetBlockIndex()
 	if g.UseLogicalNameReferencing() {
 		ln, err := objects.NewGXDLMSAssociationLogicalName("0.0.40.0.0.255", 0)
@@ -2391,7 +2457,7 @@ func (g *GXDLMSClient) GetKeepAlive() ([]byte, error) {
 	return ret[0], nil
 }
 
-// ReadRowsByEntry returns the read rows by entry.
+// ReadRowsByEntryWithColumns builds a read request for selected rows and columns.
 // Check Conformance because all meters do not support this.
 //
 // Parameters:
@@ -2412,9 +2478,9 @@ func (g *GXDLMSClient) ReadRowsByEntryWithColumns(pg *objects.GXDLMSProfileGener
 	columnEnd := 0
 	pos := 0
 	// If columns are given find indexes.
-	if columns != nil && len(columns) != 0 {
+	if len(columns) != 0 {
 		if len(pg.CaptureObjects) == 0 {
-			return nil, errors.New("Read capture objects first.")
+			return nil, errors.New("read capture objects first")
 		}
 		columnIndex = len(pg.CaptureObjects)
 		columnEnd = 1
@@ -2436,7 +2502,7 @@ func (g *GXDLMSClient) ReadRowsByEntryWithColumns(pg *objects.GXDLMSProfileGener
 				}
 			}
 			if !found {
-				return nil, fmt.Errorf("Invalid column: %s", c.Key.Base().LogicalName())
+				return nil, fmt.Errorf("invalid column: %s", c.Key.Base().LogicalName())
 			}
 		}
 	}
@@ -2459,7 +2525,7 @@ func (g *GXDLMSClient) ReadRowsByEntry(pg *objects.GXDLMSProfileGeneric, index u
 	return g.ReadRowsByEntryWithColumns(pg, index, count, nil)
 }
 
-// ReadRowsByEntry returns the read rows by entry.
+// ReadRowsByEntryWithColumns2 builds a read request for selected rows and columns.
 // Check Conformance because all meters do not support this.
 //
 // Parameters:
@@ -2479,20 +2545,13 @@ func (g *GXDLMSClient) ReadRowsByEntryWithColumns2(pg *objects.GXDLMSProfileGene
 	columnStart uint16,
 	columnEnd uint16) ([][]byte, error) {
 	var err error
-	if index < 0 {
-		return nil, errors.New("index")
-	}
-	if count < 0 {
-		return nil, errors.New("count")
-	}
+
 	if columnStart < 1 {
 		return nil, errors.New("columnStart")
 	}
-	if columnEnd < 0 {
-		return nil, errors.New("columnEnd")
-	}
+
 	if len(pg.CaptureObjects) == 0 {
-		return nil, errors.New("Capture objects not read.")
+		return nil, errors.New("capture objects not read")
 	}
 	pg.Buffer = pg.Buffer[:0]
 	g.settings.ResetBlockIndex()
@@ -2509,7 +2568,9 @@ func (g *GXDLMSClient) ReadRowsByEntryWithColumns2(pg *objects.GXDLMSProfileGene
 	if err != nil {
 		return nil, err
 	}
-	internal.SetData(g.settings, buff, enums.DataTypeUint32, index)
+	if err := internal.SetData(g.settings, buff, enums.DataTypeUint32, index); err != nil {
+		return nil, err
+	}
 	// Add Count
 	if count == 0 {
 		err = internal.SetData(g.settings, buff, enums.DataTypeUint32, count)
@@ -2531,7 +2592,7 @@ func (g *GXDLMSClient) ReadRowsByEntryWithColumns2(pg *objects.GXDLMSProfileGene
 	return g.Read2(pg.Name(), enums.ObjectTypeProfileGeneric, 2, buff, mode)
 }
 
-// ReadRowsByRange returns the read rows by range.
+// ReadRowsByRange2 builds a read request for a time range.
 // Use this method to read Profile Generic table between dates.
 // Check Conformance because all meters do not support this.
 // Some meters return error if there are no data betweens start and end time.
@@ -2592,7 +2653,7 @@ func (g *GXDLMSClient) ReadRowsByRangeWithColumns(pg *objects.GXDLMSProfileGener
 	end types.GXDateTime,
 	columns *[]types.GXKeyValuePair[objects.IGXDLMSBase, objects.GXDLMSCaptureObject]) ([][]byte, error) {
 	if len(pg.CaptureObjects) == 0 {
-		return nil, errors.New("Capture objects not read.")
+		return nil, errors.New("capture objects not read")
 	}
 	var err error
 	pg.Buffer = pg.Buffer[:0]
@@ -2739,7 +2800,7 @@ func (g *GXDLMSClient) ReceiverReady(reply *GXReplyData) ([]byte, error) {
 	return receiverReady(g.settings, reply)
 }
 
-// GetData returns the removes the frame from the packet, and returns DLMS PDU.
+// GetDataFromByteArray removes the frame from the packet, and returns DLMS PDU.
 //
 // Parameters:
 //
@@ -2776,9 +2837,10 @@ func (g *GXDLMSClient) GetData(reply *types.GXByteBuffer, data *GXReplyData, not
 	}
 	if ret && g.translator != nil && data.moreData == enums.RequestTypesNone {
 		if data.Xml() == nil {
-			//TODO:			data.xml = settings.GXDLMSTranslatorStructure{OutputType: g.translator.outputType, OmitXmlNameSpace: g.translator.OmitXmlNameSpace,
-			//				Hex: g.translator.Hex, ShowStringAsHex: g.translator.ShowStringAsHex, Comments: g.translator.Comments, Tags: g.translator.tags}
+			g.translator.ensureTags()
+			data.xml = settings.NewGXDLMSTranslatorStructure(g.translator.outputType, g.translator.OmitXmlNameSpace, g.translator.Hex, g.translator.ShowStringAsHex, g.translator.Comments, g.translator.tags)
 		}
+
 		pos := data.Data.Position()
 		data2 := *data.Data
 		if data.Command() == enums.CommandGetResponse {
@@ -2859,19 +2921,21 @@ func (g *GXDLMSClient) GetData(reply *types.GXByteBuffer, data *GXReplyData, not
 			}
 			data.Data = tmp
 		}
-		data.Data.SetPosition(0)
+		if err := data.Data.SetPosition(0); err != nil {
+			return false, err
+		}
 		if data.Command() == enums.CommandSnrm || data.Command() == enums.CommandUa {
 			data.xml.AppendStartTag(int(data.Command()), "", "", true)
-			if data.Data.Size() != 0 {
-				//TODO: g.translator.PduToXml(data.Xml(), data.Data(), g.translator.OmitXmlDeclaration, g.translator.OmitXmlNameSpace, true, nil)
-			}
+			//TODO: g.translator.PduToXml(data.Xml(), data.Data(), g.translator.OmitXmlDeclaration, g.translator.OmitXmlNameSpace, true, nil)
+
 			data.xml.AppendEndTag(int(data.Command()), true)
 		} else {
-			if data.Data.Size() != 0 {
-				//TODO: g.translator.PduToXml(data.Xml(), data.Data(), g.translator.OmitXmlDeclaration, g.translator.OmitXmlNameSpace, true, nil)
-			}
+			//TODO: g.translator.PduToXml(data.Xml(), data.Data(), g.translator.OmitXmlDeclaration, g.translator.OmitXmlNameSpace, true, nil)
+
 			data.Data = &data2
-			data.Data.SetPosition(pos)
+			if err := data.Data.SetPosition(pos); err != nil {
+				return false, err
+			}
 		}
 	}
 	return ret, nil
@@ -2892,7 +2956,7 @@ func (g *GXDLMSClient) GetValue(data *types.GXByteBuffer, useUtc bool) (any, err
 	return g.GetValueWithType(data, enums.DataTypeNone, useUtc)
 }
 
-// GetValue returns the get value from DLMS byte stream.
+// GetValueWithType returns value from DLMS byte stream.
 //
 // Parameters:
 //
@@ -2933,7 +2997,7 @@ func GetServerAddress(logicalAddress int, physicalAddress int) (int, error) {
 	return GetServerAddressWithAddressSize(logicalAddress, physicalAddress, 0)
 }
 
-// GetServerAddress returns the convert physical address and logical address to server address.
+// GetServerAddressWithAddressSize converts physical address and logical address to server address.
 //
 // Parameters:
 //
@@ -2951,7 +3015,7 @@ func GetServerAddressWithAddressSize(logicalAddress int, physicalAddress int, ad
 	} else if physicalAddress < 0x4000 && logicalAddress < 0x4000 {
 		value = logicalAddress<<14 | physicalAddress
 	} else {
-		return 0, errors.New("Invalid logical or physical address.")
+		return 0, errors.New("invalid logical or physical address")
 	}
 	return value, nil
 }
@@ -2972,7 +3036,7 @@ func GetServerAddressFromSerialNumber(serialNumber uint64, logicalAddress int) (
 	return GetServerAddressFromSerialNumberWithFormula(serialNumber, logicalAddress, "")
 }
 
-// GetServerAddressFromSerialNumber returns the converts meter serial number to server address.
+// GetServerAddressFromSerialNumberWithFormula converts meter serial number to server address.
 // All meters do not use standard formula or support serial number addressing at all.
 //
 // Parameters:
@@ -3037,7 +3101,9 @@ func (g *GXDLMSClient) AccessRequest(time_ *time.Time, list []GXDLMSAccessItem) 
 	mode := 0
 	var err error
 	bb := types.NewGXByteBuffer()
-	types.SetObjectCount(len(list), bb)
+	if err := types.SetObjectCount(len(list), bb); err != nil {
+		return nil, err
+	}
 	for _, it := range list {
 		err = bb.SetUint8(byte(it.Command))
 		if err != nil {
@@ -3051,7 +3117,9 @@ func (g *GXDLMSClient) AccessRequest(time_ *time.Time, list []GXDLMSAccessItem) 
 		if err != nil {
 			return nil, err
 		}
-		bb.Set(ret)
+		if err := bb.Set(ret); err != nil {
+			return nil, err
+		}
 		err = bb.SetUint8(it.Index)
 		if err != nil {
 			return nil, err
@@ -3068,12 +3136,13 @@ func (g *GXDLMSClient) AccessRequest(time_ *time.Time, list []GXDLMSAccessItem) 
 	}
 	dt := time.Now()
 	for _, it := range list {
-		if it.Command == enums.AccessServiceCommandTypeGet {
+		switch it.Command {
+		case enums.AccessServiceCommandTypeGet:
 			err = bb.SetUint8(0)
 			if err != nil {
 				return nil, err
 			}
-		} else if it.Command == enums.AccessServiceCommandTypeSet {
+		case enums.AccessServiceCommandTypeSet:
 			value, err := it.Target.GetValue(g.settings, internal.NewValueEventArgs(g.settings, it.Target, it.Index))
 			if err != nil {
 				return nil, err
@@ -3092,8 +3161,8 @@ func (g *GXDLMSClient) AccessRequest(time_ *time.Time, list []GXDLMSAccessItem) 
 			if err != nil {
 				return nil, err
 			}
-		} else {
-			return nil, errors.New("Invalid command.")
+		default:
+			return nil, errors.New("invalid command")
 		}
 	}
 	p := NewGXDLMSLNParameters(g.settings, 0, enums.CommandAccessRequest, 0xFF, nil, bb, 0xff, enums.CommandNone)
@@ -3102,15 +3171,9 @@ func (g *GXDLMSClient) AccessRequest(time_ *time.Time, list []GXDLMSAccessItem) 
 	return getLnMessages(p)
 }
 
-// ParseReport returns the parse received Information reports and Event notifications.
-//
-// Parameters:
-//
-//	reply: Reply.
-//
-// Returns:
-//
-//	Data notification data.
+// ParseReport applies event and information reports to known objects and
+// returns the decoded value for a data notification. Invalid payloads and
+// attribute errors are returned. The legacy list argument is passed by value.
 func (g *GXDLMSClient) ParseReport(reply *GXReplyData, list []*types.GXKeyValuePair[objects.IGXDLMSBase, int]) (any, error) {
 	var err error
 	if reply.Command() == enums.CommandEventNotification {
@@ -3122,7 +3185,7 @@ func (g *GXDLMSClient) ParseReport(reply *GXReplyData, list []*types.GXKeyValueP
 	} else if reply.Command() == enums.CommandDataNotification {
 		return reply.Value, nil
 	}
-	return nil, errors.New("Invalid command. %s" + reply.Command().String())
+	return nil, errors.ErrUnsupported
 }
 
 // CustomHdlcFrameRequest returns the generates a invalid HDLC frame.
@@ -3138,20 +3201,12 @@ func (g *GXDLMSClient) ParseReport(reply *GXReplyData, list []*types.GXKeyValueP
 //	HDLC frame request, as byte array.
 func (g *GXDLMSClient) CustomHdlcFrameRequest(command uint8, data *types.GXByteBuffer) ([]byte, error) {
 	if !useHdlc(g.settings.InterfaceType) {
-		return nil, errors.New("This method can be used only to generate HDLC custom frames")
+		return nil, errors.New("this method can be used only to generate HDLC custom frames")
 	}
 	return getHdlcFrame(g.settings, command, data, true)
 }
 
-// / <summary>
-// / Generates a custom HDLC frame.
-// / </summary>
-// / <param name="command">HDLC command.</param>
-// / <param name="data">data</param>
-// / <returns>HDLC frame request, as byte array.</returns>
-// / <remarks>
-// / This method can be used for sending custom HDLC frames example in testing.
-// / </remarks>
+// CustomFrameRequest builds frames for the supplied command and payload.
 func (g *GXDLMSClient) CustomFrameRequest(command enums.Command, data *types.GXByteBuffer) ([][]byte, error) {
 	if useHdlc(g.settings.InterfaceType) || g.settings.InterfaceType == enums.InterfaceTypeWRAPPER {
 		var reply [][]byte
@@ -3180,33 +3235,36 @@ func (g *GXDLMSClient) CustomFrameRequest(command enums.Command, data *types.GXB
 		}
 		return reply, err
 	}
-	return nil, errors.New("This method can be used only to generate HDLC or WRAPPER custom frames")
+	return nil, errors.New("this method can be used only to generate HDLC or WRAPPER custom frames")
 }
 
+// SetCustomPduHandler registers a custom PDU handler.
 func (g *GXDLMSClient) SetCustomPduHandler(handler settings.CustomPduEventHandler) {
 	g.settings.CustomPdu = handler
 }
 
+// SetOnCompression registers the compression callback.
 func (g *GXDLMSClient) SetOnCompression(handler settings.CompressionEventHandler) {
 	g.settings.CompressionHandler = handler
 }
 
-// GetFrameSize returns the get size of the frame.
-// When WRAPPER is used this method can be used to check how many bytes we need to read.
+// GetFrameSize estimates the receive size for the selected transport.
 //
-// Parameters:
-//
-//	data: Received data.
-//
-// Returns:
-//
-//	Size of received bytes on the frame.
+// Deprecated: Use [GXDLMSClient.FrameSize].
 func (g *GXDLMSClient) GetFrameSize(data *types.GXByteBuffer) int {
+	return g.FrameSize(data)
+}
+
+// FrameSize returns the HDLC length including the closing flag or the
+// remaining WRAPPER or PLC bytes, with a minimum read size of one.
+// It preserves the input position even for incomplete headers.
+func (g *GXDLMSClient) FrameSize(data *types.GXByteBuffer) int {
 	var ret int
 	switch g.InterfaceType() {
 	case enums.InterfaceTypeHDLC, enums.InterfaceTypeHdlcWithModeE:
 		ret = 0
 		index := data.Position()
+		defer func() { _ = data.SetPosition(index) }()
 		// If whole frame is not received yet.
 		if data.Available() > 8 {
 			for pos := data.Position(); pos < data.Size(); pos++ {
@@ -3224,7 +3282,7 @@ func (g *GXDLMSClient) GetFrameSize(data *types.GXByteBuffer) int {
 			}
 			// Check frame length.
 			if (frame & 0x7) != 0 {
-				ret = int((frame & 0x7) << 8)
+				ret = int(frame&0x7) << 8
 			}
 			ch, err := data.Uint8()
 			if err != nil {
@@ -3232,7 +3290,6 @@ func (g *GXDLMSClient) GetFrameSize(data *types.GXByteBuffer) int {
 			}
 			ret = ret + 1 + int(ch)
 		}
-		data.SetPosition(index)
 	case enums.InterfaceTypeWRAPPER:
 		if data.Available() < 8 {
 			ret = 8 - data.Available()
@@ -3264,7 +3321,7 @@ func (g *GXDLMSClient) GetFrameSize(data *types.GXByteBuffer) int {
 			ret = 2 + int(v) - data.Available()
 		}
 	case enums.InterfaceTypePlcHdlc:
-		ret := getPlcSfskFrameSize(data)
+		ret = int(getPlcSfskFrameSize(data))
 		if ret == 0 {
 			ret = 2
 		}
@@ -3286,7 +3343,7 @@ func (g *GXDLMSClient) GetFrameSize(data *types.GXByteBuffer) int {
 //	source: Source (secondary) address.
 //	type: DLMS frame type.
 func GetHdlcAddressInfo(reply *types.GXByteBuffer, target *int, source *int, type_ *uint8) {
-	getHdlcAddressInfo(reply, target, source, type_)
+	_ = getHdlcAddressInfo(reply, target, source, type_)
 }
 
 // CanRead returns the can client read the object attribute index.
