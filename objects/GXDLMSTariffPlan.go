@@ -72,7 +72,7 @@ type GXTariffPlan struct {
 	WinterSeason GXBandDescriptor
 	// SummerSeason configures summer activation and daily intervals.
 	SummerSeason GXBandDescriptor
-	// WeeklyActivation contains the protocol's '0'/'1' weekday bit string.
+	// WeeklyActivation is the 16-bit recurring holiday mask as a bit string.
 	WeeklyActivation string
 	// SpecialDays identifies special day entries.
 	SpecialDays []uint16
@@ -96,7 +96,10 @@ func NewGXDLMSTariffPlan(ln string, sn int16) (*GXDLMSTariffPlan, error) {
 	if err := ValidateLogicalName(ln); err != nil {
 		return nil, err
 	}
-	return &GXDLMSTariffPlan{GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypeTariffPlan, logicalName: ln, ShortName: sn}}, nil
+	return &GXDLMSTariffPlan{
+		GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypeTariffPlan, logicalName: ln, ShortName: sn},
+		Plan:         GXTariffPlan{WeeklyActivation: "0000000000000000"},
+	}, nil
 }
 
 // Base returns the common object metadata.
