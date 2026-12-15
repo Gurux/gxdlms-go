@@ -225,11 +225,7 @@ func (g *GXDLMSIECLocalPortSetup) SetValue(settings *settings.GXDLMSSettings, e 
 		g.ResponseTime = enums.LocalPortResponseTime(e.Value.(types.GXEnum).Value)
 	case 6:
 		if v, ok := e.Value.([]byte); ok {
-			ret, err := internal.ChangeTypeFromByteArray(settings, v, enums.DataTypeString)
-			if err != nil {
-				return err
-			}
-			g.DeviceAddress = ret.(string)
+			g.DeviceAddress = string(v)
 		} else {
 			g.DeviceAddress = fmt.Sprint(e.Value)
 		}

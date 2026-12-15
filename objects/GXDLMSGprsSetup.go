@@ -231,7 +231,11 @@ func (g *GXDLMSGprsSetup) SetValue(settings *settings.GXDLMSSettings, e *interna
 		if v, ok := e.Value.(string); ok {
 			g.APN = v
 		} else {
-			g.APN = string(e.Value.([]byte))
+			apn, err := cosemBytes(e.Value)
+			if err != nil {
+				return err
+			}
+			g.APN = string(apn)
 		}
 	case 3:
 		g.PINCode = e.Value.(uint16)

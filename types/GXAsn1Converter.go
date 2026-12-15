@@ -500,6 +500,8 @@ func getBytes(bb *GXByteBuffer, target any) (int, error) {
 	tmp := GXByteBuffer{}
 	start := bb.Size()
 	switch v := target.(type) {
+	case GXAsn1Sequence:
+		return getBytes(bb, &v)
 	case *GXAsn1Context:
 		tmp = GXByteBuffer{}
 		for _, it := range v.Items {
@@ -681,7 +683,7 @@ func getBytes(bb *GXByteBuffer, target any) (int, error) {
 			}
 			cnt += n
 
-			tmp := GXByteBuffer{}
+			tmp = GXByteBuffer{}
 			if err := tmp.SetUint8(byte(constants.BerTypeConstructed | constants.BerTypeSequence)); err != nil {
 				return 0, err
 			}
@@ -1079,7 +1081,7 @@ func SystemTitleFromSubject(subject string) ([]byte, error) {
 //	System title as a hexadecimal string.
 func HexSystemTitleFromSubject(subject string) (string, error) {
 	index := strings.Index(subject, "CN=")
-	if index == -1 {
+	if index == -1 || len(subject)<index+19 {
 		return "", errors.New("system title not found from the subject")
 	}
 	return subject[index+3 : index+19], nil

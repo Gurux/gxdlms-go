@@ -36,7 +36,9 @@ package types
 
 import (
 	"crypto/ecdsa"
+	"crypto/x509"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
@@ -83,10 +85,17 @@ func NewGXPkcs8(data []byte) (*GXPkcs8, error) {
 
 // NewGXPkcs8FromKeys creates a GXPkcs8 object from an existing public/private key pair.
 func NewGXPkcs8FromKeys(keyValuePair *GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey]) (*GXPkcs8, error) {
-	ret := &GXPkcs8{}
-	ret.publicKey = keyValuePair.Key
-	ret.privateKey = keyValuePair.Value
-	return ret, nil
+	if keyValuePair == nil || keyValuePair.Value == nil {
+		return nil, errors.New("missing private key")
+	}
+	key := keyValuePair.Value
+	if _, err := x509PublicKey(&key.PublicKey); err != nil {
+		return nil, err
+	}
+	if keyValuePair.Key != nil && !key.PublicKey.Equal(keyValuePair.Key) {
+		return nil, errors.New("PKCS #8 public key does not match private key")
+	}
+	return &GXPkcs8{privateKey: key, publicKey: &key.PublicKey, algorithm: enums.X9ObjectIdentifierIdECPublicKey}, nil
 }
 
 // PrivateKey returns the wrapped private key.
@@ -104,105 +113,30 @@ func (g *GXPkcs8) encoded() ([]byte, error) {
 	if g._rawData != nil {
 		return g._rawData, nil
 	}
-	d := GXAsn1Sequence{}
-	d = append(d, int8(g.Version))
-	d1 := GXAsn1Sequence{}
-	s, err := X9ObjectIdentifierToString(g.algorithm)
-	if err != nil {
-		return nil, err
+	if g.privateKey == nil {
+		return nil, errors.New("missing private key")
 	}
-	d1 = append(d1, NewGXAsn1ObjectIdentifier(s))
-	var alg GXAsn1ObjectIdentifier
-	sc, err := PublicKeyScheme(g.publicKey)
-	if err != nil {
-		return nil, err
-	}
-	if sc == enums.EccP256 {
-		alg = *NewGXAsn1ObjectIdentifier("1.2.840.10045.3.1.7")
-	} else {
-		alg = *NewGXAsn1ObjectIdentifier("1.3.132.0.34")
-	}
-	d1 = append(d1, alg)
-	d = append(d, d1)
-	d2 := GXAsn1Sequence{}
-	d2 = append(d2, int8(1))
-	d2 = append(d2, PrivateKeyToBytes(g.privateKey))
-	d3 := GXAsn1Context{}
-	d3.Index = 1
-	bs, err := NewGXBitString(PublicKeyToBytes(g.publicKey), 0)
-	if err != nil {
-		return nil, err
-	}
-	d3.Items = append(d3.Items, bs)
-	d2 = append(d2, d3)
-	ret, err := Asn1ToByteArray(d2)
-	if err != nil {
-		return nil, err
-	}
-	d = append(d, ret)
-	ret, err = Asn1ToByteArray(d)
-	if err != nil {
-		return nil, err
-	}
-	g._rawData = ret
-	return g._rawData, nil
+	return x509.MarshalPKCS8PrivateKey(g.privateKey)
 }
 
 func (g *GXPkcs8) init(data []byte) error {
+	parsed, err := x509.ParsePKCS8PrivateKey(data)
+	if err != nil {
+		return err
+	}
+	key, ok := parsed.(*ecdsa.PrivateKey)
+	if !ok {
+		return errors.New("expected an ECDSA private key")
+	}
+	if _, err := x509PublicKey(&key.PublicKey); err != nil {
+		return err
+	}
 	g._rawData = data
-	ret, err := Asn1FromByteArray(data)
-	if err != nil {
-		return err
-	}
-	seq := *ret.(*GXAsn1Sequence)
-	var tmp GXAsn1Sequence
-	var tmp2 []any
-	if len(seq) < 3 {
-		return errors.New("wrong number of elements in sequence")
-	}
-	if _, ok := seq[0].(int8); !ok {
-		type_, err := asn1GetCertificateType(data, seq)
-		if err != nil {
-			return err
-		}
-		switch type_ {
-		case enums.PkcsTypePkcs10:
-			return errors.New("invalid Certificate. This is PKCS 10 certification requests, not PKCS 8")
-		case enums.PkcsTypex509Certificate:
-			return errors.New("invalid Certificate. This is PKCS x509 certificate, not PKCS 8")
-		}
-		return errors.New("invalid Certificate Version")
-	}
-	g.Version = enums.CertificateVersion(seq[0].(int8))
-	if _, ok := seq[1].([]byte); ok {
-		return errors.New("invalid Certificate. This looks more like private key, not PKCS 8")
-	}
-	tmp = *seq[1].(*GXAsn1Sequence)
-	oi := tmp[0].(*GXAsn1ObjectIdentifier)
-	g.algorithm = X9ObjectIdentifierFromString(oi.String())
-	s := *seq[2].(*GXAsn1Sequence)
-	g.privateKey, err = PrivateKeyFromRawBytes(s[1].([]byte))
-	if err != nil {
-		return err
-	}
-	if g.privateKey == nil {
-		return errors.New("invalid private key")
-	}
-	// If public key is not included.
-	tmp2 = ([]any)(*seq[2].(*GXAsn1Sequence))
-	if len(tmp2) > 2 {
-		bs := tmp2[2].(*GXAsn1Context).Items[0].(*GXBitString)
-		g.publicKey, err = PublicKeyFromRawBytes(bs.Value())
-		if err != nil {
-			return err
-		}
-	} else {
-		g.publicKey, err = PublicKeyFromECDSAPrivate(g.privateKey)
-		if err != nil {
-			return err
-		}
-	}
-	return err
+	g.Version = enums.CertificateVersionVersion1
+	g.algorithm = enums.X9ObjectIdentifierIdECPublicKey
+	g.privateKey = key
+	g.publicKey = &key.PublicKey
+	return nil
 }
 
 // GetFilePathFromSystemTitle returns the default file path for storing a PKCS #8 key.
@@ -259,19 +193,11 @@ func (g *GXPkcs8) GetFilePath(scheme enums.Ecc, certificateType enums.Certificat
 //
 // The input should include the "-----BEGIN PRIVATE KEY-----" header.
 func Pkcs8FromPem(data string) (*GXPkcs8, error) {
-	const START = "PRIVATE KEY-----"
-	const END = "-----END"
-	data = strings.ReplaceAll(data, "\r\n", "\n")
-	start := strings.Index(data, START)
-	if start == -1 {
-		return nil, errors.New("invalid PEM file")
+	block, _ := pem.Decode([]byte(data))
+	if block == nil || block.Type != "PRIVATE KEY" {
+		return nil, errors.New("invalid PKCS #8 PEM")
 	}
-	data = data[start+len(START):]
-	end := strings.Index(data, END)
-	if end == -1 {
-		return nil, errors.New("invalid PEM file")
-	}
-	return Pkcs8FromDer(data[0:end])
+	return NewGXPkcs8(block.Bytes)
 }
 
 // FromHexString returns the create PKCS 8 from hex string.
@@ -370,6 +296,8 @@ func (g *GXPkcs8) Import(value string) (*GXPkcs8, error) {
 	ret = &GXPkcs8{}
 	ret.privateKey, err = PrivateKeyFromRawBytes(HexToBytes(value))
 	if err == nil {
+		ret.publicKey = &ret.privateKey.PublicKey
+		ret.algorithm = enums.X9ObjectIdentifierIdECPublicKey
 		return ret, nil
 	}
 	ret.publicKey, err = PublicKeyFromRawBytes(HexToBytes(value))

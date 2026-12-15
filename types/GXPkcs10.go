@@ -36,7 +36,10 @@ package types
 
 import (
 	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -124,192 +127,51 @@ func (g *GXPkcs10) Signature() []byte {
 	return g.signature
 }
 
-// Encoded returns the DER-encoded bytes for the CSR.
-//
-// If the CSR was loaded from existing raw data, that raw data is returned.
-// Otherwise it is generated from the current CSR fields (including signature).
+// Encoded returns the original DER bytes of the signed request.
 func (g *GXPkcs10) Encoded() ([]byte, error) {
-	if g.rawData != nil {
-		return g.rawData, nil
-	}
-	if g.signature == nil {
+	if len(g.rawData) == 0 {
 		return nil, errors.New("sign first")
 	}
-	// Certification request info. subject Public key info.
-	ret, err := HashAlgorithmToString(g.signatureAlgorithm)
-	if err != nil {
-		return nil, err
-	}
-	sa := NewGXAsn1ObjectIdentifier(ret)
-	bs, err := NewGXBitString(g.signature, 0)
-	if err != nil {
-		return nil, err
-	}
-	list := []any{g.getData(), []any{sa}, bs}
-	return Asn1ToByteArray(list)
+	return g.rawData, nil
 }
 
-// init parses raw DER data into the CSR fields.
 func (g *GXPkcs10) init(data []byte) error {
-	g.rawData = data
-	ret, err := Asn1FromByteArray(data)
+	req, err := x509.ParseCertificateRequest(data)
 	if err != nil {
 		return err
 	}
-	seq := *ret.(*GXAsn1Sequence)
-	if len(seq) < 3 {
-		return errors.New("wrong number of elements in sequence")
+	key, err := x509PublicKey(req.PublicKey)
+	if err != nil {
+		return err
 	}
-	if _, ok := seq[0].(*GXAsn1Sequence); !ok {
-		ret, err := asn1GetCertificateType(data, seq)
-		if err != nil {
-			return err
+	alg, err := x509Algorithm(req.SignatureAlgorithm)
+	if err != nil {
+		return err
+	}
+	if err = req.CheckSignature(); err != nil {
+		return err
+	}
+	result := GXPkcs10{
+		rawData:            req.Raw,
+		version:            enums.CertificateVersion(req.Version),
+		subject:            x509Name(req.Subject),
+		algorithm:          enums.X9ObjectIdentifierIdECPublicKey,
+		publicKey:          key,
+		signatureAlgorithm: alg,
+		signature:          req.Signature,
+	}
+	for _, attr := range req.Attributes {
+		values := make([]any, 0, len(attr.Value))
+		for _, set := range attr.Value {
+			for _, item := range set {
+				values = append(values, item)
+			}
 		}
-		type_ := ret
-		switch type_ {
-		case enums.PkcsTypePkcs8:
-			return errors.New("invalid Certificate. This is PKCS 8, not PKCS 10")
-		case enums.PkcsTypex509Certificate:
-			return errors.New("invalid Certificate. This is PKCS x509 certificate, not PKCS 10")
-		}
-		return errors.New("invalid Certificate Version")
+		id := PkcsObjectIdentifierFromString(attr.Type.String())
+		result.attributes = append(result.attributes, *NewGXKeyValuePair(id, values))
 	}
-	reqInfo := *seq[0].(*GXAsn1Sequence)
-	g.version = enums.CertificateVersion(reqInfo[0].(int8))
-	g.subject = Asn1GetSubject(reqInfo[1].(*GXAsn1Sequence))
-	// subject Public key info.
-	subjectPKInfo := *reqInfo[2].(*GXAsn1Sequence)
-	if len(reqInfo) > 3 {
-		for _, i := range reqInfo[3].(*GXAsn1Context).Items {
-			it := *i.(*GXAsn1Sequence)
-			values := []any{}
-			t := it[1].(*GXKeyValuePair[any, any])
-			values = append(values, t.Key.([]any)...)
-			id_ := PkcsObjectIdentifierFromString(fmt.Sprintf("%v", it[0]))
-			g.attributes = append(g.attributes, *NewGXKeyValuePair(id_, values))
-		}
-	}
-	tmp := *subjectPKInfo[0].(*GXAsn1Sequence)
-	g.algorithm = X9ObjectIdentifierFromString(tmp[0].(*GXAsn1ObjectIdentifier).ObjectIdentifier())
-	if g.algorithm != enums.X9ObjectIdentifierIdECPublicKey {
-
-		return fmt.Errorf("invalid PKCS #10 certificate algorithm. %s", g.algorithm)
-	}
-	pub, err := PublicKeyFromRawBytes(subjectPKInfo[1].(*GXBitString).Value())
-	if err != nil {
-		return err
-	}
-	g.publicKey = pub
-	// signatureAlgorithm
-	sign := *seq[1].(*GXAsn1Sequence)
-	g.signatureAlgorithm = HashAlgorithmFromString(sign[0].(*GXAsn1ObjectIdentifier).ObjectIdentifier())
-	if g.signatureAlgorithm != enums.HashAlgorithmSha256WithEcdsa && g.signatureAlgorithm != enums.HashAlgorithmSha384WithEcdsa {
-		return fmt.Errorf("invalid signature algorithm. %s", sign[0].(string))
-	}
-	if len(sign) != 1 {
-		g.signatureParameters = sign[1]
-	}
-	// signatureGet raw data
-	tmp2 := GXByteBuffer{}
-	err = tmp2.Set(data)
-	if err != nil {
-		return err
-	}
-	_, err = Asn1GetNext(&tmp2)
-	if err != nil {
-		return err
-	}
-	if err := tmp2.SetSize(tmp2.Position()); err != nil {
-		return err
-	}
-	if err := tmp2.SetPosition(1); err != nil {
-		return err
-	}
-	if _, err := GetObjectCount(&tmp2); err != nil {
-		return err
-	}
-	g.signature = seq[2].(*GXBitString).Value()
-	e, err := NewGXEcdsaFromPublicKey(g.publicKey)
-	if err != nil {
-		return err
-	}
-	ret, err = Asn1FromByteArray(g.signature)
-	if err != nil {
-		return err
-	}
-	tmp3 := *ret.(*GXAsn1Sequence)
-	bb := GXByteBuffer{}
-	var size int
-	var add int
-	if g.signatureAlgorithm == enums.HashAlgorithmSha256WithEcdsa {
-		size = 32
-	} else {
-		size = 48
-	}
-	v := tmp3[0].(*GXAsn1Integer).Value()
-	if len(v) == size {
-		add = 0
-	} else {
-		add = 1
-	}
-	if err := bb.SetAt(v, add, size); err != nil {
-		return err
-	}
-	v = tmp3[1].(*GXAsn1Integer).Value()
-	if len(v) == size {
-		add = 0
-	} else {
-		add = 1
-	}
-	if err := bb.SetAt(v, add, size); err != nil {
-		return err
-	}
-	tmp4, err := tmp2.SubArray(tmp2.Position(), tmp2.Available())
-	if err != nil {
-		return err
-	}
-	ret2, _ := e.Verify(bb.Array(), tmp4)
-	if !ret2 {
-		return errors.New("invalid Signature")
-	}
+	*g = result
 	return nil
-}
-
-// getData constructs the ASN.1 structure used for CSR signing.
-func (g *GXPkcs10) getData() []any {
-	var alg *GXAsn1ObjectIdentifier
-	s, err := PublicKeyScheme(g.publicKey)
-	if err != nil {
-		return nil
-	}
-	if s == enums.EccP256 {
-		alg = NewGXAsn1ObjectIdentifier("1.2.840.10045.3.1.7")
-	} else {
-		alg = NewGXAsn1ObjectIdentifier("1.3.132.0.34")
-	}
-	subjectPKInfo, err := NewGXBitString(PublicKeyToBytes(g.publicKey), 0)
-	if err != nil {
-		return nil
-	}
-	tmp := []any{NewGXAsn1ObjectIdentifier("1.2.840.10045.2.1"), alg}
-	attributes := GXAsn1Context{}
-	for _, v := range g.attributes {
-		s := GXAsn1Sequence{}
-		ret, err := PkcsObjectIdentifierToString(v.Key)
-		if err != nil {
-			return nil
-		}
-		s = append(s, NewGXAsn1ObjectIdentifier(ret))
-		values := []any{}
-		values = append(values, v.Value...)
-		s = append(s, NewGXKeyValuePair[any, any](values, nil))
-		attributes.Items = append(attributes.Items, s)
-	}
-	ret, err := Asn1EncodeSubject(g.subject)
-	if err != nil {
-		return nil
-	}
-	return []any{int8(g.version), ret, []any{tmp, subjectPKInfo}, attributes}
 }
 
 // Sign signs the CSR using the provided ECDSA private key and hash algorithm.
@@ -319,44 +181,37 @@ func (g *GXPkcs10) getData() []any {
 //	key: Private key used for signing.
 //	hashAlgorithm: Hash algorithm used to compute the signature.
 func (g *GXPkcs10) Sign(key *ecdsa.PrivateKey, hashAlgorithm enums.HashAlgorithm) error {
-	data, err := Asn1ToByteArray(g.getData())
-	if err != nil {
+	if key == nil || key.Curve == nil || g.publicKey == nil || !g.publicKey.Equal(&key.PublicKey) {
+		return errors.New("CSR public key does not match signing key")
+	}
+	if (key.Curve.Params().BitSize == 256 && hashAlgorithm != enums.HashAlgorithmSha256WithEcdsa) ||
+		(key.Curve.Params().BitSize == 384 && hashAlgorithm != enums.HashAlgorithmSha384WithEcdsa) {
+		return errors.New("invalid hash algorithm for CSR signing key")
+	}
+	if _, err := PrivateKeyScheme(key); err != nil {
 		return err
 	}
-	e, err := NewGXEcdsaFromPrivateKey(key)
-	if err != nil {
-		return err
-	}
-	g.signatureAlgorithm = hashAlgorithm
-	bb := GXByteBuffer{}
-	ret, err := e.Sign(data)
-	if err != nil {
-		return err
-	}
-	err = bb.Set(ret)
-	if err != nil {
-		return err
-	}
-	var size int
-	if g.signatureAlgorithm == enums.HashAlgorithmSha256WithEcdsa {
-		size = 32
+	var template x509.CertificateRequest
+	if len(g.rawData) != 0 {
+		original, err := x509.ParseCertificateRequest(g.rawData)
+		if err != nil {
+			return err
+		}
+		template.RawSubject = original.RawSubject
+		template.Attributes = original.Attributes
+		template.ExtraExtensions = original.Extensions
 	} else {
-		size = 48
+		subject, err := x509RawName(g.subject)
+		if err != nil {
+			return err
+		}
+		template.RawSubject = subject
 	}
-	v1, err := bb.SubArray(0, size)
+	data, err := x509.CreateCertificateRequest(rand.Reader, &template, key)
 	if err != nil {
 		return err
 	}
-	v2, err := bb.SubArray(size, size)
-	if err != nil {
-		return err
-	}
-	tmp := []any{NewGXAsn1Integer(v1), NewGXAsn1Integer(v2)}
-	g.signature, err = Asn1ToByteArray(tmp)
-	if err != nil {
-		return err
-	}
-	return nil
+	return g.init(data)
 }
 
 // NewGXPkcs10 creates a GXPkcs10 object from raw DER bytes.
@@ -395,19 +250,11 @@ func Pkcs10FromHexString(data string) (*GXPkcs10, error) {
 //
 //	data: PEM-encoded CSR data.
 func Pkcs10FromPem(data string) (*GXPkcs10, error) {
-	const START = "CERTIFICATE REQUEST-----"
-	const END = "-----END"
-	data = strings.ReplaceAll(data, "\r\n", "\n")
-	start := strings.Index(data, START)
-	if start == -1 {
-		return nil, errors.New("invalid PEM file")
+	block, _ := pem.Decode([]byte(data))
+	if block == nil || (block.Type != "CERTIFICATE REQUEST" && block.Type != "NEW CERTIFICATE REQUEST") {
+		return nil, errors.New("invalid request PEM")
 	}
-	data = data[start+len(START):]
-	end := strings.Index(data, END)
-	if end == -1 {
-		return nil, errors.New("invalid PEM file")
-	}
-	return Pkcs10FromDer(strings.TrimSpace(data[0:end]))
+	return NewGXPkcs10(block.Bytes)
 }
 
 // Pkcs10FromDer parses a PKCS#10 CSR from a Base64-encoded DER string.
@@ -470,6 +317,9 @@ func (g *GXPkcs10) String() string {
 //
 //	A signed PKCS#10 request.
 func Pkcs10CreateCertificateSigningRequest(kp *GXKeyValuePair[*ecdsa.PublicKey, *ecdsa.PrivateKey], subject string) (*GXPkcs10, error) {
+	if kp == nil || kp.Key == nil || kp.Key.Curve == nil || kp.Value == nil || kp.Value.Curve == nil {
+		return nil, errors.New("missing CSR key pair")
+	}
 	if !strings.Contains(subject, "CN=") {
 		return nil, errors.New("subject")
 	}
@@ -629,11 +479,13 @@ func (g *GXPkcs10) Save(path string) error {
 //
 //	The PEM encoded CSR.
 func (g *GXPkcs10) ToPem() (string, error) {
-	sb := strings.Builder{}
-	sb.WriteString("-----BEGIN CERTIFICATE REQUEST-----\n")
-	sb.WriteString(g.ToDer())
-	sb.WriteString("\n-----END CERTIFICATE REQUEST-----\n")
-	return sb.String(), nil
+	data, err := g.Encoded()
+	if err != nil {
+		return "", err
+	}
+	// Preserve the single-line Base64 used by the Gurux CSR API.
+	return "-----BEGIN CERTIFICATE REQUEST-----\n" + base64.StdEncoding.EncodeToString(data) +
+		"\n-----END CERTIFICATE REQUEST-----\n", nil
 }
 
 // ToDer returns the CSR in Base64-encoded DER format.

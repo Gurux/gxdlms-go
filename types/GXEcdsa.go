@@ -227,6 +227,9 @@ func (g *GXEcdsa) Verify(signature []byte, data []byte) (bool, error) {
 	default:
 		return false, errors.New("unsupported ECC scheme")
 	}
+	if len(signature) != 2*size {
+		return false, errors.New("invalid plain ECDSA signature length")
+	}
 	r := new(big.Int).SetBytes(signature[:size])
 	s := new(big.Int).SetBytes(signature[size:])
 	ok := ecdsa.Verify(g.publicKey, digest, r, s)
@@ -268,17 +271,7 @@ func PrivateKeyFromRawBytes(raw []byte) (*ecdsa.PrivateKey, error) {
 	default:
 		return nil, errors.New("unsupported ECC scheme")
 	}
-	d := new(big.Int).SetBytes(raw)
-	priv := &ecdsa.PrivateKey{
-		D: d,
-	}
-	priv.Curve = curve
-	ret, err := PublicKeyFromECDSAPrivate(priv)
-	if err != nil {
-		return nil, err
-	}
-	priv.PublicKey = *ret
-	return priv, nil
+	return ecdsa.ParseRawPrivateKey(curve, raw)
 }
 
 // PublicKeyFromRawBytes parses a public key from raw bytes.

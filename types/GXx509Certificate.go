@@ -36,7 +36,12 @@ package types
 
 import (
 	"crypto/ecdsa"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"log"
@@ -162,7 +167,7 @@ func (g *GXx509Certificate) Encoded() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	tmp := []any{*NewGXAsn1ObjectIdentifier(ret)}
+	tmp := []any{NewGXAsn1ObjectIdentifier(ret)}
 	l, err := g.GetDataList()
 	if err != nil {
 		return nil, err
@@ -179,401 +184,164 @@ func (g *GXx509Certificate) Encoded() ([]byte, error) {
 	return g.rawData, nil
 }
 
-// init parses and validates DER certificate bytes into this instance.
-func (g *GXx509Certificate) init(data []byte) error {
-	g.rawData = data
-	ret, err := Asn1FromByteArray(data)
-	if err != nil {
-		return err
-	}
-	seq, ok := asn1Sequence(ret)
-	if !ok {
-		return errors.New("invalid Certificate Version")
-	}
-	if len(*seq) != 3 {
-		return errors.New("invalid Certificate Version. Wrong number of elements in sequence")
-	}
-	if _, ok := asn1Sequence((*seq)[0]); !ok {
-		type_, err := asn1GetCertificateType(data, *seq)
-		if err != nil {
-			return err
-		}
-		switch type_ {
-		case enums.PkcsTypePkcs8:
-			return errors.New("invalid Certificate. This is PKCS 8 private key, not x509 certificate")
-		case enums.PkcsTypePkcs10:
-			return errors.New("invalid Certificate. This is PKCS 10 certification requests, not x509 certificate")
-		}
-		return errors.New("invalid Certificate Version")
-	}
-	reqInfo, _ := asn1Sequence((*seq)[0])
-	if reqInfo == nil {
-		return errors.New("invalid Certificate Version")
-	}
-	if _, ok := (*reqInfo)[0].(*GXAsn1Integer); ok {
-		return errors.New("invalid Certificate. DLMS certificate version number must be integer")
-	}
-	ctx, ok := (*reqInfo)[0].(*GXAsn1Context)
-	if !ok || len(ctx.Items) == 0 {
-		return errors.New("invalid Certificate. DLMS certificate version number must be integer")
-	}
-	switch v := ctx.Items[0].(type) {
-	case int8:
-		g.version = enums.CertificateVersion(v)
-	case int16:
-		g.version = enums.CertificateVersion(v)
-	case int32:
-		g.version = enums.CertificateVersion(v)
-	case int:
-		g.version = enums.CertificateVersion(v)
-	case *GXAsn1Integer:
-		val, err := v.ToInt()
-		if err != nil {
-			return err
-		}
-		g.version = enums.CertificateVersion(val)
+// x509Algorithm restricts both certificates and CSRs to the DLMS ECDSA algorithms.
+func x509Algorithm(alg x509.SignatureAlgorithm) (enums.HashAlgorithm, error) {
+	switch alg {
+	case x509.ECDSAWithSHA256:
+		return enums.HashAlgorithmSha256WithEcdsa, nil
+	case x509.ECDSAWithSHA384:
+		return enums.HashAlgorithmSha384WithEcdsa, nil
 	default:
-		return errors.New("invalid Certificate. DLMS certificate version number must be integer")
+		return 0, errors.New("DLMS requires ECDSA with SHA256 or SHA384")
 	}
-	switch v := (*reqInfo)[1].(type) {
-	case int8:
-		g.SerialNumber = big.NewInt(int64(v))
-	case int16:
-		g.SerialNumber = big.NewInt(int64(v))
-	case int32:
-		g.SerialNumber = big.NewInt(int64(v))
-	case int64:
-		g.SerialNumber = big.NewInt(int64(v))
-	case int:
-		g.SerialNumber = big.NewInt(int64(v))
-	case *GXAsn1Integer:
-		g.SerialNumber = v.ToBigInteger()
-	default:
-		return errors.New("invalid serial number")
+}
+
+func x509PublicKey(key any) (*ecdsa.PublicKey, error) {
+	pub, ok := key.(*ecdsa.PublicKey)
+	if !ok || pub == nil || pub.Curve == nil {
+		return nil, errors.New("missing or invalid ECDSA public key")
 	}
-	signSeq, ok := asn1Sequence((*reqInfo)[2])
-	if !ok || len(*signSeq) == 0 {
-		return errors.New("invalid signature algorithm")
+	if _, err := PublicKeyScheme(pub); err != nil {
+		return nil, err
 	}
-	signOID, ok := asn1OidString((*signSeq)[0])
-	if !ok {
-		return errors.New("invalid signature algorithm")
+	return pub, nil
+}
+
+// Preserve the Gurux distinguished name ordering and aliases across languages.
+func x509Name(name pkix.Name) string {
+	parts := make([]string, 0, len(name.Names))
+	for _, attr := range name.Names {
+		parts = append(parts, fmt.Sprintf("%s=%v", X509NameFromString(attr.Type.String()), attr.Value))
 	}
-	g.SignatureAlgorithm = HashAlgorithmFromString(signOID)
-	if g.SignatureAlgorithm != enums.HashAlgorithmSha256WithEcdsa &&
-		g.SignatureAlgorithm != enums.HashAlgorithmSha384WithEcdsa {
-		return errors.New("dLMS certificate must be signed with ECDSA with SHA256 or SHA384")
-	}
-	if len(*signSeq) > 1 {
-		g.SignatureParameters = (*signSeq)[1]
-	}
-	g.issuerRaw, err = Asn1ToByteArray((*reqInfo)[3])
+	return strings.Join(parts, ", ")
+}
+
+func x509RawName(name string) ([]byte, error) {
+	pairs, err := Asn1EncodeSubject(name)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	issuerSeq, ok := asn1Sequence((*reqInfo)[3])
-	if !ok {
-		return errors.New("invalid issuer")
+	if len(pairs) == 0 {
+		return nil, errors.New("empty distinguished name")
 	}
-	g.Issuer = Asn1GetSubject(issuerSeq)
-	validitySeq, ok := asn1Sequence((*reqInfo)[4])
-	if !ok || len(*validitySeq) < 2 {
-		return errors.New("invalid validity")
+	seq := GXAsn1Sequence{}
+	for _, pair := range pairs {
+		seq = append(seq, NewGXKeyValuePair[any, any](pair.Key, pair.Value))
 	}
-	if t, ok := (*validitySeq)[0].(time.Time); ok {
-		g.ValidFrom = t
-	} else {
-		return errors.New("ValidFrom")
+	return Asn1ToByteArray(&seq)
+}
+
+// The standard library exposes only the key identifier part of this extension.
+type authorityKeyID struct {
+	ID     []byte          `asn1:"optional,tag:0"`
+	Issuer []asn1.RawValue `asn1:"optional,tag:1"`
+	Serial *big.Int        `asn1:"optional,tag:2"`
+}
+
+func (g *GXx509Certificate) readAuthority(value []byte) error {
+	var authority authorityKeyID
+	if rest, err := asn1.Unmarshal(value, &authority); err != nil || len(rest) != 0 {
+		return errors.New("invalid authority key identifier")
 	}
-	if t, ok := (*validitySeq)[1].(time.Time); ok {
-		g.ValidTo = t
-	} else {
-		return errors.New("ValidTo")
+	if authority.Serial != nil {
+		g.AuthorityCertificationSerialNumber.Set(authority.Serial)
 	}
-	subjectSeq, ok := asn1Sequence((*reqInfo)[5])
-	if !ok {
-		return errors.New("invalid subject")
-	}
-	g.Subject = Asn1GetSubject(subjectSeq)
-	cn, err := X509NameToString(enums.X509NameCN)
-	if err != nil {
-		return err
-	}
-	subjectPKInfo, ok := asn1Sequence((*reqInfo)[6])
-	if !ok || len(*subjectPKInfo) < 2 {
-		return errors.New("invalid subject public key info")
-	}
-	bs, ok := (*subjectPKInfo)[1].(*GXBitString)
-	if !ok {
-		return errors.New("invalid subject public key")
-	}
-	g.PublicKey, err = PublicKeyFromRawBytes(bs.Value())
-	if err != nil {
-		return err
-	}
-	basicConstraintsExists := false
-	if len(*reqInfo) > 7 {
-		ctx, ok := (*reqInfo)[7].(*GXAsn1Context)
-		if ok && len(ctx.Items) > 0 {
-			exts, ok := asn1Sequence(ctx.Items[0])
-			if ok {
-				for _, extItem := range *exts {
-					s, ok := asn1Sequence(extItem)
-					if !ok || len(*s) < 2 {
-						continue
-					}
-					id, ok := asn1ObjectIdentifier((*s)[0])
-					if !ok {
-						continue
-					}
-					value := (*s)[1]
-					switch X509CertificateTypeFromString(id.String()) {
-					case enums.X509CertificateTypeSubjectKeyIdentifier:
-						if b, ok := value.([]byte); ok {
-							g.SubjectKeyIdentifier = b
-						}
-					case enums.X509CertificateTypeSubjectAlternativeName:
-						alt, ok := asn1Sequence(value)
-						if !ok {
-							return errors.New("invalid subject alternative name")
-						}
-						var sb strings.Builder
-						for _, it := range *alt {
-							ctx, ok := it.(*GXAsn1Context)
-							if !ok || len(ctx.Items) == 0 {
-								continue
-							}
-							if b, ok := ctx.Items[0].([]byte); ok {
-								if sb.Len() != 0 {
-									sb.WriteString(", ")
-								}
-								sb.WriteString("DNS:")
-								sb.Write(b)
-							}
-						}
-						g.SubjectAlternativeName = sb.String()
-					case enums.X509CertificateTypeAuthorityKeyIdentifier:
-						aks, ok := asn1Sequence(value)
-						if !ok {
-							return errors.New("invalid authority key identifier")
-						}
-						for _, it := range *aks {
-							ctx, ok := it.(*GXAsn1Context)
-							if !ok || len(ctx.Items) == 0 {
-								continue
-							}
-							switch ctx.Index {
-							case 0:
-								if b, ok := ctx.Items[0].([]byte); ok {
-									g.AuthorityKeyIdentifier = b
-								}
-							case 1:
-								issuerCtx, ok := ctx.Items[0].(*GXAsn1Context)
-								if !ok || len(issuerCtx.Items) == 0 {
-									continue
-								}
-								issuerSeq, ok := asn1Sequence(issuerCtx.Items[0])
-								if !ok {
-									continue
-								}
-								var sb strings.Builder
-								for _, it2 := range *issuerSeq {
-									var key any
-									var val any
-									switch p := it2.(type) {
-									case GXKeyValuePair[any, any]:
-										key = p.Key
-										val = p.Value
-									case *GXKeyValuePair[any, any]:
-										key = p.Key
-										val = p.Value
-									default:
-										continue
-									}
-									if sb.Len() != 0 {
-										sb.WriteString(", ")
-									}
-									if oid, ok := asn1OidString(key); ok {
-										name := X509NameFromString(oid)
-										sb.WriteString(name.String())
-									} else {
-										fmt.Fprintf(&sb, "%v", key)
-									}
-									sb.WriteString("=")
-									fmt.Fprintf(&sb, "%v", val)
-								}
-								g.AuthorityCertIssuer = sb.String()
-							case 2:
-								if b, ok := ctx.Items[0].([]byte); ok {
-									tmp := make([]byte, len(b))
-									copy(tmp, b)
-									buffer.Reverse(tmp)
-									g.AuthorityCertificationSerialNumber = *new(big.Int).SetBytes(tmp)
-								}
-							default:
-								return fmt.Errorf("invalid context.%d", ctx.Index)
-							}
-						}
-					case enums.X509CertificateTypeKeyUsage:
-						if bs, ok := value.(*GXBitString); ok {
-							g.KeyUsage = enums.KeyUsage(bs.ToInteger())
-						} else if _, ok := value.(bool); ok {
-							if len(*s) < 3 {
-								return errors.New("invalid key usage")
-							}
-							if bs, ok := (*s)[2].(*GXBitString); ok {
-								g.KeyUsage = enums.KeyUsage(bs.ToInteger())
-							} else {
-								return errors.New("invalid key usage")
-							}
-						} else {
-							return errors.New("invalid key usage")
-						}
-					case enums.X509CertificateTypeExtendedKeyUsage:
-						ext, ok := asn1Sequence(value)
-						if !ok {
-							return errors.New("invalid extended key usage")
-						}
-						for _, it := range *ext {
-							oid, ok := asn1OidString(it)
-							if !ok {
-								return errors.New("invalid extended key usage")
-							}
-							switch oid {
-							case "1.3.6.1.5.5.7.3.1":
-								g.ExtendedKeyUsage |= enums.ExtendedKeyUsageServerAuth
-							case "1.3.6.1.5.5.7.3.2":
-								g.ExtendedKeyUsage |= enums.ExtendedKeyUsageClientAuth
-							default:
-								return errors.New("invalid extended key usage")
-							}
-						}
-					case enums.X509CertificateTypeBasicConstraints:
-						basicConstraintsExists = true
-						if seq, ok := asn1Sequence(value); ok {
-							if len(*seq) != 0 {
-								if b, ok := (*seq)[0].(bool); ok {
-									g.BasicConstraints = b
-								}
-							}
-						} else if b, ok := value.(bool); ok {
-							g.BasicConstraints = b
-						} else {
-							return errors.New("invalid key usage")
-						}
-					default:
-						// Unknown extension.
-					}
-				}
+	for _, generalName := range authority.Issuer {
+		if generalName.Class == asn1.ClassContextSpecific && generalName.Tag == 4 {
+			var names pkix.RDNSequence
+			if rest, err := asn1.Unmarshal(generalName.Bytes, &names); err != nil || len(rest) != 0 {
+				return errors.New("invalid authority issuer")
 			}
+			var name pkix.Name
+			name.FillFromRDNSequence(&names)
+			g.AuthorityCertIssuer = x509Name(name)
+			break
 		}
 	}
-	if !basicConstraintsExists {
-		commonNameFound := false
-		for _, it := range *subjectSeq {
-			var key any
-			var val any
-			switch p := it.(type) {
-			case GXKeyValuePair[any, any]:
-				key = p.Key
-				val = p.Value
-			case *GXKeyValuePair[any, any]:
-				key = p.Key
-				val = p.Value
-			default:
-				continue
-			}
-			keyStr, ok := asn1OidString(key)
-			if !ok {
-				continue
-			}
-			if keyStr == cn {
-				value := fmt.Sprintf("%v", val)
-				if len(value) != 16 {
-					return errors.New("system title is not included in Common Name")
-				}
-				commonNameFound = true
-				break
-			}
-		}
-		if !commonNameFound {
-			return errors.New("common name doesn't exist")
-		}
-	}
-	if g.KeyUsage == enums.KeyUsageNone {
-		return errors.New("key usage not present. It's mandotory")
-	}
-	if (g.KeyUsage&(enums.KeyUsageKeyCertSign|enums.KeyUsageCrlSign)) != 0 && !basicConstraintsExists {
-		return errors.New("basic Constraints value not present. It's mandotory")
-	}
-	if g.KeyUsage == (enums.KeyUsageDigitalSignature|enums.KeyUsageKeyAgreement) &&
-		g.ExtendedKeyUsage == enums.ExtendedKeyUsageNone {
-		return errors.New("extended key usage not present. It's mandotory for TLS")
-	}
-	if g.ExtendedKeyUsage != enums.ExtendedKeyUsageNone &&
-		g.KeyUsage != (enums.KeyUsageDigitalSignature|enums.KeyUsageKeyAgreement) {
-		return errors.New("extended key usage present. It's used only for TLS")
-	}
-	pubAlgSeq, ok := asn1Sequence((*seq)[1])
-	if !ok || len(*pubAlgSeq) == 0 {
-		return errors.New("invalid public key algorithm")
-	}
-	pubAlgOID, ok := asn1OidString((*pubAlgSeq)[0])
-	if !ok {
-		return errors.New("invalid public key algorithm")
-	}
-	g.PublicKeyAlgorithm = HashAlgorithmFromString(pubAlgOID)
-	if g.PublicKeyAlgorithm != enums.HashAlgorithmSha256WithEcdsa &&
-		g.PublicKeyAlgorithm != enums.HashAlgorithmSha384WithEcdsa {
-		return errors.New("dLMS certificate must be signed with ECDSA with SHA256 or SHA384")
-	}
-	if len(*pubAlgSeq) > 1 {
-		g.PublicKeyParameters = (*pubAlgSeq)[1]
-	}
-	sig, ok := (*seq)[2].(*GXBitString)
-	if !ok {
-		return errors.New("invalid signature")
-	}
-	g.Signature = sig.Value()
 	return nil
 }
 
-func asn1Sequence(value any) (*GXAsn1Sequence, bool) {
-	switch v := value.(type) {
-	case *GXAsn1Sequence:
-		return v, true
-	case GXAsn1Sequence:
-		return &v, true
-	default:
-		return nil, false
+func (g *GXx509Certificate) init(data []byte) error {
+	cert, err := x509.ParseCertificate(data)
+	if err != nil {
+		return err
 	}
+	alg, err := x509Algorithm(cert.SignatureAlgorithm)
+	if err != nil {
+		return err
+	}
+	key, err := x509PublicKey(cert.PublicKey)
+	if err != nil {
+		return err
+	}
+	result := GXx509Certificate{
+		rawData:                cert.Raw,
+		issuerRaw:              cert.RawIssuer,
+		version:                enums.CertificateVersion(cert.Version - 1),
+		Description:            g.Description,
+		SerialNumber:           cert.SerialNumber,
+		Subject:                x509Name(cert.Subject),
+		Issuer:                 x509Name(cert.Issuer),
+		PublicKey:              key,
+		PublicKeyAlgorithm:     alg,
+		SignatureAlgorithm:     alg,
+		Signature:              cert.Signature,
+		ValidFrom:              cert.NotBefore,
+		ValidTo:                cert.NotAfter,
+		BasicConstraints:       cert.IsCA,
+		SubjectKeyIdentifier:   cert.SubjectKeyId,
+		AuthorityKeyIdentifier: cert.AuthorityKeyId,
+		KeyUsage:               enums.KeyUsage(cert.KeyUsage),
+	}
+	if len(cert.DNSNames) > 0 {
+		result.SubjectAlternativeName = "DNS:" + strings.Join(cert.DNSNames, ", DNS:")
+	}
+	for _, ext := range cert.Extensions {
+		if ext.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 35}) {
+			if err := result.readAuthority(ext.Value); err != nil {
+				return err
+			}
+		}
+	}
+	if len(cert.UnknownExtKeyUsage) != 0 {
+		return errors.New("invalid extended key usage")
+	}
+	for _, usage := range cert.ExtKeyUsage {
+		switch usage {
+		case x509.ExtKeyUsageServerAuth:
+			result.ExtendedKeyUsage |= enums.ExtendedKeyUsageServerAuth
+		case x509.ExtKeyUsageClientAuth:
+			result.ExtendedKeyUsage |= enums.ExtendedKeyUsageClientAuth
+		default:
+			return errors.New("invalid extended key usage")
+		}
+	}
+	if !cert.BasicConstraintsValid && len(cert.Subject.CommonName) != 16 {
+		return errors.New("system title is not included in Common Name")
+	}
+	if err := result.validateUsage(cert.BasicConstraintsValid); err != nil {
+		return err
+	}
+	*g = result
+	return nil
 }
 
-func asn1ObjectIdentifier(value any) (*GXAsn1ObjectIdentifier, bool) {
-	switch v := value.(type) {
-	case *GXAsn1ObjectIdentifier:
-		return v, true
-	case GXAsn1ObjectIdentifier:
-		return &v, true
-	default:
-		return nil, false
+func (g *GXx509Certificate) validateUsage(hasConstraints bool) error {
+	if g.KeyUsage == enums.KeyUsageNone {
+		return errors.New("key usage is mandatory")
 	}
+	if g.KeyUsage&(enums.KeyUsageKeyCertSign|enums.KeyUsageCrlSign) != 0 && !hasConstraints {
+		return errors.New("basic constraints are mandatory")
+	}
+	tls := g.KeyUsage == enums.KeyUsageDigitalSignature|enums.KeyUsageKeyAgreement
+	if tls != (g.ExtendedKeyUsage != enums.ExtendedKeyUsageNone) {
+		return errors.New("extended key usage is required only for TLS")
+	}
+	return nil
 }
 
-func asn1OidString(value any) (string, bool) {
-	switch v := value.(type) {
-	case string:
-		return v, true
-	case *GXAsn1ObjectIdentifier:
-		return v.String(), true
-	case GXAsn1ObjectIdentifier:
-		return v.String(), true
-	default:
-		return "", false
-	}
-}
-
-// GetDataList returns the TBSCertificate fields as an ASN.1 value list.
+// GetDataList builds the public ASN.1 field list for callers assembling an
+// unsigned certificate. Signed bytes are available through GetData.
 func (g *GXx509Certificate) GetDataList() ([]any, error) {
 	if g.Issuer == "" {
 		return nil, errors.New("issuer is empty")
@@ -684,7 +452,8 @@ func (g *GXx509Certificate) GetDataList() ([]any, error) {
 	seq := GXAsn1Sequence{}
 	if g.BasicConstraints {
 		// BasicConstraints is critical if it exists.
-		s1 = append(s1, g.BasicConstraints)
+		s1 = append(s1, true)   // critical
+		seq = append(seq, true) // cA
 	} else if g.KeyUsage == enums.KeyUsageNone {
 		return nil, errors.New("key usage not present")
 	}
@@ -783,7 +552,11 @@ func (g *GXx509Certificate) GetDataList() ([]any, error) {
 	tmp4 := NewGXAsn1Context()
 	tmp4.Index = 3
 	tmp4.Items = append(tmp4.Items, extensions)
-	bs, err = NewGXBitString(PublicKeyToBytes(g.PublicKey), 0)
+	point, err := g.PublicKey.Bytes()
+	if err != nil {
+		return nil, err
+	}
+	bs, err = NewGXBitString(point, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -803,10 +576,14 @@ func (g *GXx509Certificate) GetDataList() ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if g.SerialNumber == nil {
-		return nil, errors.New("serialNumber is nil")
+	if g.SerialNumber == nil || g.SerialNumber.Sign() <= 0 {
+		return nil, errors.New("invalid certificate serial number")
 	}
-	list := []any{p, NewGXAsn1IntegerFromBigInteger(*g.SerialNumber), p2, issuer, valid, subject, tmp2, tmp4}
+	serial := g.SerialNumber.Bytes()
+	if serial[0]&0x80 != 0 {
+		serial = append([]byte{0}, serial...)
+	}
+	list := []any{p, NewGXAsn1Integer(serial), p2, issuer, valid, subject, tmp2, tmp4}
 	return list, nil
 }
 
@@ -849,20 +626,26 @@ func (g *GXx509Certificate) FromHexString(data string) GXx509Certificate {
 
 // X509CertificateFromPem parses a certificate from PEM text.
 func X509CertificateFromPem(data string) (*GXx509Certificate, error) {
-	data = strings.ReplaceAll(data, "\r\n", "\n")
-	const START = "CERTIFICATE-----"
-	const END = "-----END"
-	data = strings.ReplaceAll(data, "\r\n", "\n")
-	start := strings.Index(data, START)
-	if start == -1 {
-		return nil, errors.New("invalid PEM file")
+	block, _ := pem.Decode([]byte(data))
+	if block == nil {
+		// Older Go output omitted the newline before the footer.
+		data = strings.ReplaceAll(data, "-----END CERTIFICATE-----", "\n-----END CERTIFICATE-----")
+		block, _ = pem.Decode([]byte(data))
 	}
-	data = data[start+len(START):]
-	end := strings.Index(data, END)
-	if end == -1 {
-		return nil, errors.New("invalid PEM file")
+	if block == nil || block.Type != "CERTIFICATE" {
+		return nil, errors.New("invalid certificate PEM")
 	}
-	return X509CertificateFromDer(data[0:end])
+	cert, err := NewGXx509Certificate(block.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	prefix, _, _ := strings.Cut(data, "-----BEGIN CERTIFICATE-----")
+	for _, line := range strings.Split(prefix, "\n") {
+		if value, ok := strings.CutPrefix(line, "#Description"); ok {
+			cert.Description = strings.TrimSpace(value)
+		}
+	}
+	return cert, nil
 }
 
 // X509CertificateFromDer parses a certificate from a base64-encoded DER string.
@@ -883,6 +666,13 @@ func X509CertificateFromDer(der string) (*GXx509Certificate, error) {
 
 // GetData returns the certificate body bytes without the signature wrapper.
 func (g *GXx509Certificate) GetData() []byte {
+	if g.rawData != nil {
+		cert, err := x509.ParseCertificate(g.rawData)
+		if err != nil {
+			return nil
+		}
+		return cert.RawTBSCertificate
+	}
 	ret, err := g.GetDataList()
 	if err != nil {
 		return nil
@@ -998,14 +788,18 @@ func (g *GXx509Certificate) Save(path string) error {
 
 // ToPem returns the certificate in PEM format.
 func (g *GXx509Certificate) ToPem() (string, error) {
-	sb := strings.Builder{}
-	if g.PublicKey == nil {
-		return "", errors.New("public or private key is not set")
+	data, err := g.Encoded()
+	if err != nil {
+		return "", err
 	}
-	sb.WriteString("-----BEGIN CERTIFICATE-----\n")
-	sb.WriteString(g.ToDer())
-	sb.WriteString("-----END CERTIFICATE-----\n")
-	return sb.String(), nil
+	text := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: data}))
+	if g.Description != "" {
+		if strings.ContainsAny(g.Description, "\r\n") {
+			return "", errors.New("certificate description must be one line")
+		}
+		text = "#Description" + g.Description + "\n" + text
+	}
+	return text, nil
 }
 
 // ToDer returns the certificate in base64-encoded DER format.
@@ -1025,72 +819,102 @@ func (g *GXx509Certificate) Equals(obj any) bool {
 	return false
 }
 
+// Sign sets the issuer's algorithm identifiers and writes the ECDSA signature as DER.
+func (g *GXx509Certificate) Sign(key *ecdsa.PrivateKey) error {
+	if key == nil || key.Curve == nil {
+		return errors.New("missing issuer key")
+	}
+	if _, err := PrivateKeyScheme(key); err != nil {
+		return err
+	}
+	if _, err := x509PublicKey(g.PublicKey); err != nil {
+		return err
+	}
+	if g.SerialNumber == nil || g.SerialNumber.Sign() <= 0 {
+		return errors.New("invalid certificate serial number")
+	}
+	if err := g.validateUsage(true); err != nil {
+		return err
+	}
+	subject, err := x509RawName(g.Subject)
+	if err != nil {
+		return err
+	}
+	issuer, err := x509RawName(g.Issuer)
+	if err != nil {
+		return err
+	}
+	template := &x509.Certificate{
+		RawSubject:            subject,
+		SerialNumber:          g.SerialNumber,
+		NotBefore:             g.ValidFrom,
+		NotAfter:              g.ValidTo,
+		BasicConstraintsValid: true,
+		IsCA:                  g.BasicConstraints,
+		KeyUsage:              x509.KeyUsage(g.KeyUsage),
+		SubjectKeyId:          g.SubjectKeyIdentifier,
+		AuthorityKeyId:        g.AuthorityKeyIdentifier,
+	}
+	if g.SubjectAlternativeName != "" {
+		for _, name := range strings.Split(g.SubjectAlternativeName, ", ") {
+			template.DNSNames = append(template.DNSNames, strings.TrimPrefix(name, "DNS:"))
+		}
+	}
+	if g.ExtendedKeyUsage&enums.ExtendedKeyUsageServerAuth != 0 {
+		template.ExtKeyUsage = append(template.ExtKeyUsage, x509.ExtKeyUsageServerAuth)
+	}
+	if g.ExtendedKeyUsage&enums.ExtendedKeyUsageClientAuth != 0 {
+		template.ExtKeyUsage = append(template.ExtKeyUsage, x509.ExtKeyUsageClientAuth)
+	}
+	if g.AuthorityCertIssuer != "" || g.AuthorityCertificationSerialNumber.Sign() != 0 {
+		authority := authorityKeyID{ID: g.AuthorityKeyIdentifier}
+		if g.AuthorityCertIssuer != "" {
+			name, err := x509RawName(g.AuthorityCertIssuer)
+			if err != nil {
+				return err
+			}
+			authority.Issuer = []asn1.RawValue{{Class: asn1.ClassContextSpecific, Tag: 4, IsCompound: true, Bytes: name}}
+		}
+		if g.AuthorityCertificationSerialNumber.Sign() != 0 {
+			authority.Serial = &g.AuthorityCertificationSerialNumber
+		}
+		value, err := asn1.Marshal(authority)
+		if err != nil {
+			return err
+		}
+		template.ExtraExtensions = []pkix.Extension{{Id: asn1.ObjectIdentifier{2, 5, 29, 35}, Value: value}}
+	}
+	parent := &x509.Certificate{RawSubject: issuer, PublicKey: &key.PublicKey}
+	raw, err := x509.CreateCertificate(rand.Reader, template, parent, g.PublicKey, key)
+	if err != nil {
+		return err
+	}
+	return g.init(raw)
+}
+
 // IsCertified verifies that certifier signed this certificate.
 func (g *GXx509Certificate) IsCertified(certifier *ecdsa.PublicKey) (bool, error) {
 	if certifier == nil {
 		return false, errors.New("certifier")
 	}
 	// Get raw data
-	tmp2 := GXByteBuffer{}
-	encoded, error := g.Encoded()
-	if error != nil {
-		return false, error
-	}
-	err := tmp2.Set(encoded)
+	encoded, err := g.Encoded()
 	if err != nil {
 		return false, err
 	}
-	_, err = Asn1GetNext(&tmp2)
+	cert, err := x509.ParseCertificate(encoded)
 	if err != nil {
 		return false, err
 	}
-	if err := tmp2.SetSize(tmp2.Position()); err != nil {
+	alg, err := x509Algorithm(cert.SignatureAlgorithm)
+	if err != nil || alg != g.SignatureAlgorithm {
+		return false, errors.New("invalid certificate signature algorithm")
+	}
+	if _, err = x509PublicKey(certifier); err != nil {
 		return false, err
 	}
-	if err := tmp2.SetPosition(1); err != nil {
-		return false, err
-	}
-	if _, err := GetObjectCount(&tmp2); err != nil {
-		return false, err
-	}
-	e, err := NewGXEcdsaFromPublicKey(certifier)
-	if err != nil {
-		return false, err
-	}
-	v, err := Asn1FromByteArray(g.Signature)
-	if err != nil {
-		return false, err
-	}
-	tmp3 := v.(GXAsn1Sequence)
-	bb := GXByteBuffer{}
-	size := 0
-	if g.SignatureAlgorithm == enums.HashAlgorithmSha256WithEcdsa {
-		size = 32
-	} else {
-		size = 48
-	}
-	v2 := tmp3[0].(*GXAsn1Integer).Value()
-	a := 0
-	if len(v2) != size {
-		a = 1
-	}
-	if err := bb.SetAt(v2, a, size); err != nil {
-		return false, err
-	}
-
-	v2 = tmp3[1].(*GXAsn1Integer).Value()
-	a = 0
-	if len(v2) != size {
-		a = 1
-	}
-	if err := bb.SetAt(v2, a, size); err != nil {
-		return false, err
-	}
-	tmp4, err := tmp2.SubArray(tmp2.Position(), tmp2.Available())
-	if err != nil {
-		return false, err
-	}
-	return e.Verify(bb.Array(), tmp4)
+	issuer := x509.Certificate{PublicKey: certifier}
+	return issuer.CheckSignature(cert.SignatureAlgorithm, cert.RawTBSCertificate, cert.Signature) == nil, nil
 }
 
 // X509CertificateSearch finds certificates in a folder matching type and system title.

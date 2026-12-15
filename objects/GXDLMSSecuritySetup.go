@@ -29,6 +29,7 @@ package objects
 
 import (
 	"crypto/ecdsa"
+	"encoding/asn1"
 	"errors"
 	"fmt"
 	"log"
@@ -1556,7 +1557,7 @@ func (g *GXDLMSSecuritySetup) ExportCertificateBySerial(client IGXDLMSClient, se
 	if err != nil {
 		return nil, err
 	}
-	sn, err := types.Asn1ToByteArray(types.NewGXAsn1IntegerFromBigInteger(serialNumber))
+	sn, err := asn1.Marshal(&serialNumber)
 	if err != nil {
 		return nil, err
 	}

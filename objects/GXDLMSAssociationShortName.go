@@ -343,21 +343,39 @@ func (g *GXDLMSAssociationShortName) GetValue(settings *settings.GXDLMSSettings,
 
 func (g *GXDLMSAssociationShortName) updateAccessRights(buff []any) error {
 	for _, it := range buff {
-		access := it.([]any)
-		sn := access[0].(uint16)
-		obj := g.ObjectList.FindBySN(sn)
-		if obj != nil {
-			for _, it2 := range access[1].([]any) {
-				attributeAccess := it2.([]any)
-				id := attributeAccess[0].(int)
-				mode := attributeAccess[1].(uint8)
-				obj.Base().SetAccess(id, enums.AccessMode(mode))
+		access, err := cosemStructure(it, 3)
+		if err != nil {
+			return err
+		}
+		sn, err := cosemUint(access[0], 16)
+		if err != nil {
+			return err
+		}
+		obj := g.ObjectList.FindBySN(uint16(sn))
+		if obj == nil {
+			continue
+		}
+		for column := 1; column <= 2; column++ {
+			entries, err := cosemArray(access[column])
+			if err != nil {
+				return err
 			}
-			for _, it2 := range access[2].([]any) {
-				methodAccess := it2.([]any)
-				id := methodAccess[0].(int)
-				mode := methodAccess[1].(uint8)
-				if err := obj.Base().SetMethodAccess(id, enums.MethodAccessMode(mode)); err != nil {
+			for _, entry := range entries {
+				pair, err := cosemStructure(entry, 4-column)
+				if err != nil {
+					return err
+				}
+				id, err := cosemUint(pair[0], 8)
+				if err != nil {
+					return err
+				}
+				mode, err := cosemUint(pair[1], 8)
+				if err != nil {
+					return err
+				}
+				if column == 1 {
+					obj.Base().SetAccess(int(id), enums.AccessMode(mode))
+				} else if err := obj.Base().SetMethodAccess(int(id), enums.MethodAccessMode(mode)); err != nil {
 					return err
 				}
 			}
@@ -386,12 +404,31 @@ func (g *GXDLMSAssociationShortName) SetValue(settings *settings.GXDLMSSettings,
 	case 2:
 		g.ObjectList.Clear()
 		if e.Value != nil {
-			for _, it := range e.Value.([]any) {
-				item := it.([]any)
-				sn := item[0].(int16)
-				type_ := (item[1]).(enums.ObjectType)
-				version := item[2].(uint8)
-				ln, err := helpers.ToLogicalName(item[3].([]byte))
+			rows, err := cosemArray(e.Value)
+			if err != nil {
+				return err
+			}
+			for _, it := range rows {
+				item, err := cosemStructure(it, 4)
+				if err != nil {
+					return err
+				}
+				shortName, err := cosemInt(item[0], 16)
+				if err != nil {
+					return err
+				}
+				sn := int16(shortName)
+				classID, err := cosemUint(item[1], 16)
+				if err != nil {
+					return err
+				}
+				type_ := enums.ObjectType(classID)
+				ver, err := cosemUint(item[2], 8)
+				if err != nil {
+					return err
+				}
+				version := uint8(ver)
+				ln, err := helpers.ToLogicalName(item[3])
 				if err != nil {
 					e.Error = enums.ErrorCodeReadWriteDenied
 					return err
@@ -424,7 +461,11 @@ func (g *GXDLMSAssociationShortName) SetValue(settings *settings.GXDLMSSettings,
 				}
 			}
 		} else {
-			err = g.updateAccessRights((e.Value).([]any))
+			var rights []any
+			rights, err = cosemArray(e.Value)
+			if err == nil {
+				err = g.updateAccessRights(rights)
+			}
 		}
 	case 4:
 		g.SecuritySetupReference, err = helpers.ToLogicalName(e.Value)
