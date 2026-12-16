@@ -310,8 +310,7 @@ func (g *GXPkcs8) Import(value string) (*GXPkcs8, error) {
 // Equals reports whether the specified object represents the same PKCS #8 key.
 func (g *GXPkcs8) Equals(obj any) bool {
 	if o, ok := obj.(GXPkcs8); ok {
-		if g.privateKey.Curve == o.PrivateKey().Curve &&
-			g.privateKey.D.Cmp(o.PrivateKey().D) == 0 {
+		if g.privateKey.Equal(o.PrivateKey()) {
 			return true
 		}
 	}

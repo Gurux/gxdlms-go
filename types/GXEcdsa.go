@@ -296,48 +296,36 @@ func PublicKeyFromRawBytes(raw []byte) (*ecdsa.PublicKey, error) {
 
 // PrivateKeyToBytes encodes the private key as bytes.
 func PrivateKeyToBytes(priv *ecdsa.PrivateKey) []byte {
-	size := (priv.Curve.Params().BitSize + 7) / 8
-	b := priv.D.Bytes()
-	data := make([]byte, size)
-	copy(data[size-len(b):], b)
+	if priv == nil {
+		return nil
+	}
+	data, err := priv.Bytes()
+	if err != nil {
+		return nil
+	}
 	return data
 }
 
-// PublicKeyToBytes encodes the public key as bytes.
+// PublicKeyToBytes returns the fixed-width X coordinate of the public key.
 func PublicKeyToBytes(pub *ecdsa.PublicKey) []byte {
-	data := pub.X.Bytes()
-	size := (pub.Curve.Params().BitSize + 7) / 8
-	if len(data) < size {
-		newData := make([]byte, size)
-		copy(newData[size-len(data):], data)
-		data = newData
+	if pub == nil {
+		return nil
 	}
-	return data
+	data, err := pub.Bytes()
+	if err != nil {
+		return nil
+	}
+	// Uncompressed points are encoded as 0x04 || X || Y.
+	end := 1 + (len(data)-1)/2
+	return data[1:end:end]
 }
 
 // PrivateKeyToHex encodes the private key as hex.
 func PrivateKeyToHex(value *ecdsa.PrivateKey) string {
-	if value == nil {
-		return ""
-	}
-	size := (value.Curve.Params().BitSize + 7) / 8
-	b := value.D.Bytes()
-	data := make([]byte, size)
-	copy(data[size-len(b):], b)
-	return strings.ToUpper(hex.EncodeToString(data))
+	return strings.ToUpper(hex.EncodeToString(PrivateKeyToBytes(value)))
 }
 
-// PublicKeyToHex encodes the public key as hex.
+// PublicKeyToHex encodes the public key's X coordinate as hex.
 func PublicKeyToHex(value *ecdsa.PublicKey) string {
-	if value == nil {
-		return ""
-	}
-	data := value.X.Bytes()
-	size := (value.Curve.Params().BitSize + 7) / 8
-	if len(data) < size {
-		newData := make([]byte, size)
-		copy(newData[size-len(data):], data)
-		data = newData
-	}
-	return strings.ToUpper(hex.EncodeToString(data))
+	return strings.ToUpper(hex.EncodeToString(PublicKeyToBytes(value)))
 }

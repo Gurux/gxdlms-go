@@ -38,6 +38,8 @@ import (
 	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
@@ -160,7 +162,21 @@ func (g *GXPkcs10) init(data []byte) error {
 		signatureAlgorithm: alg,
 		signature:          req.Signature,
 	}
-	for _, attr := range req.Attributes {
+	// Decode the original attribute sets, including non-extension attributes.
+	var info struct {
+		Version    int
+		Subject    asn1.RawValue
+		PublicKey  asn1.RawValue
+		Attributes []asn1.RawValue `asn1:"tag:0,optional"`
+	}
+	if _, err := asn1.Unmarshal(req.RawTBSCertificateRequest, &info); err != nil {
+		return err
+	}
+	for _, raw := range info.Attributes {
+		var attr pkix.AttributeTypeAndValueSET
+		if rest, err := asn1.Unmarshal(raw.FullBytes, &attr); err != nil || len(rest) != 0 {
+			continue
+		}
 		values := make([]any, 0, len(attr.Value))
 		for _, set := range attr.Value {
 			for _, item := range set {
@@ -197,8 +213,8 @@ func (g *GXPkcs10) Sign(key *ecdsa.PrivateKey, hashAlgorithm enums.HashAlgorithm
 		if err != nil {
 			return err
 		}
-		template.RawSubject = original.RawSubject
-		template.Attributes = original.Attributes
+		template = *original
+		template.SignatureAlgorithm = x509.UnknownSignatureAlgorithm
 		template.ExtraExtensions = original.Extensions
 	} else {
 		subject, err := x509RawName(g.subject)
