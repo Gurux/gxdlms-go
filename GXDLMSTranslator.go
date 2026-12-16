@@ -61,7 +61,9 @@ type GXDLMSTranslator struct {
 	sAck uint16
 	rAck uint16
 
-	sending bool
+	sending       bool
+	senderAddress int
+	lastIFrame    [2]uint8 // Store frame + 1 so zero means no previous I-frame.
 
 	sSendSequence uint8
 
@@ -329,6 +331,10 @@ func (g *GXDLMSTranslator) GetCiphering(conf *settings.GXDLMSSettings, force boo
 
 // CheckFrame tracks HDLC sequence numbers and emits diagnostic XML comments.
 func (g *GXDLMSTranslator) CheckFrame(frame uint8, xml *settings.GXDLMSTranslatorStructure) {
+	g.checkFrame(frame, xml, 0)
+}
+
+func (g *GXDLMSTranslator) checkFrame(frame uint8, xml *settings.GXDLMSTranslatorStructure, source int) {
 	appendComment := func(comment string) {
 		if xml != nil {
 			xml.AppendComment(comment)
@@ -341,7 +347,17 @@ func (g *GXDLMSTranslator) CheckFrame(frame uint8, xml *settings.GXDLMSTranslato
 		return
 	}
 
-	g.sending = !g.sending
+	if source == 0 {
+		g.sending = !g.sending
+	} else {
+		if g.senderAddress == 0 || frame == uint8(enums.CommandSnrm) {
+			g.senderAddress = source
+		}
+		g.sending = source == g.senderAddress
+	}
+	if frame == uint8(enums.CommandSnrm) || frame == uint8(enums.CommandUa) {
+		g.lastIFrame = [2]uint8{}
+	}
 	if frame == uint8(enums.CommandSnrm) {
 		g.sending = true
 		appendComment("SNRM frame.")
@@ -376,16 +392,21 @@ func (g *GXDLMSTranslator) CheckFrame(frame uint8, xml *settings.GXDLMSTranslato
 	}
 
 	// S-frame.
-	if (frame & uint8(constants.HdlcFrameTypeSframe)) == uint8(constants.HdlcFrameTypeSframe) {
-		appendComment("S frame.")
+	if (frame & 3) == uint8(constants.HdlcFrameTypeSframe) {
+		kind := [...]string{"RR", "RNR", "REJ", "SREJ"}[(frame>>2)&3]
 		receiveSequence := (frame >> 5) & 0x7
-		if !g.sending && g.sSendSequence+1 == receiveSequence {
+		if !g.sending && (g.sSendSequence+1)%8 == receiveSequence {
 			g.rAck++
 		} else if g.sending && ((g.rSendSequence+1)%8) == receiveSequence {
 			g.sAck++
 		} else if g.sSendSequence != 0 && g.rSendSequence != 0 {
-			appendComment(fmt.Sprintf("Invalid I Frame: %X. Expected: %X", frame, uint8(0)))
+			expected := (g.sSendSequence + 1) % 8
+			if g.sending {
+				expected = (g.rSendSequence + 1) % 8
+			}
+			appendComment(fmt.Sprintf("Invalid S frame. Expected N(R): %d", expected))
 		}
+		appendComment(fmt.Sprintf("%s N(R): %d", kind, receiveSequence))
 		return
 	}
 
@@ -396,6 +417,18 @@ func (g *GXDLMSTranslator) CheckFrame(frame uint8, xml *settings.GXDLMSTranslato
 	}
 
 	// I-frame.
+	sendSequence := (frame >> 1) & 7
+	receiveSequence := frame >> 5
+	defer appendComment(fmt.Sprintf("N(S): %d N(R): %d", sendSequence, receiveSequence))
+	direction := 0
+	if !g.sending {
+		direction = 1
+	}
+	if g.lastIFrame[direction] == frame+1 {
+		appendComment("Repeated I frame.")
+		return
+	}
+	g.lastIFrame[direction] = frame + 1
 	if frame == 0x10 && g.sReceiveSequence == 0 && g.sSendSequence == 0 {
 		appendComment("AARQ frame.")
 		return
@@ -406,8 +439,6 @@ func (g *GXDLMSTranslator) CheckFrame(frame uint8, xml *settings.GXDLMSTranslato
 		return
 	}
 
-	sendSequence := (frame >> 1) & 0x7
-	receiveSequence := (frame >> 5) & 0x7
 	if g.sending {
 		if ((g.sSendSequence + 1) % 8) == sendSequence {
 			if ((g.sReceiveSequence + 1) % 8) == receiveSequence {
@@ -1672,6 +1703,8 @@ func (g *GXDLMSTranslator) GetPduFromByteBuffer(value *types.GXByteBuffer) ([]by
 func (g *GXDLMSTranslator) Clear() {
 	g.multipleFrames = false
 	g.pduFrames.Clear()
+	g.senderAddress = 0
+	g.lastIFrame = [2]uint8{}
 	g.sending = false
 	g.sSendSequence = 0
 	g.sReceiveSequence = 0
@@ -1783,7 +1816,12 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 				return nil
 			}
 			msg.Command = data.Command()
-			appendRawLine(fmt.Sprintf("<Command Value=\"%s\" />", strings.ToUpper(data.Command().String())))
+			if blockLabel == "NextFrame" && data.FrameId()&3 == 3 && data.Command() != enums.CommandNone {
+				xml.AppendStartTag(int(data.Command()), "", "", false)
+				xml.AppendEndTag(int(data.Command()), false)
+			} else {
+				appendRawLine(fmt.Sprintf("<Command Value=\"%s\" />", strings.ToUpper(data.Command().String())))
+			}
 			return nil
 		}
 
@@ -1808,9 +1846,8 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 			} else {
 				pdu = fmt.Sprintf("<%s Value=\"%s\" />", blockLabel, data.Data.RemainingHexString(false))
 			}
-			if data.GetMoreData() != enums.RequestTypesDataBlock {
-				g.multipleFrames = false
-			}
+			// A final HDLC segment has no Frame flag of its own.
+			g.multipleFrames = data.GetMoreData()&enums.RequestTypesFrame != 0
 		} else {
 			if g.pduFrames.Size() != 0 {
 				arr, err := data.Data.SubArray(data.Data.Position(), data.Data.Available())
@@ -1854,7 +1891,14 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 			if wrapped {
 				appendRawLine("<PDU>")
 			}
-			appendRawLine(pdu)
+			if blockLabel == "NextFrame" && !strings.HasPrefix(pdu, "<NextFrame") &&
+				(data.Command() == enums.CommandUa || data.Command() == enums.CommandSnrm) {
+				xml.AppendStartTag(int(data.Command()), "", "", false)
+				appendRawLine(pdu)
+				xml.AppendEndTag(int(data.Command()), false)
+			} else {
+				appendRawLine(pdu)
+			}
 			if wrapped {
 				appendRawLine("</PDU>")
 			}
@@ -1901,7 +1945,15 @@ func (g *GXDLMSTranslator) MessageToXml(msg *GXDLMSTranslatorMessage) (string, e
 				appendRawLine(fmt.Sprintf("<HDLC len=\"%X\" >", data.PacketLength-offset))
 				appendRawLine(fmt.Sprintf("<TargetAddress Value=\"%X\" />", conf.ServerAddress))
 				appendRawLine(fmt.Sprintf("<SourceAddress Value=\"%X\" />", conf.ClientAddress))
-				g.CheckFrame(data.FrameId(), xml)
+				if g.Comments {
+					// Use the original HDLC source address to identify retransmissions.
+					pos := msg.Message.Position()
+					_ = msg.Message.SetPosition(offset)
+					var target, source int
+					_ = g.GetAddressInfo(enums.InterfaceTypeHDLC, msg.Message, &target, &source)
+					_ = msg.Message.SetPosition(pos)
+					g.checkFrame(data.FrameId(), xml, source)
+				}
 				appendRawLine(fmt.Sprintf("<FrameType Value=\"%X\" />", data.FrameId()))
 			}
 			if err = appendPDU("NextFrame"); err != nil {
