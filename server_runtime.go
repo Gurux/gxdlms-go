@@ -127,6 +127,15 @@ func (g *GXDLMSServer) HandleRequest(input []byte) (reply []byte, err error) {
 		q.info.Clear()
 		return nil, nil
 	}
+	if cmd == enums.CommandDataNotificationConfirm && q.info.moreData == enums.RequestTypesNone {
+		for _, item := range g.Objects {
+			if push, ok := item.(*objects.GXDLMSPushSetup); ok && HandlePushConfirmation(push, q.info) {
+				break
+			}
+		}
+		q.info.Clear()
+		return nil, nil
+	}
 	if hdlc && s.HDLCSequenceError != 0 {
 		control := byte(0x97)
 		if s.Connected&enums.ConnectionStateHdlc == 0 {

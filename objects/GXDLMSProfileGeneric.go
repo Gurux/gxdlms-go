@@ -858,15 +858,25 @@ func (g *GXDLMSProfileGeneric) Load(reader *GXXmlReader) error {
 			if !ret {
 				break
 			}
-			row := [][]any{}
-			if ret, err := reader.IsStartElementNamed("Cell", true); ret && err == nil {
-				ret, err := reader.ReadElementContentAsObject("Cell", nil, nil, 0)
-				row = append(row, ret.([]any))
+			row := []any{}
+			for {
+				more, err := reader.IsStartElementNamed("Cell", false)
 				if err != nil {
 					return err
 				}
+				if !more {
+					break
+				}
+				cell, err := reader.ReadElementContentAsObject("Cell", nil, nil, 0)
+				if err != nil {
+					return err
+				}
+				row = append(row, cell)
 			}
-			g.Buffer = append(g.Buffer, row...)
+			if err := reader.ReadEndElement("Row"); err != nil {
+				return err
+			}
+			g.Buffer = append(g.Buffer, row)
 		}
 		if err := reader.ReadEndElement("Buffer"); err != nil {
 			return err

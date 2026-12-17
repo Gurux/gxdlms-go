@@ -30,6 +30,8 @@ package dlms
 import (
 	"errors"
 	"io"
+	"math"
+	"time"
 
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -116,6 +118,10 @@ func (n *GXDLMSNotify) GenerateDataNotificationMessages(t *types.GXDateTime, dat
 // GenerateNotification encodes attributes in order as a single structure.
 // It returns the first attribute or framing error.
 func (n *GXDLMSNotify) GenerateNotification(t *types.GXDateTime, list []NotificationAttribute) ([][]byte, error) {
+	return n.generateNotification(t, list, nil)
+}
+
+func (n *GXDLMSNotify) generateNotification(t *types.GXDateTime, list []NotificationAttribute, push *objects.GXDLMSPushSetup) ([][]byte, error) {
 	b := types.NewGXByteBuffer()
 	if err := b.SetUint8(byte(enums.DataTypeStructure)); err != nil {
 		return nil, err
@@ -127,6 +133,31 @@ func (n *GXDLMSNotify) GenerateNotification(t *types.GXDateTime, list []Notifica
 		if err := n.AddAttribute(b, a); err != nil {
 			return nil, err
 		}
+	}
+	if push != nil && push.Version >= 2 && push.PushOperationMethod == enums.PushOperationMethodConfirmed {
+		if push.Pending != nil || !n.Settings.UseLogicalNameReferencing() {
+			return nil, errors.New("confirmed push pending or logical names disabled")
+		}
+		id := (n.Settings.LongInvokeID & 0xFFFFFF) | 0x40000000
+		if n.Settings.Priority == enums.PriorityHigh {
+			id |= 0x80000000
+		}
+		state := &objects.PendingPush{ID: id, Body: b.Array(), Protected: n.Settings.IsCiphered(false)}
+		if t != nil {
+			date := *t
+			state.Date = &date
+		}
+		frames, err := n.pushFrames(state)
+		if err == nil {
+			n.Settings.LongInvokeID = (n.Settings.LongInvokeID + 1) & 0xFFFFFF
+			push.Pending = state
+		}
+		return frames, err
+	}
+	if push != nil {
+		previous := n.Settings.ServiceClass
+		defer func() { n.Settings.ServiceClass = previous }()
+		n.Settings.ServiceClass = enums.ServiceClassUnConfirmed
 	}
 	return n.frames(t, b, 0)
 }
@@ -141,7 +172,56 @@ func (n *GXDLMSNotify) GeneratePushSetupMessages(t *types.GXDateTime, push *obje
 	for i, a := range push.PushObjectList {
 		list[i] = NotificationAttribute{Key: a.Key, Value: a.Value.AttributeIndex}
 	}
-	return n.GenerateNotification(t, list)
+	return n.generateNotification(t, list, push)
+}
+
+func (n *GXDLMSNotify) pushFrames(state *objects.PendingPush) ([][]byte, error) {
+	if state.Protected != n.Settings.IsCiphered(false) {
+		return nil, errors.New("push protection changed")
+	}
+	p := NewGXDLMSLNParameters(n.Settings, state.ID, enums.CommandDataNotification, 0, nil, types.NewGXByteBufferWithData(state.Body), 0xff, enums.CommandNone)
+	p.time = state.Date
+	frames, err := getLnMessages(p)
+	if err == nil {
+		state.Sent = time.Now()
+	}
+	return frames, err
+}
+
+// RetryPush polls for a retry on the original connection.
+func (n *GXDLMSNotify) RetryPush(push *objects.GXDLMSPushSetup, timeout time.Duration) ([][]byte, error) {
+	state := push.Pending
+	if state == nil || time.Since(state.Sent) < timeout {
+		return nil, nil
+	}
+	if state.Retries >= push.NumberOfRetries {
+		push.Pending = nil
+		return nil, nil
+	}
+	d := push.RepetitionDelay2
+	wait := math.Ceil(math.Min(float64(d.Max), float64(d.Min)*math.Pow(float64(d.Exponent)/100, float64(state.Retries))))
+	if time.Since(state.Sent)-timeout < time.Duration(wait)*time.Second {
+		return nil, nil
+	}
+	frames, err := n.pushFrames(state)
+	if err == nil {
+		state.Retries++
+	}
+	return frames, err
+}
+
+// HandlePushConfirmation accepts a matching application confirmation once.
+func HandlePushConfirmation(push *objects.GXDLMSPushSetup, reply *GXReplyData) bool {
+	if push == nil || push.Pending == nil || reply == nil || !reply.IsComplete() ||
+		reply.Error != 0 || reply.moreData != enums.RequestTypesNone ||
+		reply.Command() != enums.CommandDataNotificationConfirm ||
+		reply.invokeId&0x40FFFFFF != push.Pending.ID&0x40FFFFFF ||
+		(push.Pending.Protected && reply.cipheredCommand == enums.CommandNone) {
+		return false
+	}
+	push.LastConfirmationDateTime = *types.NewGXDateTimeFromTime(time.Now())
+	push.Pending = nil
+	return true
 }
 
 // GenerateReport builds a logical-name event for one attribute or a short-name

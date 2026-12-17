@@ -292,15 +292,15 @@ func (g *GXDLMSSapAssignment) Save(writer *GXXmlWriter) error {
 		if err := writer.WriteStartElement("SapAssignmentList"); err != nil {
 			return err
 		}
-		for k, v := range g.SapAssignmentList {
+		for _, v := range g.SapAssignmentList {
 			if err := writer.WriteStartElement("Item"); err != nil {
 				return err
 			}
-			err = writer.WriteElementString("SAP", k)
+			err = writer.WriteElementString("SAP", v.Key)
 			if err != nil {
 				return err
 			}
-			err = writer.WriteElementString("LDN", v)
+			err = writer.WriteElementString("LDN", v.Value)
 			if err != nil {
 				return err
 			}

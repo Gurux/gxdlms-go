@@ -2786,6 +2786,21 @@ func (g *GXDLMSClient) ReadRowsByRangeWithColumns(pg *objects.GXDLMSProfileGener
 	return g.Read2(pg.Name(), enums.ObjectTypeProfileGeneric, 2, buff, mode)
 }
 
+// DataNotificationConfirm acknowledges a complete confirmed data notification (Push Setup v2).
+func (g *GXDLMSClient) DataNotificationConfirm(notify *GXReplyData) ([][]byte, error) {
+	if notify == nil || !g.UseLogicalNameReferencing() || !notify.IsComplete() ||
+		notify.moreData != enums.RequestTypesNone || notify.Error != 0 ||
+		notify.Command() != enums.CommandDataNotification || notify.invokeId&0x40000000 == 0 {
+		return nil, errors.New("expected a complete confirmed data notification")
+	}
+	if notify.cipheredCommand != enums.CommandNone && !g.settings.IsCiphered(false) {
+		return nil, errors.New("protected notification requires a protected confirmation")
+	}
+	p := NewGXDLMSLNParameters(g.settings, notify.invokeId&0x40FFFFFF,
+		enums.CommandDataNotificationConfirm, 0, nil, types.NewGXByteBuffer(), 0xff, enums.CommandNone)
+	return getLnMessages(p)
+}
+
 // ReceiverReady returns the generates an acknowledgment message, with which the server is informed to
 // send next packets.
 //

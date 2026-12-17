@@ -1,0 +1,8 @@
+github.com/Gurux/gxcommon-go v1.0.21 h1:oaM/P/SRK+1LEqRS4i724dVN8aRZUalcIQHfL9//LNA=
+github.com/Gurux/gxcommon-go v1.0.21/go.mod h1:9oOVR2YVqTy6XQqrkyLbRybaeaGcfAiZQRICzkyUtmc=
+github.com/Gurux/gxcompression-go v1.0.2 h1:Vv/13jUrOzdM21mG4DpGtEzJniHwBM8m60KEN4rKGMM=
+github.com/Gurux/gxcompression-go v1.0.2/go.mod h1:1pNRvqJkY/0jHMU58z1m/XmdU9YlJAfrNI3sVeliLOA=
+golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
+golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+golang.org/x/text v0.45.0 h1:cld7bVBlRl50y3P0xk8sJHwwJGrV9w1Nl2dBJV9SHvs=
+golang.org/x/text v0.45.0/go.mod h1:HyjXI45nxFL2/k49Jgo8aVuS9htpab6JRFtRaNntmaU=

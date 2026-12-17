@@ -141,7 +141,7 @@ func getGloMessage(cmd enums.Command) (uint8, error) {
 		cmd = enums.CommandGloSetResponse
 	case enums.CommandMethodResponse:
 		cmd = enums.CommandGloMethodResponse
-	case enums.CommandDataNotification:
+	case enums.CommandDataNotification, enums.CommandDataNotificationConfirm:
 		cmd = enums.CommandGeneralGloCiphering
 	case enums.CommandReleaseRequest:
 		cmd = enums.CommandReleaseRequest
@@ -178,7 +178,7 @@ func getDedMessage(cmd enums.Command) (uint8, error) {
 		cmd = enums.CommandDedSetResponse
 	case enums.CommandMethodResponse:
 		cmd = enums.CommandDedMethodResponse
-	case enums.CommandDataNotification:
+	case enums.CommandDataNotification, enums.CommandDataNotificationConfirm:
 		cmd = enums.CommandGeneralDedCiphering
 	case enums.CommandReleaseRequest:
 		cmd = enums.CommandReleaseRequest
@@ -2299,7 +2299,7 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 				}
 				return errors.New("failed to decrypt the data")
 			}
-			if data.Command() == enums.CommandDataNotification ||
+			if data.Command() == enums.CommandDataNotificationConfirm || data.Command() == enums.CommandDataNotification ||
 				data.Command() == enums.CommandInformationReport ||
 				data.Command() == enums.CommandGatewayRequest ||
 				data.Command() == enums.CommandGatewayResponse {
@@ -2524,6 +2524,7 @@ func handleDataNotification(settings *settings.GXDLMSSettings, reply *GXReplyDat
 	if err != nil {
 		return err
 	}
+	reply.invokeId = invokeId
 	reply.Time = time.Time{}
 	len, err := reply.Data.Uint8()
 	if err != nil {
@@ -3061,7 +3062,7 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 				return err
 			}
 		}
-		if p.command == enums.CommandEventNotification || p.command == enums.CommandDataNotification || p.command == enums.CommandAccessRequest || p.command == enums.CommandAccessResponse {
+		if p.command == enums.CommandEventNotification || p.command == enums.CommandDataNotification || p.command == enums.CommandDataNotificationConfirm || p.command == enums.CommandAccessRequest || p.command == enums.CommandAccessResponse {
 			// Add Long-Invoke-Id-And-Priority
 			if p.command != enums.CommandEventNotification {
 				if p.invokeId != 0 {
@@ -5221,6 +5222,18 @@ func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
 			} else {
 				err = handleGloDedResponse(conf, data, index)
 			}
+		case enums.CommandDataNotificationConfirm:
+			if data.moreData == enums.RequestTypesNone {
+				data.invokeId, err = data.Data.Uint32()
+				if err != nil {
+					return err
+				}
+				size, e := data.Data.Uint8()
+				if e != nil || (size != 0 && size != 12) || int(size) != data.Data.Available() {
+					return errors.New("invalid notification confirmation")
+				}
+				err = data.Data.SetPosition(data.Data.Size())
+			}
 		case enums.CommandDataNotification:
 			err = handleDataNotification(conf, data)
 		case enums.CommandEventNotification:
@@ -5494,6 +5507,8 @@ func getData(settings *settings.GXDLMSSettings, reply *types.GXByteBuffer, data 
 			notify.SetIsComplete(data.IsComplete())
 			notify.moreData = data.moreData
 			notify.command = data.command
+			notify.invokeId = data.invokeId
+			notify.cipheredCommand = data.cipheredCommand
 			data.command = enums.CommandNone
 			notify.Time = data.Time
 			data.Time = time.Time{}

@@ -334,7 +334,7 @@ func (g *GXDLMSMBusPortSetup) Load(reader *GXXmlReader) error {
 	if err != nil {
 		return err
 	}
-	g.MBusVersion, err = reader.ReadElementContentAsUInt8("Version", 0)
+	g.MBusVersion, err = reader.ReadElementContentAsUInt8("MBusVersion", 0)
 	if err != nil {
 		return err
 	}
@@ -394,7 +394,7 @@ func (g *GXDLMSMBusPortSetup) Save(writer *GXXmlWriter) error {
 	if err := writer.WriteElementString("ManufacturerId", g.ManufacturerID); err != nil {
 		return err
 	}
-	if err := writer.WriteElementString("Version", g.MBusVersion); err != nil {
+	if err := writer.WriteElementString("MBusVersion", g.MBusVersion); err != nil {
 		return err
 	}
 	if err := writer.WriteElementString("DeviceType", int(g.DeviceType)); err != nil {

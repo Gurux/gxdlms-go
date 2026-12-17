@@ -1550,9 +1550,12 @@ func (g *GXDLMSAssociationLogicalName) Load(reader *GXXmlReader) error {
 						obj.Base().Version = 0
 						reader.Objects.Add(obj)
 					}
-					if obj.Base() != g.Base() {
-						g.ObjectList.Add(obj)
+					version, err := reader.ReadElementContentAsUInt8("Version", int(obj.Base().Version))
+					if err != nil {
+						return err
 					}
+					obj.Base().Version = version
+					g.ObjectList.Add(obj)
 					// methodAccessRights
 					access, err := reader.ReadElementContentAsString("Access", "")
 					if err != nil {
@@ -1857,7 +1860,18 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 			g.methodAccessRights = make(map[IGXDLMSBase][]int)
 		}
 		for _, it := range g.ObjectList {
-			// Default association view is not saved.
+			if it.Base() == g.Base() {
+				if err := writer.WriteStartElement("GXDLMSAssociationLogicalName"); err != nil {
+					return err
+				}
+				if err := writer.WriteElementString("LN", it.Base().LogicalName()); err != nil {
+					return err
+				}
+				if err := writer.WriteEndElement(); err != nil {
+					return err
+				}
+				continue
+			}
 			if it.Base().ObjectType() != enums.ObjectTypeAssociationLogicalName || (it.Base().LogicalName() != "0.0.40.0.0.255") {
 				if g.MultipleAssociationViews || it.Base().ObjectType() != enums.ObjectTypeAssociationLogicalName {
 					if err := writer.WriteStartElement("GXDLMS" + it.Base().ObjectType().String()); err != nil {
@@ -1866,6 +1880,11 @@ func (g *GXDLMSAssociationLogicalName) Save(writer *GXXmlWriter) error {
 					err := writer.WriteElementString("LN", it.Base().LogicalName())
 					if err != nil {
 						return err
+					}
+					if it.Base().Version != 0 {
+						if err := writer.WriteElementString("Version", it.Base().Version); err != nil {
+							return err
+						}
 					}
 					if _, ok := g.accessRights[it]; !ok {
 						count := it.GetAttributeCount()

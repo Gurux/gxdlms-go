@@ -38,7 +38,6 @@ import (
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 	"github.com/Gurux/gxdlms-go/settings"
 	"github.com/Gurux/gxdlms-go/types"
-	"golang.org/x/text/language"
 )
 
 // GXDLMSDemandRegister represents the corresponding COSEM account or register interface.
@@ -395,7 +394,7 @@ func (g *GXDLMSDemandRegister) Load(reader *GXXmlReader) error {
 	if str == "" {
 		g.CaptureTime = nil
 	} else {
-		g.CaptureTime, err = types.NewGXDateTimeFromString(str, &language.AmericanEnglish)
+		g.CaptureTime, err = parseXMLDateTime(str)
 		if err != nil {
 			return err
 		}
@@ -407,7 +406,7 @@ func (g *GXDLMSDemandRegister) Load(reader *GXXmlReader) error {
 	if str == "" {
 		g.StartTimeCurrent = nil
 	} else {
-		g.StartTimeCurrent, err = types.NewGXDateTimeFromString(str, &language.AmericanEnglish)
+		g.StartTimeCurrent, err = parseXMLDateTime(str)
 		if err != nil {
 			return err
 		}

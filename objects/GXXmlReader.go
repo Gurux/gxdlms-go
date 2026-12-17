@@ -34,6 +34,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -271,7 +272,11 @@ func (x *GXXmlReader) ReadElementContentAsGXDateTime(name string) (types.GXDateT
 	if err != nil || ret == "" {
 		return types.GXDateTime{}, err
 	}
-	ret2, err := types.NewGXDateTimeFromString(ret, &language.AmericanEnglish)
+	// Preserve the wall time and the explicit UTC offset used by the other XML writers.
+	if parsed, parseErr := time.Parse("01/02/2006 15:04:05Z07:00", ret); parseErr == nil {
+		return *types.NewGXDateTimeFromTime(parsed), nil
+	}
+	ret2, err := parseXMLDateTime(ret)
 	if err != nil {
 		return types.GXDateTime{}, err
 	}
@@ -284,7 +289,7 @@ func (x *GXXmlReader) ReadElementContentAsGXDate(name string) (types.GXDate, err
 	if err != nil || ret == "" {
 		return types.GXDate{}, err
 	}
-	sdt, err := types.NewGXDateFromString(ret, &language.AmericanEnglish)
+	sdt, err := parseXMLDate(ret)
 	if err != nil {
 		return types.GXDate{}, err
 	}
@@ -459,7 +464,7 @@ func (x *GXXmlReader) ReadElementContentAsDateTime(name string, def *types.GXDat
 		return *def, err
 	}
 
-	ret2, err := types.NewGXDateTimeFromString(ret, &language.AmericanEnglish)
+	ret2, err := parseXMLDateTime(ret)
 	if err != nil {
 		return types.GXDateTime{}, err
 	}
@@ -553,13 +558,13 @@ func (x *GXXmlReader) ReadElementContentAsObject(name string, def any, obj IGXDL
 	}
 	switch uiType {
 	case enums.DataTypeDateTime:
-		v, err := types.NewGXDateTimeFromString(ret, &language.AmericanEnglish)
+		v, err := parseXMLDateTime(ret)
 		if err != nil {
 			return nil, err
 		}
 		return *v, nil
 	case enums.DataTypeDate:
-		v, err := types.NewGXDateFromString(ret, &language.AmericanEnglish)
+		v, err := parseXMLDate(ret)
 		if err != nil {
 			return nil, err
 		}
@@ -640,4 +645,66 @@ func (x *GXXmlReader) String() string {
 		return fmt.Sprintf("%s, Name=%q", x.nodeType(), x.Name())
 	}
 	return "GXXmlReader(nil)"
+}
+
+func parseXMLDateTime(ret string) (*types.GXDateTime, error) {
+	parts := strings.Fields(ret)
+	if len(parts) != 0 {
+		date := strings.Split(parts[0], "/")
+		if len(date) == 3 {
+			var skip enums.DateTimeSkips
+			for i, bit := range []enums.DateTimeSkips{enums.DateTimeSkipsMonth, enums.DateTimeSkipsDay, enums.DateTimeSkipsYear} {
+				if date[i] == "*" {
+					skip |= bit
+					date[i] = []string{"01", "01", "2000"}[i]
+				}
+			}
+			var extra enums.DateTimeExtraInfo
+			for i, token := range []string{"BEGIN", "END", "LASTDAY", "LASTDAY2"} {
+				if date[i/2] == token {
+					extra |= []enums.DateTimeExtraInfo{enums.DateTimeExtraInfoDstBegin, enums.DateTimeExtraInfoDstEnd, enums.DateTimeExtraInfoLastDay, enums.DateTimeExtraInfoLastDay2}[i]
+					date[i/2] = "01"
+				}
+			}
+			if len(parts) == 2 {
+				clock := strings.Split(parts[1], ":")
+				if len(clock) == 3 {
+					for i, bit := range []enums.DateTimeSkips{enums.DateTimeSkipsHour, enums.DateTimeSkipsMinute, enums.DateTimeSkipsSecond} {
+						if clock[i] == "*" {
+							skip |= bit
+							clock[i] = "00"
+						}
+					}
+					parts[1] = strings.Join(clock, ":")
+				}
+			}
+			parts[0] = strings.Join(date, "/")
+			for _, layout := range []string{"01/02/2006", "01/02/2006 15:04:05", "01/02/2006 03:04:05 PM -0700", "01/02/2006 15:04:05Z07:00"} {
+				if t, err := time.ParseInLocation(layout, strings.Join(parts, " "), time.Local); err == nil {
+					value := types.NewGXDateTimeFromTime(t)
+					value.Extra |= extra
+					value.Skip |= skip
+					if !strings.Contains(layout, "07") {
+						value.Skip |= enums.DateTimeSkipsDeviation
+					}
+					return value, nil
+				}
+			}
+		}
+	}
+	return types.NewGXDateTimeFromString(ret, &language.AmericanEnglish)
+}
+
+func parseXMLDate(ret string) (*types.GXDate, error) {
+	if strings.Contains(ret, "/") {
+		ret = strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(ret, " AM"), " PM"))
+		if dt, err := parseXMLDateTime(ret); err == nil {
+			date, err := types.NewGXDateFromTime(dt.Value)
+			if err == nil {
+				date.Skip |= dt.Skip
+			}
+			return date, err
+		}
+	}
+	return types.NewGXDateFromString(ret, &language.AmericanEnglish)
 }

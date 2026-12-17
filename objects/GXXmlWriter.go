@@ -176,7 +176,7 @@ func (x *GXXmlWriter) WriteElementString(name string, value any) error {
 		switch v := value.(type) {
 		case *types.GXDateTime:
 			if v != nil {
-				return x.writeSimpleElement(name, v.ToFormatMeterString(&language.AmericanEnglish))
+				return x.writeSimpleElement(name, xmlTimestamp(*v))
 			}
 			value = nil
 		case *types.GXDate:
@@ -203,7 +203,7 @@ func (x *GXXmlWriter) WriteElementString(name string, value any) error {
 			return x.writeSimpleElement(name, v.ToFormatMeterString(&language.AmericanEnglish))
 		}
 		if v, ok := value.(types.GXDateTime); ok {
-			return x.writeSimpleElement(name, v.ToFormatMeterString(&language.AmericanEnglish))
+			return x.writeSimpleElement(name, xmlTimestamp(v))
 		}
 		return x.writeSimpleElement(name, fmt.Sprint(value))
 	}
@@ -226,19 +226,37 @@ func (x *GXXmlWriter) WriteElementStringBool(name string, value bool) error {
 
 // WriteElementStringGXDateTime writes a timestamp element with the configured meter-time formatting.
 func (x *GXXmlWriter) WriteElementStringGXDateTime(name string, value *types.GXDateTime) error {
-	if value != nil {
-		var s string
-		if x.useMeterTime() {
-			s = value.ToFormatMeterString(&language.AmericanEnglish)
-		} else {
-			s = value.ToFormatString(&language.AmericanEnglish, false)
-		}
-		return x.writeSimpleElement(name, s)
+	if value != nil && !value.Value.IsZero() {
+		return x.writeSimpleElement(name, xmlTimestamp(*value))
 	}
 	if !x.ignoreDefaultValues() {
 		return x.writeSimpleElement(name, "")
 	}
 	return nil
+}
+
+// Use invariant XML fields and preserve unspecified parts without adding a local offset.
+func xmlTimestamp(v types.GXDateTime) string {
+	t := v.Value
+	fields := []string{t.Format("01"), t.Format("02"), t.Format("2006"), t.Format("15"), t.Format("04"), t.Format("05")}
+	for i, bit := range []enums.DateTimeSkips{enums.DateTimeSkipsMonth, enums.DateTimeSkipsDay, enums.DateTimeSkipsYear, enums.DateTimeSkipsHour, enums.DateTimeSkipsMinute, enums.DateTimeSkipsSecond} {
+		if v.Skip&bit != 0 {
+			fields[i] = "*"
+		}
+	}
+	for i, bit := range []enums.DateTimeExtraInfo{enums.DateTimeExtraInfoDstBegin, enums.DateTimeExtraInfoDstEnd, enums.DateTimeExtraInfoLastDay, enums.DateTimeExtraInfoLastDay2} {
+		if v.Extra&bit != 0 {
+			fields[i/2] = []string{"BEGIN", "END", "LASTDAY", "LASTDAY2"}[i]
+		}
+	}
+	s := fmt.Sprintf("%s/%s/%s %s:%s:%s", fields[0], fields[1], fields[2], fields[3], fields[4], fields[5])
+	if v.Skip&enums.DateTimeSkipsMs == 0 && t.Nanosecond() != 0 {
+		s += t.Format(".000")
+	}
+	if v.Skip&enums.DateTimeSkipsDeviation == 0 {
+		s += t.Format("-07:00")
+	}
+	return s
 }
 
 func (x *GXXmlWriter) writeSimpleElement(name, text string) error {
@@ -317,7 +335,7 @@ func (x *GXXmlWriter) WriteElementObject(name string, value any, dt enums.DataTy
 		case types.GXEnum:
 			s = strconv.Itoa(int(v.Value))
 		case types.GXDateTime:
-			s = v.ToFormatMeterString(&language.AmericanEnglish)
+			s = xmlTimestamp(v)
 		case types.GXDate:
 			s = v.ToFormatMeterString(&language.AmericanEnglish)
 		case *types.GXDate:
@@ -327,7 +345,7 @@ func (x *GXXmlWriter) WriteElementObject(name string, value any, dt enums.DataTy
 		case *types.GXTime:
 			s = v.ToFormatMeterString(&language.AmericanEnglish)
 		case *types.GXDateTime:
-			s = v.ToFormatMeterString(&language.AmericanEnglish)
+			s = xmlTimestamp(*v)
 		case []byte:
 			s = types.ToHex(v, false)
 		default:

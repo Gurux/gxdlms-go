@@ -459,6 +459,13 @@ func (g *GXDLMSTariffPlan) Save(w *GXXmlWriter) error {
 	if err := w.WriteElementStringInt("Enabled", n); err != nil {
 		return err
 	}
+	v, err := tariffPlanValue(g.Plan)
+	if err != nil {
+		return err
+	}
+	if err := w.WriteElementObject("Plan", v, enums.DataTypeStructure, enums.DataTypeNone); err != nil {
+		return err
+	}
 	if g.ActivationTime == nil {
 		if err := w.WriteElementString("ActivationTime", ""); err != nil {
 			return err
@@ -466,11 +473,7 @@ func (g *GXDLMSTariffPlan) Save(w *GXXmlWriter) error {
 	} else if err := w.WriteElementString("ActivationTime", *g.ActivationTime); err != nil {
 		return err
 	}
-	v, err := tariffPlanValue(g.Plan)
-	if err != nil {
-		return err
-	}
-	return w.WriteElementObject("Plan", v, enums.DataTypeStructure, enums.DataTypeNone)
+	return nil
 }
 
 // Load reads reference XML and the optional seasonal Plan extension.
@@ -491,17 +494,6 @@ func (g *GXDLMSTariffPlan) Load(r *GXXmlReader) error {
 	default:
 		return fmt.Errorf("invalid tariff Enabled XML value: %q", enabled)
 	}
-	text, err := r.ReadElementContentAsString("ActivationTime", "")
-	if err != nil {
-		return err
-	}
-	var dt *types.GXDateTime
-	if text != "" {
-		dt, err = tariffActivation(nil, text)
-		if err != nil {
-			return err
-		}
-	}
 	plan := g.Plan
 	ok, err := r.IsStartElementNamed("Plan", false)
 	if err != nil {
@@ -513,6 +505,17 @@ func (g *GXDLMSTariffPlan) Load(r *GXXmlReader) error {
 			return err
 		}
 		plan, err = tariffDecodePlan(v)
+		if err != nil {
+			return err
+		}
+	}
+	text, err := r.ReadElementContentAsString("ActivationTime", "")
+	if err != nil {
+		return err
+	}
+	var dt *types.GXDateTime
+	if text != "" {
+		dt, err = parseXMLDateTime(text)
 		if err != nil {
 			return err
 		}

@@ -460,7 +460,14 @@ func (g *GXDLMSScriptTable) Save(writer *GXXmlWriter) error {
 							return err
 						}
 					} else {
-						err = writer.WriteElementString("Parameter", fmt.Sprint(a.Parameter))
+						parameter := a.Parameter
+						switch v := parameter.(type) {
+						case types.GXEnum:
+							parameter = v.Value
+						case *types.GXEnum:
+							parameter = v.Value
+						}
+						err = writer.WriteElementString("Parameter", fmt.Sprint(parameter))
 						if err != nil {
 							return err
 						}

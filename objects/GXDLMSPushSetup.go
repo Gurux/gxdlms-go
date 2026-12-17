@@ -28,6 +28,7 @@
 package objects
 
 import (
+	"time"
 	"errors"
 	"fmt"
 
@@ -41,6 +42,9 @@ import (
 
 // GXDLMSPushSetup models the COSEM scheduling or network interface.
 type GXDLMSPushSetup struct {
+	// Pending is transient delivery state owned by the push sender.
+	Pending *PendingPush `json:"-" xml:"-"`
+
 	GXDLMSObject
 	// Service stores the service protocol value.
 	Service enums.ServiceType
@@ -980,7 +984,7 @@ func (g *GXDLMSPushSetup) Load(reader *GXXmlReader) error {
 			return err
 		}
 		g.PortReference = reader.Objects.FindByLN(enums.ObjectTypeNone, ln)
-		if g.PortReference == nil {
+		if ln != "" && g.PortReference == nil {
 			g.PortReference, err = CreateObject(enums.ObjectTypeIecHdlcSetup, ln, 0)
 			if err != nil {
 				return err
@@ -1664,4 +1668,14 @@ func pushCaptureReference(s *settings.GXDLMSSettings, f []any) (types.GXKeyValue
 	}
 	result.Value = GXDLMSCaptureObject{AttributeIndex: int(attr), DataIndex: uint16(index)}
 	return result, nil
+}
+
+// PendingPush holds the original captured values until acknowledged or expired.
+type PendingPush struct {
+	ID uint32
+	Body []byte
+	Date *types.GXDateTime
+	Sent time.Time
+	Retries uint8
+	Protected bool
 }

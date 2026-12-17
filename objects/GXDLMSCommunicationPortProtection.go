@@ -405,7 +405,9 @@ func (g *GXDLMSCommunicationPortProtection) Save(writer *GXXmlWriter) error {
 //	reader: XML reader.
 func (g *GXDLMSCommunicationPortProtection) PostLoad(reader *GXXmlReader) error {
 	if g.Port != nil {
-		g.Port = reader.Objects.FindByLN(enums.ObjectTypeNone, g.Port.Base().LogicalName())
+		if port := reader.Objects.FindByLN(enums.ObjectTypeNone, g.Port.Base().LogicalName()); port != nil {
+			g.Port = port
+		}
 	}
 	return nil
 }

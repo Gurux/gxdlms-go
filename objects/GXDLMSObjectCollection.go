@@ -212,6 +212,7 @@ func (g *GXDLMSObjectCollection) LoadFromStream(stream *bufio.Reader) error {
 					} else {
 						// Version must be updated because component might be added to association view.
 						tmp.Base().Version = obj.Base().Version
+						tmp.Base().ShortName = shortName
 						obj = tmp
 					}
 				}
@@ -373,7 +374,7 @@ func (c GXDLMSObjectCollection) SaveToStream(stream *bufio.Writer, settings *GXX
 		if index == 0 {
 			// SN
 			if it.Base().ShortName != 0 {
-				if err := writer.WriteElementStringInt("SN", int(it.Base().ShortName)); err != nil {
+				if err := writer.WriteElementStringInt("SN", int(uint16(it.Base().ShortName))); err != nil {
 					return err
 				}
 			}
@@ -398,7 +399,7 @@ func (c GXDLMSObjectCollection) SaveToStream(stream *bufio.Writer, settings *GXX
 			}
 
 			// Access rights
-			if lnVersion < 3 {
+			if lnVersion < 3 || it.Base().ObjectType() == enums.ObjectTypeAssociationShortName {
 				var sb strings.Builder
 				for pos := 1; pos != base.GetAttributeCount()+1; pos++ {
 					sb.WriteString(strconv.Itoa(int(it.Base().GetAccess(pos))))

@@ -418,6 +418,11 @@ func parseInternal(target any, value string, language *language.Tag) error {
 	g.DayOfWeek = 0xFF
 	if value != "" {
 		format := getDateTimeFormat(language, skip)
+		// Other Gurux XML writers use the invariant 24-hour clock with US date order.
+		if strings.Contains(format, "03:04") && !strings.Contains(value, "AM") && !strings.Contains(value, "PM") {
+			format = strings.Replace(format, "03:04", "15:04", 1)
+			format = strings.Replace(format, " PM", "", 1)
+		}
 		if strings.Contains(value, "PM") {
 			format = strings.ReplaceAll(format, "AM", "PM")
 		}

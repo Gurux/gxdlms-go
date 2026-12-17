@@ -38,7 +38,6 @@ import (
 	"github.com/Gurux/gxdlms-go/internal/helpers"
 	"github.com/Gurux/gxdlms-go/settings"
 	"github.com/Gurux/gxdlms-go/types"
-	"golang.org/x/text/language"
 )
 
 // GXDLMSActionSchedule represents the DLMS Action Schedule object.
@@ -320,7 +319,10 @@ func (g *GXDLMSActionSchedule) Load(reader *GXXmlReader) error {
 		return err
 	}
 	ot := enums.ObjectType(ret)
-	ln, err := reader.ReadElementContentAsString("LN", "")
+	ln, err := reader.ReadElementContentAsString("TargetLN", "")
+	if err == nil && ln == "" {
+		ln, err = reader.ReadElementContentAsString("LN", "")
+	}
 	if err != nil {
 		return err
 	}
@@ -360,7 +362,7 @@ func (g *GXDLMSActionSchedule) Load(reader *GXXmlReader) error {
 			if err != nil {
 				return err
 			}
-			t, err := types.NewGXDateTimeFromString(it, &language.AmericanEnglish)
+			t, err := parseXMLDateTime(it)
 			if err != nil {
 				return err
 			}
@@ -386,7 +388,7 @@ func (g *GXDLMSActionSchedule) Save(writer *GXXmlWriter) error {
 		if err != nil {
 			return err
 		}
-		err = writer.WriteElementString("LN", g.Target.LogicalName())
+		err = writer.WriteElementString("TargetLN", g.Target.LogicalName())
 		if err != nil {
 			return err
 		}

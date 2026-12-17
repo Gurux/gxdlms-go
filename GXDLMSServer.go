@@ -43,6 +43,11 @@ import (
 
 // GXDLMSServer represents the server.
 type GXDLMSServer struct {
+	// WrapperSetup supplies the inactivity timeout for wrapper connections.
+	WrapperSetup *objects.GXDLMSTcpUdpSetup
+	// Disconnected runs before an inactive connection is reset.
+	Disconnected                                                  func()
+	executed                                                      map[objects.IGXDLMSBase]int64
 	HdlcSetup                                                     *objects.GXDLMSHdlcSetup
 	maximumInfoTX, maximumInfoRX                                  uint16
 	RequiredSecurity                                              enums.Security
