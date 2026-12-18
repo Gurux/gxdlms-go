@@ -650,6 +650,13 @@ func (g *GXDLMSAssociationShortName) GetDataType(index int) (enums.DataType, err
 	return 0, dlmserrors.ErrInvalidAttributeIndex
 }
 
+// NewGXDLMSAssociationShortNameWithLogicalName creates a version 2 association
+// with short address 0xFA00. It returns an error if ln is not a valid logical name.
+func NewGXDLMSAssociationShortNameWithLogicalName(ln string) (*GXDLMSAssociationShortName, error) {
+	sn := uint16(0xFA00)
+	return NewGXDLMSAssociationShortName(ln, int16(sn))
+}
+
 // NewGXDLMSAssociationShortName creates a new association short name object instance.
 //
 // It initializes version two and an empty object collection, preserving sn.
