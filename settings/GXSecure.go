@@ -10,12 +10,12 @@
 //
 // This software is available under either of the following licenses:
 //
-//  1. GNU General Public License, version 2 only (GPL-2.0-only).
-//     See the LICENSE file included with this distribution.
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//  2. A commercial license granted by Gurux Ltd under a separate written
-//     agreement. Use under this option requires a valid commercial license
-//     and is governed by the terms of that agreement.
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
 // If you have not obtained a commercial license from Gurux Ltd,
 // use of this software is governed by GPL-2.0-only.
@@ -24,11 +24,10 @@
 //
 // SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
 // --------------------------------------------------------------------------
+
 package settings
 
 import (
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/ecdsa"
 	"crypto/md5"
 	"crypto/rand"
@@ -38,6 +37,8 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"github.com/Gurux/gxdlms-go/internal/gxaes"
+
 	"io"
 
 	"github.com/Gurux/gxcommon-go"
@@ -57,7 +58,7 @@ func AesDecrypt(data []byte, secret []byte) ([]byte, error) {
 }
 
 func ecbCrypt(data []byte, secret []byte, encrypt bool) ([]byte, error) {
-	if len(data)%aes.BlockSize != 0 {
+	if len(data)%gxaes.BlockSize != 0 {
 		return nil, fmt.Errorf("invalid AES-ECB input length %d", len(data))
 	}
 	if len(secret) == 0 {
@@ -65,16 +66,16 @@ func ecbCrypt(data []byte, secret []byte, encrypt bool) ([]byte, error) {
 	}
 	key := make([]byte, 16)
 	copy(key, secret)
-	block, err := aes.NewCipher(key)
+	block, err := gxaes.NewCipher(key)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]byte, len(data))
-	for i := 0; i < len(data); i += aes.BlockSize {
+	for i := 0; i < len(data); i += gxaes.BlockSize {
 		if encrypt {
-			block.Encrypt(out[i:i+aes.BlockSize], data[i:i+aes.BlockSize])
+			block.Encrypt(out[i:i+gxaes.BlockSize], data[i:i+gxaes.BlockSize])
 		} else {
-			block.Decrypt(out[i:i+aes.BlockSize], data[i:i+aes.BlockSize])
+			block.Decrypt(out[i:i+gxaes.BlockSize], data[i:i+gxaes.BlockSize])
 		}
 	}
 	return out, nil
@@ -254,11 +255,7 @@ func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 	sc := securityControl(param)
 	param.CountTag = nil
 
-	block, err := aes.NewCipher(param.BlockCipherKey())
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCMWithTagSize(block, 12)
+	block, err := gxaes.NewCipher(param.BlockCipherKey())
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +273,7 @@ func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 
 	switch param.Security() {
 	case enums.SecurityAuthentication:
-		tag := gcm.Seal(nil, nonce, nil, aad)
+		tag := block.Seal(nonce, nil, aad)
 		param.CountTag = tag
 		if param.Type == CountTypePacket || (param.Type&CountTypeData) != 0 {
 			_ = out.Set(plainText)
@@ -289,12 +286,12 @@ func EncryptAesGcm(param *AesGcmParameter, plainText []byte) ([]byte, error) {
 		copy(counter, nonce)
 		binary.BigEndian.PutUint32(counter[12:], 2)
 		encrypted := make([]byte, len(plainText))
-		cipher.NewCTR(block, counter).XORKeyStream(encrypted, plainText)
+		block.Counter(encrypted, plainText, counter)
 		if param.Type == CountTypePacket || param.Type&CountTypeData != 0 {
 			_ = out.Set(encrypted)
 		}
 	case enums.SecurityAuthenticationEncryption:
-		full := gcm.Seal(nil, nonce, plainText, aad)
+		full := block.Seal(nonce, plainText, aad)
 		ct := full[:len(full)-12]
 		tag := full[len(full)-12:]
 		param.CountTag = tag

@@ -1,38 +1,31 @@
-package types
-
-//
 // --------------------------------------------------------------------------
-//  Gurux Ltd
+// Gurux Ltd
 //
+// Copyright (c) Gurux Ltd.
 //
+// This file is part of Gurux Device Framework.
 //
-// Filename:        $HeadURL$
+// Commit: $Format:%H$
+// Date:   $Format:%cI$
 //
-// Version:         $Revision$,
-//                  $Date$
-//                  $Author$
+// This software is available under either of the following licenses:
 //
-// Copyright (c) Gurux Ltd
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//---------------------------------------------------------------------------
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
-//  DESCRIPTION
+// If you have not obtained a commercial license from Gurux Ltd,
+// use of this software is governed by GPL-2.0-only.
 //
-// This file is a part of Gurux Device Framework.
+// Commercial licensing: https://www.gurux.fi/
 //
-// Gurux Device Framework is Open Source software; you can redistribute it
-// and/or modify it under the terms of the GNU General Public License
-// as published by the Free Software Foundation; version 2 of the License.
-// Gurux Device Framework is distributed in the hope that it will be useful,
-// but WITHOUT ANY WARRANTY; without even the implied warranty of
-// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-// See the GNU General Public License for more details.
-//
-// More information of Gurux products: https://www.gurux.org
-//
-// This code is licensed under the GNU General Public License v2.
-// Full text may be retrieved at http://www.gnu.org/licenses/gpl-2.0.txt
-//---------------------------------------------------------------------------
+// SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
+// --------------------------------------------------------------------------
+
+package types
 
 import (
 	"crypto/ecdsa"
@@ -43,6 +36,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+
 	"math/big"
 	"strings"
 
@@ -78,13 +72,14 @@ func NewGXEcdsaFromPrivateKey(key *ecdsa.PrivateKey) (*GXEcdsa, error) {
 
 // PublicKeyFromECDSAPrivate extracts the public key from an ECDSA private key.
 func PublicKeyFromECDSAPrivate(priv *ecdsa.PrivateKey) (*ecdsa.PublicKey, error) {
-	ecdhPriv, err := priv.ECDH()
+	if priv == nil || gxWidth(priv.Curve) == 0 {
+		return nil, errors.New("invalid key")
+	}
+	key, err := ecdsa.ParseRawPrivateKey(priv.Curve, PrivateKeyToBytes(priv))
 	if err != nil {
 		return nil, err
 	}
-
-	raw := ecdhPriv.PublicKey().Bytes()
-	return ecdsa.ParseUncompressedPublicKey(priv.Curve, raw)
+	return &key.PublicKey, nil
 }
 
 // Sign computes an ECDSA signature over the provided data using the private key.
@@ -102,12 +97,8 @@ func (g *GXEcdsa) Sign(data []byte) ([]byte, error) {
 	if g.privateKey == nil {
 		return nil, fmt.Errorf("invalid private key")
 	}
-	pub, err := PublicKeyFromECDSAPrivate(g.privateKey)
-	if err != nil {
-		return nil, err
-	}
-	if pub == nil {
-		return nil, errors.New("invalid public key")
+	if gxWidth(g.privateKey.Curve) == 0 {
+		return nil, errors.New("invalid curve")
 	}
 	var digest []byte
 	switch g.privateKey.Curve.Params().BitSize {
@@ -120,11 +111,7 @@ func (g *GXEcdsa) Sign(data []byte) ([]byte, error) {
 	default:
 		return nil, errors.New("unsupported ECC scheme")
 	}
-	sig, err := ecdsa.SignASN1(rand.Reader, g.privateKey, digest)
-	if err != nil {
-		return nil, err
-	}
-	return sig, nil
+	return gxSign(g.privateKey, digest)
 }
 
 // GenerateSecret computes a shared secret using ECDH between the private key and the provided public key.
@@ -143,22 +130,19 @@ func (g *GXEcdsa) GenerateSecret(publicKey *ecdsa.PublicKey) ([]byte, error) {
 	if publicKey == nil {
 		return nil, errors.New("invalid public key")
 	}
-	if g.privateKey.Curve.Params().BitSize != publicKey.Curve.Params().BitSize {
-		return nil, errors.New("private key scheme is different than public key")
+	w := gxWidth(g.privateKey.Curve)
+	if w == 0 || w != gxWidth(publicKey.Curve) {
+		return nil, errors.New("curve mismatch")
 	}
-	ecdhPriv, err := g.privateKey.ECDH()
+	own, err := g.privateKey.ECDH()
 	if err != nil {
 		return nil, err
 	}
-	ecdhPub, err := publicKey.ECDH()
+	peer, err := publicKey.ECDH()
 	if err != nil {
 		return nil, err
 	}
-	secret, err := ecdhPriv.ECDH(ecdhPub)
-	if err != nil {
-		return nil, err
-	}
-	return secret, nil
+	return own.ECDH(peer)
 }
 
 // GXEcdsaGenerateKeyPair generates a new ECDSA public/private key pair for the given curve scheme.
@@ -175,15 +159,15 @@ func GXEcdsaGenerateKeyPair(scheme enums.Ecc) (*GXKeyValuePair[*ecdsa.PublicKey,
 	case enums.EccP384:
 		curve = elliptic.P384()
 	}
+	w := gxWidth(curve)
+	if w == 0 {
+		return nil, errors.New("unsupported curve")
+	}
 	pk, err := ecdsa.GenerateKey(curve, rand.Reader)
 	if err != nil {
 		return nil, err
 	}
-	pub, err := PublicKeyFromECDSAPrivate(pk)
-	if err != nil {
-		return nil, err
-	}
-	return NewGXKeyValuePair(pub, pk), nil
+	return NewGXKeyValuePair(&pk.PublicKey, pk), nil
 }
 
 // Verify checks whether the given signature is valid for the provided data.
@@ -230,10 +214,7 @@ func (g *GXEcdsa) Verify(signature []byte, data []byte) (bool, error) {
 	if len(signature) != 2*size {
 		return false, errors.New("invalid plain ECDSA signature length")
 	}
-	r := new(big.Int).SetBytes(signature[:size])
-	s := new(big.Int).SetBytes(signature[size:])
-	ok := ecdsa.Verify(g.publicKey, digest, r, s)
-	return ok, nil
+	return VerifyDLMSHash(g.publicKey.X, g.publicKey.Y, digest, signature), nil
 }
 
 // PublicKeyScheme returns the public key scheme.
@@ -287,11 +268,18 @@ func PublicKeyFromRawBytes(raw []byte) (*ecdsa.PublicKey, error) {
 	default:
 		return nil, errors.New("unsupported ECC scheme")
 	}
-	pub, err := ecdsa.ParseUncompressedPublicKey(curve, raw)
-	if err != nil {
-		return nil, errors.New("public key validate failed. public key is not valid ECDSA public key")
+	w := gxWidth(curve)
+	if len(raw) == 2*w+1 {
+		if raw[0] != 4 {
+			return nil, errors.New("invalid point prefix")
+		}
+		raw = raw[1:]
 	}
-	return pub, nil
+	q := &verificationPoint{new(big.Int).SetBytes(raw[:w]), new(big.Int).SetBytes(raw[w:])}
+	if !validPoint(w, q) {
+		return nil, errors.New("invalid EC point")
+	}
+	return &ecdsa.PublicKey{Curve: curve, X: q.x, Y: q.y}, nil
 }
 
 // PrivateKeyToBytes encodes the private key as bytes.
@@ -299,11 +287,11 @@ func PrivateKeyToBytes(priv *ecdsa.PrivateKey) []byte {
 	if priv == nil {
 		return nil
 	}
-	data, err := priv.Bytes()
-	if err != nil {
+	w := gxWidth(priv.Curve)
+	if w == 0 || priv.D == nil || priv.D.Sign() <= 0 || priv.D.Cmp(priv.Curve.Params().N) >= 0 {
 		return nil
 	}
-	return data
+	return priv.D.FillBytes(make([]byte, w))
 }
 
 // PublicKeyToBytes returns the fixed-width X coordinate of the public key.
@@ -311,13 +299,11 @@ func PublicKeyToBytes(pub *ecdsa.PublicKey) []byte {
 	if pub == nil {
 		return nil
 	}
-	data, err := pub.Bytes()
-	if err != nil {
+	w := gxWidth(pub.Curve)
+	if !validPoint(w, &verificationPoint{pub.X, pub.Y}) {
 		return nil
 	}
-	// Uncompressed points are encoded as 0x04 || X || Y.
-	end := 1 + (len(data)-1)/2
-	return data[1:end:end]
+	return pub.X.FillBytes(make([]byte, w))
 }
 
 // PrivateKeyToHex encodes the private key as hex.
@@ -328,4 +314,30 @@ func PrivateKeyToHex(value *ecdsa.PrivateKey) string {
 // PublicKeyToHex encodes the public key's X coordinate as hex.
 func PublicKeyToHex(value *ecdsa.PublicKey) string {
 	return strings.ToUpper(hex.EncodeToString(PublicKeyToBytes(value)))
+}
+
+func gxWidth(curve elliptic.Curve) int {
+	switch curve {
+	case elliptic.P256():
+		return 32
+	case elliptic.P384():
+		return 48
+	}
+	return 0
+}
+
+// gxSign encodes the two signature integers in DLMS wire format.
+func gxSign(key *ecdsa.PrivateKey, digest []byte) ([]byte, error) {
+	w := len(digest)
+	if gxWidth(key.Curve) != w || PrivateKeyToBytes(key) == nil {
+		return nil, errors.New("invalid signing key")
+	}
+	r, s, err := ecdsa.Sign(rand.Reader, key, digest)
+	if err != nil {
+		return nil, err
+	}
+	raw := make([]byte, 2*w)
+	r.FillBytes(raw[:w])
+	s.FillBytes(raw[w:])
+	return raw, nil
 }

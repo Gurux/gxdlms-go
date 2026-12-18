@@ -10,12 +10,12 @@
 //
 // This software is available under either of the following licenses:
 //
-//  1. GNU General Public License, version 2 only (GPL-2.0-only).
-//     See the LICENSE file included with this distribution.
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//  2. A commercial license granted by Gurux Ltd under a separate written
-//     agreement. Use under this option requires a valid commercial license
-//     and is governed by the terms of that agreement.
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
 // If you have not obtained a commercial license from Gurux Ltd,
 // use of this software is governed by GPL-2.0-only.
@@ -24,19 +24,18 @@
 //
 // SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
 // --------------------------------------------------------------------------
+
 package dlms
 
 import (
 	"bytes"
-	"crypto/aes"
-	"crypto/cipher"
 	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/binary"
 	"fmt"
-	"math/big"
+	"github.com/Gurux/gxdlms-go/internal/gxaes"
+
 	"strings"
 
 	"github.com/Gurux/gxdlms-go/internal"
@@ -165,7 +164,7 @@ func verifyProtectionSignature(key *ecdsa.PublicKey, signature, message []byte) 
 	default:
 		return false
 	}
-	return ecdsa.Verify(key, digest, new(big.Int).SetBytes(signature[:width]), new(big.Int).SetBytes(signature[width:]))
+	return types.VerifyDLMSHash(key.X, key.Y, digest, signature)
 }
 
 // DecryptPDU authenticates and decrypts a protected PDU using the translator's
@@ -235,10 +234,8 @@ func (g *GXDLMSTranslator) DecryptPDU(packet []byte) ([]byte, error) {
 		}
 		var public *ecdsa.PublicKey
 		width := 32
-		curve := elliptic.P256()
 		if g.SecuritySuite == enums.SecuritySuite2 {
 			width = 48
-			curve = elliptic.P384()
 		}
 		if e.scheme == 1 {
 			if len(e.keyData) != width*4 {
@@ -253,7 +250,7 @@ func (g *GXDLMSTranslator) DecryptPDU(packet []byte) ([]byte, error) {
 				return nil, fmt.Errorf("invalid ephemeral public key signature")
 			}
 			point := append([]byte{4}, e.keyData[:width*2]...)
-			public, err = ecdsa.ParseUncompressedPublicKey(curve, point)
+			public, err = types.PublicKeyFromRawBytes(point)
 			if err != nil {
 				return nil, fmt.Errorf("invalid ephemeral public key: %w", err)
 			}
@@ -267,15 +264,11 @@ func (g *GXDLMSTranslator) DecryptPDU(packet []byte) ([]byte, error) {
 				return nil, fmt.Errorf("missing agreement public key")
 			}
 		}
-		local, err := private.ECDH()
+		local, err := types.NewGXEcdsaFromPrivateKey(private)
 		if err != nil {
 			return nil, err
 		}
-		peer, err := public.ECDH()
-		if err != nil {
-			return nil, err
-		}
-		secret, err := local.ECDH(peer)
+		secret, err := local.GenerateSecret(public)
 		if err != nil {
 			return nil, err
 		}
@@ -315,7 +308,7 @@ func decryptGeneralContent(content, header, title, key, authentication []byte, s
 	if control&0x0f != byte(suite) || control&0xc0 != 0 {
 		return nil, fmt.Errorf("security control mismatch")
 	}
-	block, err := aes.NewCipher(key)
+	block, err := gxaes.NewCipher(key)
 	if err != nil {
 		return nil, err
 	}
@@ -323,20 +316,16 @@ func decryptGeneralContent(content, header, title, key, authentication []byte, s
 	body := content[5:]
 	aad := append([]byte{control}, authentication...)
 	aad = append(aad, header...)
-	gcm, err := cipher.NewGCMWithTagSize(block, 12)
-	if err != nil {
-		return nil, err
-	}
 	switch enums.Security(control & 0x30) {
 	case enums.SecurityAuthenticationEncryption:
-		return gcm.Open(nil, nonce, body, aad)
+		return block.Open(nonce, body, aad)
 	case enums.SecurityAuthentication:
 		if len(body) < 12 {
 			return nil, fmt.Errorf("missing authentication tag")
 		}
 		plain := body[:len(body)-12]
 		aad = append(aad, plain...)
-		if _, err = gcm.Open(nil, nonce, body[len(body)-12:], aad); err != nil {
+		if _, err = block.Open(nonce, body[len(body)-12:], aad); err != nil {
 			return nil, err
 		}
 		return append([]byte(nil), plain...), nil
@@ -345,7 +334,7 @@ func decryptGeneralContent(content, header, title, key, authentication []byte, s
 		copy(counter, nonce)
 		binary.BigEndian.PutUint32(counter[12:], 2)
 		plain := make([]byte, len(body))
-		cipher.NewCTR(block, counter).XORKeyStream(plain, body)
+		block.Counter(plain, body, counter)
 		return plain, nil
 	default:
 		return nil, fmt.Errorf("missing content security")

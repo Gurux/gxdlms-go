@@ -10,12 +10,12 @@
 //
 // This software is available under either of the following licenses:
 //
-//  1. GNU General Public License, version 2 only (GPL-2.0-only).
-//     See the LICENSE file included with this distribution.
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//  2. A commercial license granted by Gurux Ltd under a separate written
-//     agreement. Use under this option requires a valid commercial license
-//     and is governed by the terms of that agreement.
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
 // If you have not obtained a commercial license from Gurux Ltd,
 // use of this software is governed by GPL-2.0-only.
@@ -24,14 +24,15 @@
 //
 // SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
 // --------------------------------------------------------------------------
+
 package internal
 
 import (
 	"bytes"
-	"crypto/aes"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/Gurux/gxdlms-go/internal/gxaes"
 	"io"
 	"math"
 	"reflect"
@@ -1670,7 +1671,7 @@ func Encrypt(kek []byte, data []byte) ([]byte, error) {
 	copy(block[len(rfc3394IV):], data)
 
 	buf := make([]byte, 16)
-	cipher, err := aes.NewCipher(kek)
+	cipher, err := gxaes.NewCipher(kek)
 	if err != nil {
 		return nil, err
 	}
@@ -1710,7 +1711,7 @@ func Decrypt(kek []byte, input []byte) ([]byte, error) {
 	if n == 0 {
 		n = 1
 	}
-	cipher, err := aes.NewCipher(kek)
+	cipher, err := gxaes.NewCipher(kek)
 	if err != nil {
 		return nil, err
 	}

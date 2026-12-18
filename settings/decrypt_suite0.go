@@ -10,12 +10,12 @@
 //
 // This software is available under either of the following licenses:
 //
-//  1. GNU General Public License, version 2 only (GPL-2.0-only).
-//     See the LICENSE file included with this distribution.
+// 1. GNU General Public License, version 2 only (GPL-2.0-only).
+//    See the LICENSE file included with this distribution.
 //
-//  2. A commercial license granted by Gurux Ltd under a separate written
-//     agreement. Use under this option requires a valid commercial license
-//     and is governed by the terms of that agreement.
+// 2. A commercial license granted by Gurux Ltd under a separate written
+//    agreement. Use under this option requires a valid commercial license
+//    and is governed by the terms of that agreement.
 //
 // If you have not obtained a commercial license from Gurux Ltd,
 // use of this software is governed by GPL-2.0-only.
@@ -24,14 +24,14 @@
 //
 // SPDX-License-Identifier: GPL-2.0-only OR LicenseRef-Gurux-Commercial
 // --------------------------------------------------------------------------
+
 package settings
 
 import (
 	"bytes"
-	"crypto/aes"
-	"crypto/cipher"
 	"encoding/binary"
 	"errors"
+	"github.com/Gurux/gxdlms-go/internal/gxaes"
 
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/types"
@@ -97,15 +97,11 @@ func decryptSuite0(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 	if err := data.Get(body); err != nil {
 		return nil, err
 	}
-	block, err := aes.NewCipher(p.BlockCipherKey())
+	block, err := gxaes.NewCipher(p.BlockCipherKey())
 	if err != nil {
 		return nil, err
 	}
 	nonce, err := nonceFrom(p)
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCMWithTagSize(block, 12)
 	if err != nil {
 		return nil, err
 	}
@@ -116,11 +112,11 @@ func decryptSuite0(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 			return nil, errors.New("missing authentication tag")
 		}
 		plain = body[:len(body)-12]
-		if _, err = gcm.Open(nil, nonce, body[len(body)-12:], buildAAD(sc, p.AuthenticationKey(), plain, p.Security())); err != nil {
+		if _, err = block.Open(nonce, body[len(body)-12:], buildAAD(sc, p.AuthenticationKey(), plain, p.Security())); err != nil {
 			return nil, err
 		}
 	case enums.SecurityAuthenticationEncryption:
-		plain, err = gcm.Open(nil, nonce, body, buildAAD(sc, p.AuthenticationKey(), nil, p.Security()))
+		plain, err = block.Open(nonce, body, buildAAD(sc, p.AuthenticationKey(), nil, p.Security()))
 		if err != nil {
 			return nil, err
 		}
@@ -129,7 +125,7 @@ func decryptSuite0(p *AesGcmParameter, data *types.GXByteBuffer) ([]byte, error)
 		copy(counter, nonce)
 		binary.BigEndian.PutUint32(counter[12:], 2)
 		plain = make([]byte, len(body))
-		cipher.NewCTR(block, counter).XORKeyStream(plain, body)
+		block.Counter(plain, body, counter)
 	default:
 		return nil, errors.New("invalid security control")
 	}
