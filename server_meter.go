@@ -75,6 +75,8 @@ func meterInt(value string) int {
 }
 
 // NewServer creates an independent session sharing this meter's COSEM objects.
+// ServerTitle may be omitted when no association uses message protection or
+// authentication requiring a system title. Invalid titles return an error.
 func (m *MeterState) NewServer(transport enums.InterfaceType) (*GXDLMSServer, error) {
 	g := NewGXDLMSServer(transport)
 	g.ExpectedClientTitle = meterHex(m.config.ClientTitle)
@@ -84,8 +86,14 @@ func (m *MeterState) NewServer(transport enums.InterfaceType) (*GXDLMSServer, er
 	c := m.config
 	cipher := &secure.GXCiphering{}
 	s.Cipher = cipher
-	if err := cipher.SetSystemTitle(meterHex(c.ServerTitle)); err != nil {
-		return nil, err
+	if c.ServerTitle != "" {
+		title, err := hex.DecodeString(c.ServerTitle)
+		if err != nil {
+			return nil, fmt.Errorf("invalid server system title: %w", err)
+		}
+		if err := cipher.SetSystemTitle(title); err != nil {
+			return nil, err
+		}
 	}
 	if err := cipher.SetBlockCipherKey(meterHex(c.BlockKey)); err != nil {
 		return nil, err
@@ -181,9 +189,14 @@ func (m *MeterState) NewServer(transport enums.InterfaceType) (*GXDLMSServer, er
 	alias.Version = 2
 	alias.ObjectList = g.Objects
 	local[alias.LogicalName()] = alias
-	for _, a := range roles {
+	for sap, a := range roles {
+		auth := a.AuthenticationMechanismName.MechanismID
+		if c.ServerTitle == "" && (policies[sap] != 0 || auth == enums.AuthenticationHighGMAC ||
+			auth == enums.AuthenticationHighSHA256 || auth == enums.AuthenticationHighECDSA) {
+			return nil, fmt.Errorf("server system title required for SAP %d", sap)
+		}
 		a.ObjectList = g.Objects
-		if policies[int(a.ClientSAP)] != 0 {
+		if policies[sap] != 0 {
 			a.ApplicationContextName.ContextID = enums.ApplicationContextNameLogicalNameWithCiphering
 		}
 	}
@@ -269,6 +282,7 @@ func (m *MeterState) NewServer(transport enums.InterfaceType) (*GXDLMSServer, er
 		if server != 1 || a == nil {
 			return false
 		}
+		alias.Version = a.Version
 		alias.ClientSAP = a.ClientSAP
 		alias.ServerSAP = a.ServerSAP
 		alias.Secret = a.Secret
