@@ -348,14 +348,13 @@ func (g *GXDLMSObject) GetStatic(index int) bool {
 	return att.Static
 }
 
-// GetAccessSelector returns the returns is Method attribute read only.
-// index: Method Attribute index.
-//
-//	Returns:
-//	    Access selector value.
+// GetAccessSelector returns the selector mask without creating attribute
+// settings that would override the default access rights on subsequent reads.
 func (g *GXDLMSObject) GetAccessSelector(index int) uint8 {
-	var att = g.GetAttribute(index)
-	return att.AccessSelector
+	if att := g.Attributes.Find(index); att != nil {
+		return att.AccessSelector
+	}
+	return 0
 }
 
 // SetAccessSelector returns the set Method attribute access.

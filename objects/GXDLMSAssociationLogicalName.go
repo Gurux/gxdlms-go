@@ -488,23 +488,21 @@ func (g *GXDLMSAssociationLogicalName) getObjects(settings *settings.GXDLMSSetti
 	if settings.Index == 0 {
 		count := uint32(len(g.ObjectList))
 		// Find current association and add it if's not found.
-		if g.AssociationStatus == enums.AssociationStatusAssociated {
-			for _, it := range g.ObjectList {
-				if it.Base() != g.Base() && it.Base().ObjectType() == enums.ObjectTypeAssociationLogicalName {
-					if it.Base().LogicalName() == "0.0.40.0.0.255" {
-						found = true
-					} else if !g.MultipleAssociationViews {
-						count--
-					}
+		found = g.AssociationStatus != enums.AssociationStatusAssociated
+		for _, it := range g.ObjectList {
+			if it.Base() != g.Base() && it.Base().ObjectType() == enums.ObjectTypeAssociationLogicalName {
+				if it.Base().LogicalName() == "0.0.40.0.0.255" {
+					found = true
+				} else if !g.MultipleAssociationViews {
+					count--
 				}
 			}
-			if !found {
-				count++
-			}
-		} else {
-			found = true
 		}
-		settings.Count = count
+		if !found {
+			count++
+		}
+		// Index tracks the source list, including hidden associations.
+		settings.Count = uint32(len(g.ObjectList))
 		err := data.SetUint8(uint8(enums.DataTypeArray))
 		if err != nil {
 			return nil, err
@@ -514,7 +512,6 @@ func (g *GXDLMSAssociationLogicalName) getObjects(settings *settings.GXDLMSSetti
 		}
 		// If default association view is not found.
 		if !found {
-			settings.Count--
 			err = data.SetUint8(enums.DataTypeStructure)
 			if err != nil {
 				return nil, err

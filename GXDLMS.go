@@ -217,6 +217,17 @@ func multipleBlocks(p *GXDLMSLNParameters, reply *types.GXByteBuffer, ciphering 
 		}
 	}
 	len = len + getSigningSize(p)
+	// GET includes a result choice. Block responses also encode the A-XDR data length.
+	if p.command == enums.CommandGetResponse && p.status == 0 &&
+		p.settings.NegotiatedConformance&enums.ConformanceGeneralBlockTransfer == 0 {
+		limit := int(p.settings.MaxPduSize())
+		p.multipleBlocks = p.multipleBlocks || reply.Size()+3+len > limit
+		if p.multipleBlocks {
+			p.lastBlock = p.settings.Index == p.settings.Count &&
+				reply.Size()+8+len+int(helpers.GetObjectCountSizeInBytes(len)) <= limit
+		}
+		return
+	}
 	if !p.multipleBlocks {
 		p.multipleBlocks = 2+reply.Size()+len > int(p.settings.MaxPduSize())
 	}
@@ -3209,6 +3220,9 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 				len_ = 0
 			}
 			totalLength := len_ + reply.Available()
+			if p.command == enums.CommandGetResponse && p.status == 0 {
+				totalLength += int(helpers.GetObjectCountSizeInBytes(len_))
+			}
 			if ciphering {
 				totalLength = totalLength + internal.CipheringHeaderSize
 			}

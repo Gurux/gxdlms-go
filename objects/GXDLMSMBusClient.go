@@ -30,7 +30,6 @@ package objects
 import (
 	"errors"
 	"reflect"
-	"strconv"
 
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
@@ -275,19 +274,14 @@ func (g *GXDLMSMBusClient) GetValue(settings *settings.GXDLMSSettings, e *intern
 			if err != nil {
 				return nil, err
 			}
-			err = func() error {
-				n, err := strconv.ParseUint(it.Key, 10, 8)
-				if err != nil {
-					return err
+			for _, block := range []string{it.Key, it.Value} {
+				data, x := internal.HexToBytes(block)
+				if x != nil {
+					return nil, x
 				}
-				return internal.SetData(settings, buff, enums.DataTypeUint8, uint8(n))
-			}()
-			if err != nil {
-				return nil, err
-			}
-			err = internal.SetData(settings, buff, enums.DataTypeOctetString, []byte(it.Value))
-			if err != nil {
-				return nil, err
+				if err = internal.SetData(settings, buff, enums.DataTypeOctetString, data); err != nil {
+					return nil, err
+				}
 			}
 		}
 		return buff.Array(), nil
@@ -381,21 +375,9 @@ func (g *GXDLMSMBusClient) SetValue(settings *settings.GXDLMSSettings, e *intern
 					err = x
 					break
 				}
-				var key string
-				switch v := a[0].(type) {
-				case []byte:
-					key = string(v)
-				case string:
-					key = v
-				default:
-					n, x := cosemUint(v, 8)
-					if x != nil {
-						err = x
-						break
-					}
-					key = strconv.FormatUint(n, 10)
-				}
-				if err != nil {
+				key, x := cosemBytes(a[0])
+				if x != nil {
+					err = x
 					break
 				}
 				b, x := cosemBytes(a[1])
@@ -403,7 +385,10 @@ func (g *GXDLMSMBusClient) SetValue(settings *settings.GXDLMSSettings, e *intern
 					err = x
 					break
 				}
-				items = append(items, types.GXKeyValuePair[string, string]{Key: key, Value: string(b)})
+				items = append(items, types.GXKeyValuePair[string, string]{
+					Key:   internal.ToHex(key, true, 0, len(key)),
+					Value: internal.ToHex(b, true, 0, len(b)),
+				})
 			}
 			if err == nil {
 				g.CaptureDefinition = items
