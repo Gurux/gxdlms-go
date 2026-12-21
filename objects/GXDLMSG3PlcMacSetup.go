@@ -62,6 +62,12 @@ type GXDLMSMacPosTable struct {
 
 // GXDLMSG3PlcMacSetup models G3-PLC MAC setup.
 type GXDLMSG3PlcMacSetup struct {
+	// MacPosRecentEntryThreshold is COSEM attribute 27 (version 4 and later).
+	MacPosRecentEntryThreshold uint8
+	// MacPosRecentEntries is COSEM attribute 28 (version 4 and later).
+	MacPosRecentEntries uint16
+	// MacPreambleLength is COSEM attribute 29 (version 4 and later).
+	MacPreambleLength uint8
 	GXDLMSObject
 	ShortAddress                 uint16
 	RcCoord                      uint16
@@ -133,7 +139,11 @@ func (g *GXDLMSG3PlcMacSetup) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the localized attribute labels.
 func (g *GXDLMSG3PlcMacSetup) GetNames() []string {
-	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemG3MacShortAddress", "CosemG3MacRcCoord", "CosemG3MacPANId", "CosemG3MacKeyTable", "CosemG3MacFrameCounter", "CosemG3MacToneMask", "CosemG3MacTmrTtl", "CosemG3MacMaxFrameRetries", "CosemG3MacNeighbourTableEntryTtl", "CosemG3MacNeighbourTable", "CosemG3MacHighPriorityWindowSize", "CosemG3MacCscmFairnessLimit", "CosemG3MacBeaconRandomizationWindowLength", "CosemG3MacA", "CosemG3MacK", "CosemG3MacMinCwAttempts", "CosemG3MacCenelecLegacyMode", "CosemG3MacFCCLegacyMode", "CosemG3MacMaxBe", "CosemG3MacMaxCsmaBackoffs", "CosemG3MacMinBe", "CosemG3MacBroadcastMaxCwEnabled", "CosemG3MacTransmitAtten", "CosemG3MacPosTable", "CosemG3MacDuplicateDetectionTtl")
+	result := cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemG3MacShortAddress", "CosemG3MacRcCoord", "CosemG3MacPANId", "CosemG3MacKeyTable", "CosemG3MacFrameCounter", "CosemG3MacToneMask", "CosemG3MacTmrTtl", "CosemG3MacMaxFrameRetries", "CosemG3MacNeighbourTableEntryTtl", "CosemG3MacNeighbourTable", "CosemG3MacHighPriorityWindowSize", "CosemG3MacCscmFairnessLimit", "CosemG3MacBeaconRandomizationWindowLength", "CosemG3MacA", "CosemG3MacK", "CosemG3MacMinCwAttempts", "CosemG3MacCenelecLegacyMode", "CosemG3MacFCCLegacyMode", "CosemG3MacMaxBe", "CosemG3MacMaxCsmaBackoffs", "CosemG3MacMinBe", "CosemG3MacBroadcastMaxCwEnabled", "CosemG3MacTransmitAtten", "CosemG3MacPosTable", "CosemG3MacDuplicateDetectionTtl")
+	if g.Version >= 4 {
+		result = append(result, "Mac pos recent entry threshold", "Mac pos recent entries", "Mac preamble length")
+	}
+	return result
 }
 
 // GetMethodNames returns labels for the actions supported by the selected version.
@@ -143,7 +153,10 @@ func (g *GXDLMSG3PlcMacSetup) GetMethodNames() []string {
 
 // GetAttributeCount returns the number of attributes supported by the selected version.
 func (g *GXDLMSG3PlcMacSetup) GetAttributeCount() int {
-	if g.Version == 3 {
+	if g.Version >= 4 {
+		return 29
+	}
+	if g.Version >= 3 {
 		return 26
 	}
 	if g.Version == 2 {
@@ -154,7 +167,7 @@ func (g *GXDLMSG3PlcMacSetup) GetAttributeCount() int {
 
 // GetMethodCount returns the number of actions supported by the selected version.
 func (g *GXDLMSG3PlcMacSetup) GetMethodCount() int {
-	if g.Version == 3 {
+	if g.Version >= 3 {
 		return 2
 	}
 	return 1
@@ -162,6 +175,16 @@ func (g *GXDLMSG3PlcMacSetup) GetMethodCount() int {
 
 // GetDataType returns the A-XDR type or ErrInvalidAttributeIndex.
 func (g *GXDLMSG3PlcMacSetup) GetDataType(index int) (enums.DataType, error) {
+	if g.Version >= 4 {
+		switch index {
+		case 27:
+			return enums.DataTypeUint8, nil
+		case 28:
+			return enums.DataTypeUint16, nil
+		case 29:
+			return enums.DataTypeUint8, nil
+		}
+	}
 	if index < 1 || index > g.GetAttributeCount() {
 		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
 	}
@@ -198,6 +221,16 @@ func (g *GXDLMSG3PlcMacSetup) GetDataType(index int) (enums.DataType, error) {
 
 // GetValue reads a typed attribute or an encoded composite value.
 func (g *GXDLMSG3PlcMacSetup) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if g.Version >= 4 {
+		switch e.Index {
+		case 27:
+			return g.MacPosRecentEntryThreshold, nil
+		case 28:
+			return g.MacPosRecentEntries, nil
+		case 29:
+			return g.MacPreambleLength, nil
+		}
+	}
 	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
 		e.Error = enums.ErrorCodeReadWriteDenied
 		return nil, dlmserrors.ErrInvalidAttributeIndex
@@ -511,7 +544,7 @@ func (g *GXDLMSG3PlcMacSetup) PostLoad(reader *GXXmlReader) error { return nil }
 
 // GetValues returns the typed attribute values for the selected version.
 func (g *GXDLMSG3PlcMacSetup) GetValues() []any {
-	return []any{
+	result := []any{
 		g.LogicalName(),
 		g.ShortAddress,
 		g.RcCoord,
@@ -539,6 +572,10 @@ func (g *GXDLMSG3PlcMacSetup) GetValues() []any {
 		g.MacPosTable,
 		g.MacDuplicateDetectionTtl,
 	}
+	if g.Version >= 4 {
+		result = append(result, g.MacPosRecentEntryThreshold, g.MacPosRecentEntries, g.MacPreambleLength)
+	}
+	return result
 }
 
 // GetNeighbourTableEntry requests a neighbour table entry by short address.
@@ -1064,6 +1101,9 @@ func NewGXDLMSG3PlcMacSetup(ln string, sn int16) (*GXDLMSG3PlcMacSetup, error) {
 		return nil, err
 	}
 	return &GXDLMSG3PlcMacSetup{
+		MacPosRecentEntryThreshold: 120,
+		MacPosRecentEntries:        1,
+		MacPreambleLength:          8,
 		GXDLMSObject: GXDLMSObject{
 			objectType:  enums.ObjectTypeG3PlcMacSetup,
 			logicalName: ln,
@@ -1096,6 +1136,34 @@ func NewGXDLMSG3PlcMacSetup(ln string, sn int16) (*GXDLMSG3PlcMacSetup, error) {
 // SetValue validates the complete decoded value and commits it atomically.
 // Invalid indexes return ErrInvalidAttributeIndex and malformed values set UnmatchedType.
 func (g *GXDLMSG3PlcMacSetup) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if g.Version >= 4 {
+		switch e.Index {
+		case 27:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.MacPosRecentEntryThreshold = value
+			return nil
+		case 28:
+			value, ok := e.Value.(uint16)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.MacPosRecentEntries = value
+			return nil
+		case 29:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.MacPreambleLength = value
+			return nil
+		}
+	}
 	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
 		e.Error = enums.ErrorCodeReadWriteDenied
 		return dlmserrors.ErrInvalidAttributeIndex
@@ -1110,4 +1178,4 @@ func (g *GXDLMSG3PlcMacSetup) SetValue(settings *settings.GXDLMSSettings, e *int
 }
 
 // GetMaxSupportedVersion returns the highest G3 PLC class version implemented.
-func (g *GXDLMSG3PlcMacSetup) GetMaxSupportedVersion() int { return 3 }
+func (g *GXDLMSG3PlcMacSetup) GetMaxSupportedVersion() int { return 4 }

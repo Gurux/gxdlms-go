@@ -80,6 +80,40 @@ type GXDLMSBroadcastLogTable struct {
 
 // GXDLMSG3Plc6LoWPan models G3-PLC 6LoWPAN adaptation layer setup.
 type GXDLMSG3Plc6LoWPan struct {
+	// DelayLowLqi is COSEM attribute 24 (version 4 and later).
+	DelayLowLqi uint16
+	// DelayHighLqi is COSEM attribute 25 (version 4 and later).
+	DelayHighLqi uint16
+	// RreqJitterLowLqi is COSEM attribute 26 (version 4 and later).
+	RreqJitterLowLqi uint8
+	// RreqJitterHighLqi is COSEM attribute 27 (version 4 and later).
+	RreqJitterHighLqi uint8
+	// TrickleDataEnabled is COSEM attribute 28 (version 4 and later).
+	TrickleDataEnabled bool
+	// TrickleLqiThresholdLow is COSEM attribute 29 (version 4 and later).
+	TrickleLqiThresholdLow uint8
+	// TrickleStep is COSEM attribute 30 (version 4 and later).
+	TrickleStep uint8
+	// TrickleImin is COSEM attribute 31 (version 4 and later).
+	TrickleImin uint16
+	// TrickleMaxKi is COSEM attribute 32 (version 4 and later).
+	TrickleMaxKi uint8
+	// TrickleAdaptiveImin is COSEM attribute 33 (version 4 and later).
+	TrickleAdaptiveImin bool
+	// TrickleAdaptiveKi is COSEM attribute 34 (version 4 and later).
+	TrickleAdaptiveKi bool
+	// ClusterTrickleEnabled is COSEM attribute 35 (version 4 and later).
+	ClusterTrickleEnabled bool
+	// ClusterMinLqi is COSEM attribute 36 (version 4 and later).
+	ClusterMinLqi uint8
+	// ClusterTrickleK is COSEM attribute 37 (version 4 and later).
+	ClusterTrickleK uint8
+	// ClusterRreqRouteCostDeviation is COSEM attribute 38 (version 4 and later).
+	ClusterRreqRouteCostDeviation uint8
+	// ClusterTrickleI is COSEM attribute 39 (version 4 and later).
+	ClusterTrickleI uint16
+	// TrickleLqiThresholdHigh is COSEM attribute 40 (version 4 and later).
+	TrickleLqiThresholdHigh uint8
 	GXDLMSObject
 	MaxHops, WeakLqiValue, SecurityLevel uint8
 	PrefixTable                          []uint8
@@ -120,6 +154,9 @@ func (g *GXDLMSG3Plc6LoWPan) GetMethodCount() int { return 0 }
 
 // GetAttributeCount returns the number of attributes supported by the selected version.
 func (g *GXDLMSG3Plc6LoWPan) GetAttributeCount() int {
+	if g.Version >= 4 {
+		return 40
+	}
 	switch g.Version {
 	case 0:
 		return 16
@@ -148,11 +185,53 @@ func (g *GXDLMSG3Plc6LoWPan) GetAttributeIndexToRead(all bool) []int {
 
 // GetNames returns the localized attribute labels.
 func (g *GXDLMSG3Plc6LoWPan) GetNames() []string {
-	return cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemG3MaxHops", "CosemG3WeakLqiValue", "CosemG3SecurityLevel", "CosemG3PrefixTable", "CosemG3RoutingConfiguration", "CosemG3BroadcastLogTableEntryTtl", "CosemG3RoutingTable", "CosemG3ContextInformationTable", "CosemG3BlacklistTable", "CosemG3BroadcastLogTable", "CosemG3GroupTable", "CosemG3MaxJoinWaitTime", "CosemG3PathDiscoveryTime", "CosemG3ActiveKeyIndex", "CosemG3MetricType", "CosemG3CoordShortAddress", "CosemG3DisableDefaultRouting", "CosemG3DeviceType", "CosemG3Defaultcoordrouteenabled", "CosemG3Destinationaddress", "CosemG3LowLQI", "CosemG3HighLQI")
+	result := cosemNames(&g.GXDLMSObject, "LogicalNameTxt", "CosemG3MaxHops", "CosemG3WeakLqiValue", "CosemG3SecurityLevel", "CosemG3PrefixTable", "CosemG3RoutingConfiguration", "CosemG3BroadcastLogTableEntryTtl", "CosemG3RoutingTable", "CosemG3ContextInformationTable", "CosemG3BlacklistTable", "CosemG3BroadcastLogTable", "CosemG3GroupTable", "CosemG3MaxJoinWaitTime", "CosemG3PathDiscoveryTime", "CosemG3ActiveKeyIndex", "CosemG3MetricType", "CosemG3CoordShortAddress", "CosemG3DisableDefaultRouting", "CosemG3DeviceType", "CosemG3Defaultcoordrouteenabled", "CosemG3Destinationaddress", "CosemG3LowLQI", "CosemG3HighLQI")
+	if g.Version >= 4 {
+		result = append(result, "Delay low lqi", "Delay high lqi", "Rreq jitter low lqi", "Rreq jitter high lqi", "Trickle data enabled", "Trickle lqi threshold low", "Trickle step", "Trickle imin", "Trickle max ki", "Trickle adaptive imin", "Trickle adaptive ki", "Cluster trickle enabled", "Cluster min lqi", "Cluster trickle k", "Cluster rreq route cost deviation", "Cluster trickle i", "Trickle lqi threshold high")
+	}
+	return result
 }
 
 // GetDataType returns the A-XDR type or ErrInvalidAttributeIndex.
 func (g *GXDLMSG3Plc6LoWPan) GetDataType(index int) (enums.DataType, error) {
+	if g.Version >= 4 {
+		switch index {
+		case 24:
+			return enums.DataTypeUint16, nil
+		case 25:
+			return enums.DataTypeUint16, nil
+		case 26:
+			return enums.DataTypeUint8, nil
+		case 27:
+			return enums.DataTypeUint8, nil
+		case 28:
+			return enums.DataTypeBoolean, nil
+		case 29:
+			return enums.DataTypeUint8, nil
+		case 30:
+			return enums.DataTypeUint8, nil
+		case 31:
+			return enums.DataTypeUint16, nil
+		case 32:
+			return enums.DataTypeUint8, nil
+		case 33:
+			return enums.DataTypeBoolean, nil
+		case 34:
+			return enums.DataTypeBoolean, nil
+		case 35:
+			return enums.DataTypeBoolean, nil
+		case 36:
+			return enums.DataTypeUint8, nil
+		case 37:
+			return enums.DataTypeUint8, nil
+		case 38:
+			return enums.DataTypeUint8, nil
+		case 39:
+			return enums.DataTypeUint16, nil
+		case 40:
+			return enums.DataTypeUint8, nil
+		}
+	}
 	if index < 1 || index > g.GetAttributeCount() {
 		return enums.DataTypeNone, dlmserrors.ErrInvalidAttributeIndex
 	}
@@ -177,6 +256,44 @@ func (g *GXDLMSG3Plc6LoWPan) GetDataType(index int) (enums.DataType, error) {
 
 // GetValue reads a typed attribute or an encoded composite value.
 func (g *GXDLMSG3Plc6LoWPan) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if g.Version >= 4 {
+		switch e.Index {
+		case 24:
+			return g.DelayLowLqi, nil
+		case 25:
+			return g.DelayHighLqi, nil
+		case 26:
+			return g.RreqJitterLowLqi, nil
+		case 27:
+			return g.RreqJitterHighLqi, nil
+		case 28:
+			return g.TrickleDataEnabled, nil
+		case 29:
+			return g.TrickleLqiThresholdLow, nil
+		case 30:
+			return g.TrickleStep, nil
+		case 31:
+			return g.TrickleImin, nil
+		case 32:
+			return g.TrickleMaxKi, nil
+		case 33:
+			return g.TrickleAdaptiveImin, nil
+		case 34:
+			return g.TrickleAdaptiveKi, nil
+		case 35:
+			return g.ClusterTrickleEnabled, nil
+		case 36:
+			return g.ClusterMinLqi, nil
+		case 37:
+			return g.ClusterTrickleK, nil
+		case 38:
+			return g.ClusterRreqRouteCostDeviation, nil
+		case 39:
+			return g.ClusterTrickleI, nil
+		case 40:
+			return g.TrickleLqiThresholdHigh, nil
+		}
+	}
 	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
 		e.Error = enums.ErrorCodeReadWriteDenied
 		return nil, dlmserrors.ErrInvalidAttributeIndex
@@ -1187,7 +1304,11 @@ func (g *GXDLMSG3Plc6LoWPan) PostLoad(reader *GXXmlReader) error { return nil }
 
 // GetValues returns the typed attribute values for the selected version.
 func (g *GXDLMSG3Plc6LoWPan) GetValues() []any {
-	return []any{g.LogicalName(), g.MaxHops, g.WeakLqiValue, g.SecurityLevel, g.PrefixTable, g.RoutingConfiguration, g.BroadcastLogTableTtl, g.RoutingTable, g.ContextInformation, g.BlacklistTable, g.BroadcastLogTable, g.GroupTable, g.MaxJoinWaitTime, g.PathDiscoveryTime, g.ActiveKeyIndex, g.MetricType, g.CoordShortAddress, g.DisableDefaultRouting, g.DeviceType, g.DefaultCoordRoute, g.DestinationAddress, g.LowLQI, g.HighLQI}
+	result := []any{g.LogicalName(), g.MaxHops, g.WeakLqiValue, g.SecurityLevel, g.PrefixTable, g.RoutingConfiguration, g.BroadcastLogTableTtl, g.RoutingTable, g.ContextInformation, g.BlacklistTable, g.BroadcastLogTable, g.GroupTable, g.MaxJoinWaitTime, g.PathDiscoveryTime, g.ActiveKeyIndex, g.MetricType, g.CoordShortAddress, g.DisableDefaultRouting, g.DeviceType, g.DefaultCoordRoute, g.DestinationAddress, g.LowLQI, g.HighLQI}
+	if g.Version >= 4 {
+		result = append(result, g.DelayLowLqi, g.DelayHighLqi, g.RreqJitterLowLqi, g.RreqJitterHighLqi, g.TrickleDataEnabled, g.TrickleLqiThresholdLow, g.TrickleStep, g.TrickleImin, g.TrickleMaxKi, g.TrickleAdaptiveImin, g.TrickleAdaptiveKi, g.ClusterTrickleEnabled, g.ClusterMinLqi, g.ClusterTrickleK, g.ClusterRreqRouteCostDeviation, g.ClusterTrickleI, g.TrickleLqiThresholdHigh)
+	}
+	return result
 }
 
 func lowpanToAnySlice(value any) ([]any, bool) {
@@ -1606,8 +1727,19 @@ func NewGXDLMSG3Plc6LoWPan(ln string, sn int16) (*GXDLMSG3Plc6LoWPan, error) {
 		return nil, err
 	}
 	return &GXDLMSG3Plc6LoWPan{
-		GXDLMSObject: GXDLMSObject{objectType: enums.ObjectTypeG3Plc6LoWPan, logicalName: ln, ShortName: sn, Version: 3},
-		MaxHops:      8, WeakLqiValue: 52, SecurityLevel: 5, PrefixTable: []uint8{}, RoutingConfiguration: []GXDLMSRoutingConfiguration{},
+		RreqJitterLowLqi:              52,
+		RreqJitterHighLqi:             120,
+		TrickleLqiThresholdLow:        80,
+		TrickleStep:                   1,
+		TrickleImin:                   1200,
+		TrickleMaxKi:                  3,
+		TrickleAdaptiveImin:           true,
+		ClusterMinLqi:                 90,
+		ClusterTrickleK:               3,
+		ClusterRreqRouteCostDeviation: 4,
+		TrickleLqiThresholdHigh:       90,
+		GXDLMSObject:                  GXDLMSObject{objectType: enums.ObjectTypeG3Plc6LoWPan, logicalName: ln, ShortName: sn, Version: 3},
+		MaxHops:                       8, WeakLqiValue: 52, SecurityLevel: 5, PrefixTable: []uint8{}, RoutingConfiguration: []GXDLMSRoutingConfiguration{},
 		RoutingTable: []GXDLMSRoutingTable{}, ContextInformation: []GXDLMSContextInformationTable{}, BlacklistTable: []types.GXKeyValuePair[uint16, uint16]{},
 		BroadcastLogTable: []GXDLMSBroadcastLogTable{}, BroadcastLogTableTtl: 2, GroupTable: []uint16{}, MaxJoinWaitTime: 20, PathDiscoveryTime: 40,
 		ActiveKeyIndex: 0, MetricType: 0x0F, CoordShortAddress: 0, DisableDefaultRouting: false, DeviceType: enums.DeviceTypeNotDefined,
@@ -1618,6 +1750,146 @@ func NewGXDLMSG3Plc6LoWPan(ln string, sn int16) (*GXDLMSG3Plc6LoWPan, error) {
 // SetValue validates the complete decoded value and commits it atomically.
 // Invalid indexes return ErrInvalidAttributeIndex and malformed values set UnmatchedType.
 func (g *GXDLMSG3Plc6LoWPan) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if g.Version >= 4 {
+		switch e.Index {
+		case 24:
+			value, ok := e.Value.(uint16)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.DelayLowLqi = value
+			return nil
+		case 25:
+			value, ok := e.Value.(uint16)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.DelayHighLqi = value
+			return nil
+		case 26:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.RreqJitterLowLqi = value
+			return nil
+		case 27:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.RreqJitterHighLqi = value
+			return nil
+		case 28:
+			value, ok := e.Value.(bool)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleDataEnabled = value
+			return nil
+		case 29:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleLqiThresholdLow = value
+			return nil
+		case 30:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleStep = value
+			return nil
+		case 31:
+			value, ok := e.Value.(uint16)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleImin = value
+			return nil
+		case 32:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleMaxKi = value
+			return nil
+		case 33:
+			value, ok := e.Value.(bool)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleAdaptiveImin = value
+			return nil
+		case 34:
+			value, ok := e.Value.(bool)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleAdaptiveKi = value
+			return nil
+		case 35:
+			value, ok := e.Value.(bool)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ClusterTrickleEnabled = value
+			return nil
+		case 36:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ClusterMinLqi = value
+			return nil
+		case 37:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ClusterTrickleK = value
+			return nil
+		case 38:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ClusterRreqRouteCostDeviation = value
+			return nil
+		case 39:
+			value, ok := e.Value.(uint16)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ClusterTrickleI = value
+			return nil
+		case 40:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.TrickleLqiThresholdHigh = value
+			return nil
+		}
+	}
 	if e.Index < 1 || int(e.Index) > g.GetAttributeCount() {
 		e.Error = enums.ErrorCodeReadWriteDenied
 		return dlmserrors.ErrInvalidAttributeIndex
@@ -1632,4 +1904,4 @@ func (g *GXDLMSG3Plc6LoWPan) SetValue(settings *settings.GXDLMSSettings, e *inte
 }
 
 // GetMaxSupportedVersion returns the highest G3 PLC class version implemented.
-func (g *GXDLMSG3Plc6LoWPan) GetMaxSupportedVersion() int { return 3 }
+func (g *GXDLMSG3Plc6LoWPan) GetMaxSupportedVersion() int { return 4 }

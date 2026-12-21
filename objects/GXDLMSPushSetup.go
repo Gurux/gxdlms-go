@@ -28,9 +28,9 @@
 package objects
 
 import (
-	"time"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
@@ -310,10 +310,14 @@ func (g *GXDLMSPushSetup) getPushObjectList(settings *settings.GXDLMSSettings) (
 				if err = buff.SetUint8(2); err != nil {
 					return nil, err
 				}
-				if err = internal.SetData(settings, buff, enums.DataTypeUint16, it.Value.Restriction.From); err != nil {
+				boundType := enums.DataType(enums.DataTypeUint16)
+				if g.Version >= 3 {
+					boundType = enums.DataTypeUint32
+				}
+				if err = internal.SetData(settings, buff, boundType, it.Value.Restriction.From); err != nil {
 					return nil, err
 				}
-				if err = internal.SetData(settings, buff, enums.DataTypeUint16, it.Value.Restriction.To); err != nil {
+				if err = internal.SetData(settings, buff, boundType, it.Value.Restriction.To); err != nil {
 					return nil, err
 				}
 			default:
@@ -627,16 +631,25 @@ func (g *GXDLMSPushSetup) setPushObject(settings *settings.GXDLMSSettings, e *in
 				if err != nil {
 					return err
 				}
-				from, err := cosemUint(rangeFields[0], 16)
+				bits := 16
+				if g.Version >= 3 {
+					bits = 32
+				}
+				from, err := cosemUint(rangeFields[0], bits)
 				if err != nil {
 					return err
 				}
-				to, err := cosemUint(rangeFields[1], 16)
+				to, err := cosemUint(rangeFields[1], bits)
 				if err != nil {
 					return err
 				}
-				pair.Value.Restriction.From = uint16(from)
-				pair.Value.Restriction.To = uint16(to)
+				if g.Version >= 3 {
+					pair.Value.Restriction.From = uint32(from)
+					pair.Value.Restriction.To = uint32(to)
+				} else {
+					pair.Value.Restriction.From = uint16(from)
+					pair.Value.Restriction.To = uint16(to)
+				}
 			default:
 				return errLPWANInvalidValue
 			}
@@ -1478,7 +1491,7 @@ func NewGXDLMSPushSetup(ln string, sn int16) (*GXDLMSPushSetup, error) {
 }
 
 // GetMaxSupportedVersion returns the highest implemented interface version.
-func (g *GXDLMSPushSetup) GetMaxSupportedVersion() int { return 2 }
+func (g *GXDLMSPushSetup) GetMaxSupportedVersion() int { return 3 }
 
 // SetValue validates versioned push parameters and commits attribute updates atomically.
 func (g *GXDLMSPushSetup) SetValue(s *settings.GXDLMSSettings, e *internal.ValueEventArgs) (retErr error) {
@@ -1672,10 +1685,10 @@ func pushCaptureReference(s *settings.GXDLMSSettings, f []any) (types.GXKeyValue
 
 // PendingPush holds the original captured values until acknowledged or expired.
 type PendingPush struct {
-	ID uint32
-	Body []byte
-	Date *types.GXDateTime
-	Sent time.Time
-	Retries uint8
+	ID        uint32
+	Body      []byte
+	Date      *types.GXDateTime
+	Sent      time.Time
+	Retries   uint8
 	Protected bool
 }

@@ -41,6 +41,14 @@ import (
 
 // GXDLMSParameterMonitor represents the corresponding COSEM account or register interface.
 type GXDLMSParameterMonitor struct {
+	// ParameterListName is COSEM attribute 5 (version 1 and later).
+	ParameterListName []byte
+	// HashAlgorithmId is COSEM attribute 6 (version 1 and later).
+	HashAlgorithmId types.GXEnum
+	// ParameterValueDigest is COSEM attribute 7 (version 1 and later).
+	ParameterValueDigest []byte
+	// ParameterValues is COSEM attribute 8 (version 1 and later).
+	ParameterValues types.GXStructure
 	GXDLMSObject
 	// Changed parameter.
 	ChangedParameter *GXDLMSTarget
@@ -115,12 +123,21 @@ func (g *GXDLMSParameterMonitor) GetAttributeIndexToRead(all bool) []int {
 	if all || g.CanRead(4) {
 		attributes = append(attributes, 4)
 	}
+	for i := 5; i <= g.GetAttributeCount(); i++ {
+		if all || g.CanRead(i) {
+			attributes = append(attributes, i)
+		}
+	}
 	return attributes
 }
 
 // GetNames returns the names of attribute indexes.
 func (g *GXDLMSParameterMonitor) GetNames() []string {
-	return cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterChangedParameter", "CosemAccountRegisterCaptureTime", "CosemAccountRegisterParameters")
+	result := cosemNames(g.Base(), "LogicalNameTxt", "CosemAccountRegisterChangedParameter", "CosemAccountRegisterCaptureTime", "CosemAccountRegisterParameters")
+	if g.Version >= 1 {
+		result = append(result, "Parameter list name", "Hash algorithm id", "Parameter value digest", "Parameter values")
+	}
+	return result
 }
 
 // GetMethodNames returns the names of method indexes.
@@ -134,6 +151,9 @@ func (g *GXDLMSParameterMonitor) GetMethodNames() []string {
 //
 //	Count of attributes.
 func (g *GXDLMSParameterMonitor) GetAttributeCount() int {
+	if g.Version >= 1 {
+		return 8
+	}
 	return 4
 }
 
@@ -154,6 +174,18 @@ func (g *GXDLMSParameterMonitor) GetMethodCount() int {
 //
 //	Value of the attribute index.
 func (g *GXDLMSParameterMonitor) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if g.Version >= 1 {
+		switch e.Index {
+		case 5:
+			return g.ParameterListName, nil
+		case 6:
+			return g.HashAlgorithmId, nil
+		case 7:
+			return g.ParameterValueDigest, nil
+		case 8:
+			return g.ParameterValues, nil
+		}
+	}
 	var err error
 	switch e.Index {
 	case 1:
@@ -278,6 +310,42 @@ func (g *GXDLMSParameterMonitor) GetValue(settings *settings.GXDLMSSettings, e *
 //	settings: DLMS settings.
 //	e: Set parameters.
 func (g *GXDLMSParameterMonitor) SetValue(conf *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if g.Version >= 1 {
+		switch e.Index {
+		case 5:
+			value, ok := e.Value.([]byte)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ParameterListName = value
+			return nil
+		case 6:
+			value, ok := e.Value.(types.GXEnum)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.HashAlgorithmId = value
+			return nil
+		case 7:
+			value, ok := e.Value.([]byte)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ParameterValueDigest = value
+			return nil
+		case 8:
+			value, ok := e.Value.(types.GXStructure)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ParameterValues = value
+			return nil
+		}
+	}
 	err := g.setAccountRegisterValue(conf, e)
 	if err != nil && e.Error == enums.ErrorCodeOk {
 		e.Error = enums.ErrorCodeUnmatchedType
@@ -498,7 +566,11 @@ func (g *GXDLMSParameterMonitor) PostLoad(reader *GXXmlReader) error {
 
 // GetValues returns an array containing the object's current attribute values.
 func (g *GXDLMSParameterMonitor) GetValues() []any {
-	return []any{g.LogicalName(), g.ChangedParameter, g.CaptureTime, g.Parameters}
+	result := []any{g.LogicalName(), g.ChangedParameter, g.CaptureTime, g.Parameters}
+	if g.Version >= 1 {
+		result = append(result, g.ParameterListName, g.HashAlgorithmId, g.ParameterValueDigest, g.ParameterValues)
+	}
+	return result
 }
 
 // Insert returns the inserts a new entry in the table.
@@ -571,6 +643,18 @@ func (g *GXDLMSParameterMonitor) Delete(client IGXDLMSClient, entry *GXDLMSTarge
 //
 //	Device data type of the object.
 func (g *GXDLMSParameterMonitor) GetDataType(index int) (enums.DataType, error) {
+	if g.Version >= 1 {
+		switch index {
+		case 5:
+			return enums.DataTypeOctetString, nil
+		case 6:
+			return enums.DataTypeEnum, nil
+		case 7:
+			return enums.DataTypeOctetString, nil
+		case 8:
+			return enums.DataTypeStructure, nil
+		}
+	}
 	var ret enums.DataType
 	var err error
 	switch index {
@@ -608,4 +692,4 @@ func NewGXDLMSParameterMonitor(ln string, sn int16) (*GXDLMSParameterMonitor, er
 }
 
 // GetMaxSupportedVersion returns the supported COSEM class version.
-func (g *GXDLMSParameterMonitor) GetMaxSupportedVersion() int { return 0 }
+func (g *GXDLMSParameterMonitor) GetMaxSupportedVersion() int { return 1 }

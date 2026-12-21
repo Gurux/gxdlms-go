@@ -28,6 +28,7 @@
 package objects
 
 import (
+	"errors"
 	"github.com/Gurux/gxdlms-go/dlmserrors"
 	"github.com/Gurux/gxdlms-go/enums"
 	"github.com/Gurux/gxdlms-go/internal"
@@ -61,7 +62,29 @@ func (g *GXDLMSDisconnectControl) Base() *GXDLMSObject {
 //	settings: DLMS settings.
 //	e: Invoke parameters.
 func (g *GXDLMSDisconnectControl) Invoke(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) ([]byte, error) {
-	e.Error = enums.ErrorCodeReadWriteDenied
+	if g.Version < 2 || e.Index < 1 || e.Index > 4 {
+		e.Error = enums.ErrorCodeReadWriteDenied
+		return nil, nil
+	}
+	mode := g.ControlMode
+	switch {
+	case mode == 0:
+		g.ControlState = 1
+	case e.Index == 1:
+		g.ControlState = 0
+	case e.Index == 2 && g.ControlState == 0:
+		g.ControlState = 2
+		if mode == 2 || mode == 4 || mode == 7 {
+			g.ControlState = 1
+		}
+	case e.Index == 2 && g.ControlState == 2 && mode == 7:
+		g.ControlState = 1
+	case e.Index == 3 && g.ControlState == 1 && (mode == 1 || mode == 2 || mode == 5):
+		g.ControlState = 2
+	case e.Index == 4 && g.ControlState == 2:
+		g.ControlState = 1
+	}
+	g.OutputState = g.ControlState == 1
 	return nil, nil
 }
 
@@ -103,6 +126,9 @@ func (g *GXDLMSDisconnectControl) GetNames() []string {
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSDisconnectControl) GetMethodNames() []string {
+	if g.Version >= 2 {
+		return cosemNames(&g.GXDLMSObject, "CosemRemotedisconnect", "CosemRemotereconnect", "Manual disconnect", "Manual reconnect")
+	}
 	return cosemNames(&g.GXDLMSObject, "CosemRemotedisconnect", "CosemRemotereconnect")
 }
 
@@ -117,6 +143,9 @@ func (g *GXDLMSDisconnectControl) GetAttributeCount() int {
 
 // GetMethodCount returns the amount of methods.
 func (g *GXDLMSDisconnectControl) GetMethodCount() int {
+	if g.Version >= 2 {
+		return 4
+	}
 	return 2
 }
 
@@ -259,6 +288,22 @@ func (g *GXDLMSDisconnectControl) RemoteReconnect(client IGXDLMSClient) ([][]uin
 	return client.Method(g, 2, int8(0), enums.DataTypeInt8)
 }
 
+// ManualDisconnect builds a version 2 manual disconnect request.
+func (g *GXDLMSDisconnectControl) ManualDisconnect(client IGXDLMSClient) ([][]uint8, error) {
+	if g.Version < 2 {
+		return nil, errors.New("manual actions require Disconnect Control version 2")
+	}
+	return client.Method(g, 3, int8(0), enums.DataTypeInt8)
+}
+
+// ManualReconnect builds a version 2 manual reconnect request.
+func (g *GXDLMSDisconnectControl) ManualReconnect(client IGXDLMSClient) ([][]uint8, error) {
+	if g.Version < 2 {
+		return nil, errors.New("manual actions require Disconnect Control version 2")
+	}
+	return client.Method(g, 4, int8(0), enums.DataTypeInt8)
+}
+
 // GetValues returns an array containing the object's current attribute values.
 func (g *GXDLMSDisconnectControl) GetValues() []any {
 	return []any{g.LogicalName(), g.OutputState, g.ControlState, g.ControlMode}
@@ -309,4 +354,4 @@ func NewGXDLMSDisconnectControl(ln string, sn int16) (*GXDLMSDisconnectControl, 
 }
 
 // GetMaxSupportedVersion returns the highest supported COSEM class version.
-func (g *GXDLMSDisconnectControl) GetMaxSupportedVersion() int { return 1 }
+func (g *GXDLMSDisconnectControl) GetMaxSupportedVersion() int { return 2 }

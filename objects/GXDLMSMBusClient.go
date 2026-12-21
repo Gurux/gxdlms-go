@@ -28,6 +28,7 @@
 package objects
 
 import (
+	"errors"
 	"reflect"
 	"strconv"
 
@@ -42,6 +43,10 @@ import (
 // GXDLMSMBusClient configures M-Bus slave devices and exchanges their data.
 // GXDLMSMBusClient models the COSEM M-Bus interface.
 type GXDLMSMBusClient struct {
+	// ConfigurationExtension is COSEM attribute 15 (version 2 and later).
+	ConfigurationExtension uint8
+	// InvocationStatus is COSEM attribute 16 (version 2 and later).
+	InvocationStatus types.GXArray
 	GXDLMSObject
 	// MBusPortReference provides reference to an M-Bus master port setup object, used to configure
 	// an M-Bus port, each interface allowing to exchange data with one or more
@@ -172,6 +177,11 @@ func (g *GXDLMSMBusClient) GetAttributeIndexToRead(all bool) []int {
 			attributes = append(attributes, 14)
 		}
 	}
+	for i := 15; i <= g.GetAttributeCount(); i++ {
+		if all || g.CanRead(i) {
+			attributes = append(attributes, i)
+		}
+	}
 	return attributes
 }
 
@@ -180,12 +190,20 @@ func (g *GXDLMSMBusClient) GetNames() []string {
 	if g.Version == 0 {
 		return cosemNames(&g.GXDLMSObject, "AuditMBusClientAttributeLogicalName", "AuditMBusClientAttributeMBusPortReference", "AuditMBusClientAttributeCaptureDefinition", "AuditMBusClientAttributeCapturePeriod", "AuditMBusClientAttributePrimaryAddress", "AuditMBusClientAttributeIdentificationNumber", "AuditMBusClientAttributeManufacturerID", "AuditMBusClientAttributeVersion", "AuditMBusClientAttributeDeviceType", "AuditMBusClientAttributeAccessNumber", "AuditMBusClientAttributeStatus", "AuditMBusClientAttributeAlarm")
 	}
-	return cosemNames(&g.GXDLMSObject, "AuditMBusClientAttributeLogicalName", "AuditMBusClientAttributeMBusPortReference", "AuditMBusClientAttributeCaptureDefinition", "AuditMBusClientAttributeCapturePeriod", "AuditMBusClientAttributePrimaryAddress", "AuditMBusClientAttributeIdentificationNumber", "AuditMBusClientAttributeManufacturerID", "AuditMBusClientAttributeVersion", "AuditMBusClientAttributeDeviceType", "AuditMBusClientAttributeAccessNumber", "AuditMBusClientAttributeStatus", "AuditMBusClientAttributeAlarm", "AuditMBusClientAttributeConfiguration", "AuditMBusClientAttributeEncryptionKeyStatus")
+	result := cosemNames(&g.GXDLMSObject, "AuditMBusClientAttributeLogicalName", "AuditMBusClientAttributeMBusPortReference", "AuditMBusClientAttributeCaptureDefinition", "AuditMBusClientAttributeCapturePeriod", "AuditMBusClientAttributePrimaryAddress", "AuditMBusClientAttributeIdentificationNumber", "AuditMBusClientAttributeManufacturerID", "AuditMBusClientAttributeVersion", "AuditMBusClientAttributeDeviceType", "AuditMBusClientAttributeAccessNumber", "AuditMBusClientAttributeStatus", "AuditMBusClientAttributeAlarm", "AuditMBusClientAttributeConfiguration", "AuditMBusClientAttributeEncryptionKeyStatus")
+	if g.Version >= 2 {
+		result = append(result, "Configuration extension", "Invocation status")
+	}
+	return result
 }
 
 // GetMethodNames returns the names of method indexes.
 func (g *GXDLMSMBusClient) GetMethodNames() []string {
-	return cosemNames(&g.GXDLMSObject, "AuditMBusClientMethodSlaveinstall", "AuditMBusClientMethodSlavedeinstall", "AuditMBusClientMethodCapture", "AuditMBusClientMethodResetalarm", "AuditMBusClientMethodSynchronizeclock", "AuditMBusClientMethodDatasend", "AuditMBusClientMethodSetencryptionkey", "AuditMBusClientMethodTransferkey")
+	result := cosemNames(&g.GXDLMSObject, "AuditMBusClientMethodSlaveinstall", "AuditMBusClientMethodSlavedeinstall", "AuditMBusClientMethodCapture", "AuditMBusClientMethodResetalarm", "AuditMBusClientMethodSynchronizeclock", "AuditMBusClientMethodDatasend", "AuditMBusClientMethodSetencryptionkey", "AuditMBusClientMethodTransferkey")
+	if g.Version >= 2 {
+		result = append(result, "Transfer security information", "Invocations reset")
+	}
+	return result
 }
 
 // GetAttributeCount returns the amount of attributes.
@@ -194,6 +212,9 @@ func (g *GXDLMSMBusClient) GetMethodNames() []string {
 //
 //	Count of attributes.
 func (g *GXDLMSMBusClient) GetAttributeCount() int {
+	if g.Version >= 2 {
+		return 16
+	}
 	if g.Version == 0 {
 		return 12
 	}
@@ -202,6 +223,9 @@ func (g *GXDLMSMBusClient) GetAttributeCount() int {
 
 // GetMethodCount returns the amount of methods.
 func (g *GXDLMSMBusClient) GetMethodCount() int {
+	if g.Version >= 2 {
+		return 10
+	}
 	return 8
 }
 
@@ -217,6 +241,14 @@ func (g *GXDLMSMBusClient) GetMethodCount() int {
 //
 //	Value of the attribute index.
 func (g *GXDLMSMBusClient) GetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) (any, error) {
+	if g.Version >= 2 {
+		switch e.Index {
+		case 15:
+			return g.ConfigurationExtension, nil
+		case 16:
+			return g.InvocationStatus, nil
+		}
+	}
 	var err error
 	if e.Index == 1 {
 		return helpers.LogicalNameToBytes(g.LogicalName())
@@ -307,6 +339,26 @@ func (g *GXDLMSMBusClient) GetValue(settings *settings.GXDLMSSettings, e *intern
 //	settings: DLMS settings.
 //	e: Set parameters.
 func (g *GXDLMSMBusClient) SetValue(settings *settings.GXDLMSSettings, e *internal.ValueEventArgs) error {
+	if g.Version >= 2 {
+		switch e.Index {
+		case 15:
+			value, ok := e.Value.(uint8)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.ConfigurationExtension = value
+			return nil
+		case 16:
+			value, ok := e.Value.(types.GXArray)
+			if !ok {
+				e.Error = enums.ErrorCodeUnmatchedType
+				return nil
+			}
+			g.InvocationStatus = value
+			return nil
+		}
+	}
 	if e.Index == 1 {
 		return cosemSetLogicalName(&g.GXDLMSObject, e)
 	}
@@ -804,6 +856,22 @@ func (g *GXDLMSMBusClient) TransferKey(client IGXDLMSClient, encryptionKey []byt
 
 }
 
+// TransferSecurityInformation builds the version 2 SITP transfer request.
+func (g *GXDLMSMBusClient) TransferSecurityInformation(client IGXDLMSClient, command []byte) ([][]byte, error) {
+	if g.Version < 2 || command == nil {
+		return nil, errors.New("invalid M-Bus version or command")
+	}
+	return client.Method(g, 9, command, enums.DataTypeOctetString)
+}
+
+// InvocationsReset selects all (0), successful (1), failed (2) or pending (3) invocations.
+func (g *GXDLMSMBusClient) InvocationsReset(client IGXDLMSClient, selection int8) ([][]byte, error) {
+	if g.Version < 2 || selection < 0 || selection > 3 {
+		return nil, errors.New("invalid M-Bus version or selection")
+	}
+	return client.Method(g, 10, selection, enums.DataTypeInt8)
+}
+
 // GetValues returns an array containing the object's current attribute values.
 func (g *GXDLMSMBusClient) GetValues() []any {
 	if g.Version == 0 {
@@ -811,9 +879,13 @@ func (g *GXDLMSMBusClient) GetValues() []any {
 			g.CapturePeriod, g.PrimaryAddress, g.IdentificationNumber, g.ManufacturerID,
 			g.DataHeaderVersion, g.DeviceType, g.AccessNumber, g.Status, g.Alarm}
 	}
-	return []any{g.LogicalName(), g.MBusPortReference, g.CaptureDefinition, g.CapturePeriod,
+	result := []any{g.LogicalName(), g.MBusPortReference, g.CaptureDefinition, g.CapturePeriod,
 		g.PrimaryAddress, g.IdentificationNumber, g.ManufacturerID, g.DataHeaderVersion,
 		g.DeviceType, g.AccessNumber, g.Status, g.Alarm, g.Configuration, g.EncryptionKeyStatus}
+	if g.Version >= 2 {
+		result = append(result, g.ConfigurationExtension, g.InvocationStatus)
+	}
+	return result
 }
 
 // GetDataType returns the device data type of selected attribute index.
@@ -826,6 +898,14 @@ func (g *GXDLMSMBusClient) GetValues() []any {
 //
 //	Device data type of the object.
 func (g *GXDLMSMBusClient) GetDataType(index int) (enums.DataType, error) {
+	if g.Version >= 2 {
+		switch index {
+		case 15:
+			return enums.DataTypeUint8, nil
+		case 16:
+			return enums.DataTypeArray, nil
+		}
+	}
 	if index == 1 {
 		return enums.DataTypeOctetString, nil
 	}
@@ -893,4 +973,4 @@ func NewGXDLMSMBusClient(ln string, sn int16) (*GXDLMSMBusClient, error) {
 }
 
 // GetMaxSupportedVersion returns the highest implemented M-Bus interface version.
-func (g *GXDLMSMBusClient) GetMaxSupportedVersion() int { return 1 }
+func (g *GXDLMSMBusClient) GetMaxSupportedVersion() int { return 2 }

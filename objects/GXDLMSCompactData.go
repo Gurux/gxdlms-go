@@ -319,14 +319,25 @@ func (g *GXDLMSCompactData) parseCaptureDefinition(conf *settings.GXDLMSSettings
 		capture := NewGXDLMSCaptureObject(index, uint16(di))
 		if g.Version != 0 {
 			restriction, ok := compactElements(entry[4])
-			if !ok || len(restriction) != 3 {
+			if !ok || len(restriction) != 2 {
 				return nil, common.ErrInvalidArgument
 			}
 			kind, ok := compactInteger(restriction[0])
 			if !ok || kind < 0 || kind > int(enums.RestrictionTypeEntry) {
 				return nil, common.ErrInvalidArgument
 			}
-			capture.Restriction = GXDLMSRestriction{Type: enums.RestrictionType(kind), From: restriction[1], To: restriction[2]}
+			capture.Restriction.Type = enums.RestrictionType(kind)
+			if kind == 0 {
+				if restriction[1] != nil {
+					return nil, common.ErrInvalidArgument
+				}
+			} else {
+				bounds, valid := compactElements(restriction[1])
+				if !valid || len(bounds) != 2 {
+					return nil, common.ErrInvalidArgument
+				}
+				capture.Restriction.From, capture.Restriction.To = bounds[0], bounds[1]
+			}
 		}
 		ret = append(ret, types.GXKeyValuePair[IGXDLMSBase, *GXDLMSCaptureObject]{Key: target, Value: capture})
 	}
@@ -346,7 +357,11 @@ func (g *GXDLMSCompactData) captureDefinition() (types.GXArray, error) {
 		entry := types.GXStructure{uint16(column.Key.Base().ObjectType()), ln, int8(column.Value.AttributeIndex), column.Value.DataIndex}
 		if g.Version != 0 {
 			r := column.Value.Restriction
-			entry = append(entry, types.GXStructure{types.GXEnum{Value: uint8(r.Type)}, r.From, r.To})
+			var bounds any
+			if r.Type != enums.RestrictionTypeNone {
+				bounds = types.GXStructure{r.From, r.To}
+			}
+			entry = append(entry, types.GXStructure{types.GXEnum{Value: uint8(r.Type)}, bounds})
 		}
 		value[i] = entry
 	}
