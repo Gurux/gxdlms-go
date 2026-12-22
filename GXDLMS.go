@@ -2218,6 +2218,34 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 				return err
 			}
 			pos := data.Data.Position()
+			if data.Command() == enums.CommandGeneralSigning {
+				env, err := parseProtectionEnvelope(data.Data.Array()[pos:])
+				if err != nil {
+					return err
+				}
+				if len(env.content) > 0 && isSignedRequest(enums.Command(env.content[0])) {
+					c := conf.Cipher
+					pair := c.SigningKeyPair()
+					if c.Security() != enums.SecurityNone ||
+						c.SecurityPolicy()&(enums.SecurityPolicyAuthenticatedRequest|enums.SecurityPolicyEncryptedRequest) != 0 ||
+						!slices.Equal(env.originator, conf.SourceSystemTitle()) || !slices.Equal(env.recipient, c.SystemTitle()) ||
+						pair == nil || pair.Key == nil ||
+						!(c.SecuritySuite() == enums.SecuritySuite1 && len(env.signature) == 64 || c.SecuritySuite() == enums.SecuritySuite2 && len(env.signature) == 96) ||
+						!verifyProtectionSignature(pair.Key, env.signature, append(env.header, env.content...)) {
+						return errors.New("invalid signed ACCESS request")
+					}
+					data.Data.Clear()
+					if err = data.Data.Set(env.content); err != nil {
+						return err
+					}
+					if err = data.Data.SetPosition(1); err != nil {
+						return err
+					}
+					data.SetCipheredCommand(enums.CommandGeneralSigning)
+					data.SetCommand(enums.Command(env.content[0]))
+					return nil
+				}
+			}
 			//Return copy from data because ciphering is changing it.
 			encrypted := data.Data.Array()
 			ret := conf.Crypt(enums.CertificateTypeDigitalSignature, encrypted, false, enums.CryptoKeyTypeEcdsa)
@@ -2266,6 +2294,10 @@ func handleGloDedRequest(conf *settings.GXDLMSSettings, data *GXReplyData) error
 				tmp, err := secure.Decrypt(p, data.Data)
 				if err != nil {
 					return err
+				}
+				if len(tmp) > 0 && isSignedRequest(enums.Command(tmp[0])) &&
+					(p.Security() != cipher.Security() || p.SecuritySuite != cipher.SecuritySuite()) {
+					return errors.New("unexpected ACCESS protection")
 				}
 				if err := cipher.SetSecuritySuite(p.SecuritySuite); err != nil {
 					return err
@@ -3035,6 +3067,67 @@ func Cipher0(p *GXDLMSLNParameters, data []byte) ([]byte, error) {
 	return ret, err
 }
 
+func isSignedRequest(cmd enums.Command) bool {
+	return cmd == enums.CommandAccessRequest || cmd == enums.CommandGetRequest || cmd == enums.CommandSetRequest || cmd == enums.CommandMethodRequest
+}
+
+func isSignedResponse(cmd enums.Command) bool {
+	return cmd == enums.CommandAccessResponse || cmd == enums.CommandGetResponse || cmd == enums.CommandSetResponse || cmd == enums.CommandMethodResponse
+}
+
+func canSignAccess(s *settings.GXDLMSSettings) bool {
+	c := s.Cipher
+	if c == nil || c.SigningKeyPair() == nil || c.SigningKeyPair().Value == nil ||
+		len(c.SystemTitle()) != 8 || len(s.SourceSystemTitle()) != 8 || c.InvocationCounter() >= 0xffffffff {
+		return false
+	}
+	key := c.SigningKeyPair().Value
+	return key.Curve != nil && (c.SecuritySuite() == enums.SecuritySuite1 && key.Curve.Params().BitSize == 256 ||
+		c.SecuritySuite() == enums.SecuritySuite2 && key.Curve.Params().BitSize == 384)
+}
+
+// signAccess wraps the complete APDU before general block transfer.
+func signAccess(p *GXDLMSLNParameters, content []byte) ([]byte, error) {
+	if !canSignAccess(p.settings) {
+		return nil, errors.New("cannot sign ACCESS response")
+	}
+	c := p.settings.Cipher
+	signer, err := types.NewGXEcdsaFromPrivateKey(c.SigningKeyPair().Value)
+	if err != nil {
+		return nil, err
+	}
+	if c.Security() != enums.SecurityNone {
+		content, err = Cipher0(p, content)
+		if err != nil {
+			return nil, err
+		}
+	}
+	header := append([]byte{0, 8}, c.SystemTitle()...)
+	header = append(header, 8)
+	header = append(header, p.settings.SourceSystemTitle()...)
+	header = append(header, 0, 0)
+	signature, err := signer.Sign(append(header, content...))
+	if err != nil {
+		return nil, err
+	}
+	out := types.NewGXByteBuffer()
+	if err = out.SetUint8(byte(enums.CommandGeneralSigning)); err != nil {
+		return nil, err
+	}
+	if err = out.Set(header); err != nil {
+		return nil, err
+	}
+	for _, field := range [][]byte{content, signature} {
+		if err = types.SetObjectCount(len(field), out); err != nil {
+			return nil, err
+		}
+		if err = out.Set(field); err != nil {
+			return nil, err
+		}
+	}
+	return out.Array(), nil
+}
+
 // getLNPdu returns the get next logical name PDU.
 //
 // Parameters:
@@ -3044,6 +3137,7 @@ func Cipher0(p *GXDLMSLNParameters, data []byte) ([]byte, error) {
 func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 	ciphering := p.command != enums.CommandAarq && p.command != enums.CommandAare &&
 		(p.settings.IsCiphered(true) || p.cipheredCommand != enums.CommandNone ||
+			isSignedResponse(p.command) && p.AccessMode&enums.AccessMode3DigitallySignedResponse != 0 ||
 			(p.settings.Cipher != nil && p.settings.Cipher.Signing() == enums.SigningGeneralSigning))
 	len_ := 0
 	var err error
@@ -3281,6 +3375,8 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 						var tmp []byte
 						if (p.settings.Connected&enums.ConnectionStateDlms) == 0 || !sign {
 							tmp, err = Cipher0(p, reply.Array())
+						} else if isSignedResponse(p.command) {
+							tmp, err = signAccess(p, reply.Array())
 						}
 						if err != nil {
 							return err
@@ -3330,6 +3426,8 @@ func getLNPdu(p *GXDLMSLNParameters, reply *types.GXByteBuffer) error {
 			sign := shoudSign(p)
 			if (p.settings.Connected&enums.ConnectionStateDlms) == 0 || !sign {
 				tmp, err = Cipher0(p, reply.Array())
+			} else if isSignedResponse(p.command) {
+				tmp, err = signAccess(p, reply.Array())
 			}
 			if err != nil {
 				return err
@@ -4588,7 +4686,7 @@ func handleGbt(settings *settings.GXDLMSSettings, data *GXReplyData) error {
 		if (bc&0x80) != 0 && !data.streaming && data.xml.Comments && data.Data.Available() != 0 {
 			pos := data.Data.Position()
 			len2 := data.xml.GetXmlLength()
-			reply := GXReplyData{}
+			reply := GXReplyData{pduDepth: data.pduDepth}
 			reply.Data = data.Data
 			reply.xml = data.xml
 			reply.xml.StartComment("")
@@ -5097,6 +5195,11 @@ func IsCiphered(cmd uint8) bool {
 //	settings: DLMS settings.
 //	data: received data.
 func GetPdu(conf *settings.GXDLMSSettings, data *GXReplyData) error {
+	if data.pduDepth >= 64 {
+		return errors.New("PDU nesting is too deep")
+	}
+	data.pduDepth++
+	defer func() { data.pduDepth-- }()
 	var err error
 	cmd := data.command
 	// If header is not read yet or GBT message.

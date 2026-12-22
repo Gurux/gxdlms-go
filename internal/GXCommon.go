@@ -291,6 +291,9 @@ func GetData(settings *settings.GXDLMSSettings, data *types.GXByteBuffer, info *
 			}
 		}
 	case enums.DataTypeArray, enums.DataTypeStructure:
+		if info.depth >= 64 {
+			return nil, errors.New("data nesting is too deep")
+		}
 		value, err = getArray(settings, data, info, startIndex)
 		if err != nil {
 			return nil, err
@@ -649,7 +652,7 @@ func getArray(opts *settings.GXDLMSSettings, buff *types.GXByteBuffer, info *GXD
 	var pos int
 	// Position where last row was found. Cache uses this info.
 	for pos = info.Index; pos != info.Count; pos++ {
-		info2 := &GXDataInfo{}
+		info2 := &GXDataInfo{depth: info.depth + 1}
 		info2.Xml = info.Xml
 		tmp, err := GetData(opts, buff, info2)
 		if err != nil {

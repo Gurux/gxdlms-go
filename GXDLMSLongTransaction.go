@@ -1,4 +1,4 @@
-﻿package dlms
+package dlms
 
 //
 // --------------------------------------------------------------------------
@@ -42,6 +42,7 @@ import (
 
 // Long get or set information is saved here.
 type gxDLMSLongTransaction struct {
+	signingAccess int
 	// Executed command.
 	Command enums.Command
 

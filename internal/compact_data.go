@@ -57,7 +57,7 @@ func getCompactArray(s *settings.GXDLMSSettings, data *types.GXByteBuffer, info 
 		return nil, err
 	}
 	input := types.NewGXByteBufferWithData(raw)
-	descriptor, err := parseCompactDescription(input, 0)
+	descriptor, err := parseCompactDescription(input, info.depth)
 	if err != nil {
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			info.Complete = false

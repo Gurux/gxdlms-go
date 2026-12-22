@@ -194,13 +194,9 @@ func getRequestNormal(settings *settings.GXDLMSSettings,
 	if obj == nil {
 		status = enums.ErrorCodeUndefinedObject
 	} else {
-		access := server.NotifyGetAttributeAccess(e)
-		if (access&int(enums.AccessModeRead)) == 0 && (access&int(enums.AccessModeAuthenticatedRead)) == 0 {
+		if !server.allowAccessProtection(obj, e, 1, false, cipheredCommand, &mode) {
 			status = enums.ErrorCodeReadWriteDenied
 		} else {
-			if settings.AssignedAssociation() != nil {
-				mode = int(settings.AssignedAssociation().(*objects.GXDLMSAssociationLogicalName).GetObjectAccess3(obj, int(attributeIndex)))
-			}
 			if (obj.Base().ObjectType() == enums.ObjectTypeAssociationLogicalName || obj.Base().ObjectType() == enums.ObjectTypeAssociationShortName) && attributeIndex == 1 {
 				val, err := helpers.LogicalNameToBytes(obj.Base().LogicalName())
 				if err != nil {
@@ -249,6 +245,7 @@ func getRequestNormal(settings *settings.GXDLMSSettings,
 	err = getLNPdu(p, replyData)
 	if settings.Count != settings.Index || bb.Size() != bb.Position() {
 		server.SetTransaction(newGXDLMSLongTransaction([]*internal.ValueEventArgs{e}, enums.CommandGetRequest, bb))
+		server.transaction.signingAccess = p.AccessMode
 	}
 	return err
 }
@@ -266,7 +263,7 @@ func GetRequestWithList(settings *settings.GXDLMSSettings,
 	xml *settings.GXDLMSTranslatorStructure,
 	cipheredCommand enums.Command) error {
 	bb := types.NewGXByteBuffer()
-	var pos int
+	var pos, mode int
 	cnt, err := types.GetObjectCount(data)
 	if err != nil {
 		return err
@@ -349,13 +346,10 @@ func GetRequestWithList(settings *settings.GXDLMSSettings,
 				arg.Selector = selector
 				arg.Parameters = parameters
 				arg.InvokeId = uint32(invokeID)
-				access := server.NotifyGetAttributeAccess(arg)
-				if (access&int(enums.AccessModeRead)) == 0 && (access&int(enums.AccessModeAuthenticatedRead)) == 0 {
+				if !server.allowAccessProtection(obj, arg, 1, false, cipheredCommand, &mode) {
 					arg.Error = enums.ErrorCodeReadWriteDenied
-					list = append(list, arg)
-				} else {
-					list = append(list, arg)
 				}
+				list = append(list, arg)
 			}
 		}
 	}
@@ -363,10 +357,24 @@ func GetRequestWithList(settings *settings.GXDLMSSettings,
 		xml.AppendEndTag(int(internal.TranslatorTagsAttributeDescriptorList), true)
 		return nil
 	}
-	server.NotifyRead(list)
+	var admitted []*internal.ValueEventArgs
+	for _, it := range list {
+		if it.Error == 0 {
+			admitted = append(admitted, it)
+		}
+	}
+	if len(admitted) > 0 {
+		server.NotifyRead(admitted)
+	}
 	var value any
 	pos = 0
 	for _, it := range list {
+		if it.Error != 0 {
+			if err := bb.Set([]byte{1, byte(it.Error)}); err != nil {
+				return err
+			}
+			continue
+		}
 		if it.Handled {
 			value = it.Value
 		} else {
@@ -394,11 +402,15 @@ func GetRequestWithList(settings *settings.GXDLMSSettings,
 		invokeID = uint8(it.InvokeId)
 		pos++
 	}
-	server.NotifyPostRead(list)
+	if len(admitted) > 0 {
+		server.NotifyPostRead(admitted)
+	}
 	p := NewGXDLMSLNParameters(settings, uint32(invokeID), enums.CommandGetResponse, 3, nil, bb, 0xFF, cipheredCommand)
+	p.AccessMode = mode
 	err = getLNPdu(p, replyData)
 	if settings.Index != settings.Count || bb.Available() != 0 {
-		server.SetTransaction(newGXDLMSLongTransaction(list, enums.CommandGetRequest, bb))
+		server.SetTransaction(newGXDLMSLongTransaction(admitted, enums.CommandGetRequest, bb))
+		server.transaction.signingAccess = p.AccessMode
 	}
 	return err
 }
@@ -532,9 +544,7 @@ func handleSetRequestNormal(settings *settings.GXDLMSSettings,
 	} else {
 		e := internal.NewValueEventArgs2(server, obj, index)
 		e.InvokeId = p.invokeId
-		am := server.NotifyGetAttributeAccess(e)
-		// If write is denied.
-		if (am & int(enums.AccessModeWrite)) == 0 {
+		if !server.allowAccessProtection(obj, e, 2, false, p.cipheredCommand, &p.AccessMode) {
 			p.status = uint8(enums.ErrorCodeReadWriteDenied)
 		} else {
 			if _, ok := value.([]byte); ok {
@@ -552,7 +562,8 @@ func handleSetRequestNormal(settings *settings.GXDLMSSettings,
 			e.Value = value
 			list := []*internal.ValueEventArgs{e}
 			if p.multipleBlocks {
-				server.SetTransaction(newGXDLMSLongTransaction(list, enums.CommandGetRequest, data))
+				server.SetTransaction(newGXDLMSLongTransaction(list, enums.CommandSetRequest, data))
+				server.transaction.signingAccess = p.AccessMode
 			}
 			server.NotifyWrite(list)
 			if e.Error != 0 {
@@ -609,6 +620,14 @@ func hanleSetRequestWithDataBlock(settings *settings.GXDLMSSettings,
 			xml.AppendLineFromTag(int(internal.TranslatorTagsBlockNumber), "Value", xml.IntegerToHex(blockNumber, 8, false))
 			xml.AppendLineFromTag(int(internal.TranslatorTagsRawData), "Value", data.RemainingHexString(false))
 			xml.AppendEndTag(int(internal.TranslatorTagsDataBlock), true)
+			return nil
+		}
+		p.AccessMode = server.transaction.signingAccess
+		target := server.transaction.Targets[0]
+		if p.AccessMode&enums.AccessMode3DigitallySignedRequest != 0 && p.cipheredCommand != enums.CommandGeneralSigning ||
+			!server.allowAccessProtection(target.Target.(objects.IGXDLMSBase), target, 2, false, p.cipheredCommand, &p.AccessMode) {
+			p.status = byte(enums.ErrorCodeReadWriteDenied)
+			server.transaction = nil
 			return nil
 		}
 		err = server.transaction.Data.SetByteBuffer(data)
@@ -838,6 +857,12 @@ func methodRequestNextDataBlock(settings *settings.GXDLMSSettings,
 			return err
 		}
 	} else {
+		if !streaming {
+			p.AccessMode = server.transaction.signingAccess
+			if p.AccessMode&enums.AccessMode3DigitallySignedRequest != 0 && cipheredCommand != enums.CommandGeneralSigning {
+				return fmt.Errorf("signed continuation required")
+			}
+		}
 		err = bb.SetByteBuffer(server.transaction.Data)
 		if err != nil {
 			return err
@@ -942,6 +967,12 @@ func GetRequestNextDataBlock(settings *settings.GXDLMSSettings,
 	if server.Transaction() == nil {
 		p.status = uint8(enums.ErrorCodeNoLongGetOrReadInProgress)
 	} else {
+		if !streaming {
+			p.AccessMode = server.transaction.signingAccess
+			if p.AccessMode&enums.AccessMode3DigitallySignedRequest != 0 && cipheredCommand != enums.CommandGeneralSigning {
+				return fmt.Errorf("signed continuation required")
+			}
+		}
 		err = bb.SetByteBuffer(server.transaction.Data)
 		if err != nil {
 			return err
@@ -1345,17 +1376,15 @@ func methodRequest(settings *settings.GXDLMSSettings,
 	if obj == nil {
 		error_ = enums.ErrorCodeUndefinedObject
 	} else {
-		if settings.AssignedAssociation() != nil {
-			p.AccessMode = int(settings.AssignedAssociation().(*objects.GXDLMSAssociationLogicalName).GetObjectMethodAccess3(obj, int(id)))
-		}
 		e = internal.NewValueEventArgs2(server, obj, id)
 		e.Parameters = parameters
 		e.InvokeId = p.invokeId
-		if (server.NotifyGetMethodAccess(e) & int(enums.MethodAccessModeAccess)) == 0 {
+		if !server.allowAccessProtection(obj, e, 3, false, cipheredCommand, &p.AccessMode) {
 			error_ = enums.ErrorCodeReadWriteDenied
 		} else {
 			if p.multipleBlocks {
 				server.transaction = newGXDLMSLongTransaction([]*internal.ValueEventArgs{e}, enums.CommandMethodRequest, data)
+				server.transaction.signingAccess = p.AccessMode
 			} else if server.Transaction() == nil {
 				//Check transaction so invoke is not called multiple times.This might happen when all data can't fit to one PDU.
 				p.requestType = uint8(constants.ActionResponseTypeNormal)
@@ -1416,6 +1445,7 @@ func methodRequest(settings *settings.GXDLMSSettings,
 	// If all reply data doesn't fit to one PDU.
 	if server.Transaction() == nil && p.data.Available() != 0 {
 		server.transaction = newGXDLMSLongTransaction([]*internal.ValueEventArgs{e}, enums.CommandMethodResponse, data)
+		server.transaction.signingAccess = p.AccessMode
 	}
 	// If High level authentication fails.
 	if a, ok := obj.(*objects.GXDLMSAssociationLogicalName); ok {
@@ -1501,6 +1531,14 @@ func methodRequestNextBlock(settings *settings.GXDLMSSettings,
 	if server.transaction == nil {
 		p.status = uint8(enums.ErrorCodeNoLongGetOrReadInProgress)
 	} else {
+		p.AccessMode = server.transaction.signingAccess
+		target := server.transaction.Targets[0]
+		if p.AccessMode&enums.AccessMode3DigitallySignedRequest != 0 && p.cipheredCommand != enums.CommandGeneralSigning ||
+			!server.allowAccessProtection(target.Target.(objects.IGXDLMSBase), target, 3, false, p.cipheredCommand, &p.AccessMode) {
+			p.status = byte(enums.ErrorCodeReadWriteDenied)
+			server.transaction = nil
+			return getLNPdu(p, replyData)
+		}
 		err = server.transaction.Data.SetByteBuffer(data)
 		if err != nil {
 			return err
@@ -1577,6 +1615,7 @@ func methodRequestNextBlock(settings *settings.GXDLMSSettings,
 	err = getLNPdu(p, replyData)
 	if settings.Count != settings.Index || bb.Size() != bb.Position() {
 		server.SetTransaction(newGXDLMSLongTransaction([]*internal.ValueEventArgs{e}, enums.CommandMethodRequest, bb))
+		server.transaction.signingAccess = p.AccessMode
 	}
 	if lastBlock == 0 {
 		settings.IncreaseBlockIndex()
@@ -1640,16 +1679,16 @@ func handleMethodRequest(settings *settings.GXDLMSSettings,
 	return err
 }
 
-// handleAccessRequest returns the handle Access request.
+// handleAccessRequest decodes a request for the translator. Use the same
+// server service as the live transport if invoked with a server and no XML.
 func handleAccessRequest(settings *settings.GXDLMSSettings,
 	server *GXDLMSServer,
 	data *types.GXByteBuffer,
 	reply *types.GXByteBuffer,
 	xml *settings.GXDLMSTranslatorStructure,
 	cipheredCommand enums.Command) error {
-	// Return error if connection is not established.
-	if xml == nil && (settings.Connected&enums.ConnectionStateDlms) == 0 {
-		return reply.Set(GenerateConfirmedServiceError(enums.ConfirmedServiceErrorInitiateError, enums.ServiceErrorService, uint8(enums.ServiceUnsupported)))
+	if xml == nil && server != nil {
+		return server.service(enums.CommandAccessRequest, data, reply, cipheredCommand)
 	}
 	// Get long invoke id and priority.
 	invokeId, err := data.Uint32()
@@ -1697,7 +1736,6 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 		xml.AppendStartTag(int(internal.TranslatorTagsAccessRequestBody), "", "", true)
 		xml.AppendStartTag(int(internal.TranslatorTagsListOfAccessRequestSpecification), "Qty", xml.IntegerToHex(cnt, 2, false), true)
 	}
-	list := []*GXDLMSAccessItem{}
 	var type_ enums.AccessServiceCommandType
 	for pos := 0; pos != cnt; pos++ {
 		ret, err := data.Uint8()
@@ -1733,19 +1771,6 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 			}
 			xml.AppendEndTag(int(enums.CommandAccessRequest<<8|int(type_)), false)
 			xml.AppendEndTag(int(internal.TranslatorTagsAccessRequestSpecification), false)
-		} else {
-			var obj objects.IGXDLMSBase
-			ln2, err := helpers.ToLogicalName(ln)
-			if err != nil {
-				return err
-			}
-			if ci == enums.ObjectTypeAssociationLogicalName && ln2 == "0.0.40.0.0.255" {
-				obj = settings.AssignedAssociation().(objects.IGXDLMSBase)
-			}
-			if obj == nil {
-				obj = getObjectCollection(settings.Objects).FindByLN(ci, ln2)
-			}
-			list = append(list, NewGXDLMSAccessItem(type_, obj, attributeIndex))
 		}
 	}
 	if xml != nil {
@@ -1756,117 +1781,17 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 	if err != nil {
 		return err
 	}
-	bb := types.NewGXByteBuffer()
-	err = bb.SetUint8(0)
-	if err != nil {
-		return err
-	}
-	err = types.SetObjectCount(cnt, bb)
-	if err != nil {
-		return err
-	}
-	results := types.NewGXByteBuffer()
-	err = types.SetObjectCount(cnt, results)
-	if err != nil {
-		return err
-	}
 	for pos := 0; pos != cnt; pos++ {
 		di := internal.GXDataInfo{}
 		di.Xml = xml
 		if xml != nil && xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
 			xml.AppendStartTag(int(enums.CommandWriteRequest<<8|constants.SingleReadResponseData), "", "", true)
 		}
-		value, err := internal.GetData(settings, data, &di)
-		if err != nil {
+		if _, err := internal.GetData(settings, data, &di); err != nil {
 			return err
 		}
 		if !di.Complete {
-			value = types.ToHexWithRange(data.Array(), false, data.Position(), data.Size()-data.Position())
-		} else if _, ok := value.([]byte); ok {
-			value = types.ToHex(value.([]byte), false)
-		}
-		if xml == nil {
-			it := list[pos]
-			err = results.SetUint8(uint8(it.Command))
-			if err != nil {
-				return err
-			}
-			if it.Target == nil {
-				err = bb.SetUint8(0)
-				if err != nil {
-					return err
-				}
-				err = results.SetUint8(byte(enums.ErrorCodeUnavailableObject))
-				if err != nil {
-					return err
-				}
-			} else {
-				e := internal.NewValueEventArgs(settings, it.Target, it.Index)
-				e.Parameters = value
-				switch it.Command {
-				case enums.AccessServiceCommandTypeGet:
-					access := server.NotifyGetAttributeAccess(e)
-					if (access&int(enums.AccessModeRead)) == 0 && (access&int(enums.AccessModeAuthenticatedRead)) == 0 {
-						err = bb.SetUint8(0)
-						if err != nil {
-							return err
-						}
-						err = results.SetUint8(byte(enums.ErrorCodeReadWriteDenied))
-						if err != nil {
-							return err
-						}
-					} else {
-						server.NotifyRead([]*internal.ValueEventArgs{e})
-						if e.Handled {
-							value = e.Value
-						} else {
-							value, err = it.Target.GetValue(settings, e)
-							if err != nil {
-								return err
-							}
-						}
-						// If all data is not fit to PDU and GBT is not used.
-						if settings.Index != settings.Count {
-							settings.Count = 0
-							settings.Index = 0
-							err = bb.SetUint8(0)
-							if err != nil {
-								return err
-							}
-							err = results.SetUint8(byte(enums.ErrorCodeReadWriteDenied))
-							if err != nil {
-								return err
-							}
-						} else {
-							if e.ByteArray {
-								err = bb.Set(value.([]byte))
-								if err != nil {
-									return err
-								}
-							} else {
-								if err := appendData(settings, it.Target, it.Index, bb, value); err != nil {
-									return err
-								}
-							}
-							server.NotifyPostRead([]*internal.ValueEventArgs{e})
-							err = results.SetUint8(byte(enums.ErrorCodeOk))
-							if err != nil {
-								return err
-							}
-						}
-					}
-				case enums.AccessServiceCommandTypeSet:
-					err = results.SetUint8(byte(enums.ErrorCodeOk))
-					if err != nil {
-						return err
-					}
-				default:
-					err = results.SetUint8(byte(enums.ErrorCodeOk))
-					if err != nil {
-						return err
-					}
-				}
-			}
+			return fmt.Errorf("incomplete access value")
 		}
 		if xml != nil && xml.OutputType() == enums.TranslatorOutputTypeStandardXML {
 			xml.AppendEndTag(int(enums.CommandWriteRequest<<8|constants.SingleReadResponseData), false)
@@ -1876,12 +1801,6 @@ func handleAccessRequest(settings *settings.GXDLMSSettings,
 		xml.AppendEndTag(int(internal.TranslatorTagsAccessRequestListOfData), false)
 		xml.AppendEndTag(int(internal.TranslatorTagsAccessRequestBody), false)
 		xml.AppendEndTag(int(enums.CommandAccessRequest), false)
-	} else {
-		err = bb.SetByteBuffer(results)
-		if err != nil {
-			return err
-		}
-		err = getLNPdu(NewGXDLMSLNParameters(settings, invokeId, enums.CommandAccessResponse, 0xff, nil, bb, 0xFF, cipheredCommand), reply)
 	}
 	return err
 }

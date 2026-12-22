@@ -245,6 +245,10 @@ func (g *GXDLMSServer) HandleRequest(input []byte) (reply []byte, err error) {
 			err = g.service(cmd, q.info.Data, q.outgoing, q.info.CipheredCommand())
 		case enums.CommandAccessRequest:
 			err = g.service(cmd, q.info.Data, q.outgoing, q.info.CipheredCommand())
+			if err == nil && q.outgoing.Size() == 0 {
+				q.info.Clear()
+				return nil, nil
+			}
 		case enums.CommandGeneralBlockTransfer:
 			err = g.generalBlock(q.info.Data, q.outgoing)
 			if err == nil && q.outgoing.Size() == 0 {

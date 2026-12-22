@@ -45,6 +45,7 @@ import (
 
 // GXReplyData contains information from received reply data.
 type GXReplyData struct {
+	pduDepth int
 	// Xml settings. This is used only on xml parser.
 	xml *settings.GXDLMSTranslatorStructure
 

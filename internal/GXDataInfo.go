@@ -41,6 +41,7 @@ import (
 
 // GXDataInfo this class is used in DLMS data parsing.
 type GXDataInfo struct {
+	depth int
 	// Last array index.
 	Index int
 
